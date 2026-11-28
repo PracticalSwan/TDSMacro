@@ -1,5 +1,8 @@
 # Current TDS Macro roadmap — November 28, 2026
 
+## November 28 evening — current maintenance
+BUG-024 canonical vote-target handoff fixed in source; 158 map/session tests passed. Installed e35076e GUI Golden 10 running. Fresh CI/package and idle promotion required; no v1.0 implementation.
+
 ## November 28 — incremental maintenance checkpoint
 Revised unpublished v0.5.6 e35076e installed from successful exact-commit Windows CI, 716 combined tests, audited package and frozen self-check passed. GUI-managed Golden 10 continuous auto-recovery restarted. Preserve the sole worker; native result/restart gate before publication. BUG-020/021/022 implemented; OBS-023 access violation remains unresolved with private diagnostic logging. Observe naturally occurring rare recovery branches, no forced server failure or v1.0.
 
@@ -57,7 +60,9 @@ The [receipt reliability plan](plans/2026-11-26-v0.5.3-receipt-reliability.md) r
 
 ## Future milestone — v1.0 planning-only
 
-- [Explicit slot-4 tower selection](plans/2026-11-25-v1.0-slot4-tower-selection.md): select a verified tower profile in the Hardcore Gem+XP GUI, five v1.0 targets: Juggernaut, Golden Scout, Operator, Enforcer and Kingpin, each subject to exact variant/current native qualification; use known profile cost for scheduling, retain fresh affordability/reserve/price/placement proof. Add future towers only after documented native acceptance.
+- [Skin compatibility, Golden-only 2x tickets and performance](plans/2026-11-28-v1.0-skin-speed-performance.md): qualify Intern/Golden skins, opt-in tickets OFF by default, forced 1x Hardcore, optimize OCR/images/input/tests with unchanged guards, stringent acceptance. Mecha Base deferred.
+
+- [Explicit slot-4 tower selection](plans/2026-11-25-v1.0-slot4-tower-selection.md): select a verified tower profile in the Hardcore Gem+XP GUI, six v1.0 targets: Juggernaut, Golden Scout, Operator, Enforcer, Kingpin and Military Base, each subject to exact variant/current native qualification; use known profile cost for scheduling, retain fresh affordability/reserve/price/placement proof. Add future towers only after documented native acceptance.
 
 - [Verified loadout switching](plans/2026-11-23-v1.0-loadout-switching.md): exact ordered slots, empty/perk evidence, safe lobby transition and manual fallback.
 - [Successful-run rotation](plans/2026-11-23-v1.0-successful-run-rotation.md): configured exact strategy and quota, e.g. five credited Golden victories then five credited Hardcore Gem cycles and repeat. Reuse released single-strategy credit/recovery primitives; no second controller.

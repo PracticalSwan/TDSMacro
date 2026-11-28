@@ -407,6 +407,16 @@ class MapTests(unittest.TestCase):
         with Image.open(ROOT/'tests/fixtures/vip_query_scene_noise.png') as frame:
             self.assertTrue(vip_target_matches(frame))
 
+    def test_unique_target_returns_canonical_title_for_guarded_voting(self):
+        for name,raw in [('Dead Ahead','C Dead Ahead'),('Dead Ahead','i, Dead Ahead'),
+                         ('Wretched Front','Wretched Front')]:
+            with self.subTest(raw=raw):
+                boards=[Board(i,(i*200,0,i*200+180,40),'Other') for i in range(1,5)]
+                boards[0]=Board(1,(200,0,380,40),raw)
+                self.assertEqual(find_target(boards,name),Board(1,(200,0,380,40),name))
+        self.assertIsNone(find_target([Board(i,(0,0,200,40),'C Dead Ahead') for i in range(1,5)]))
+        self.assertIsNone(find_target([Board(i,(0,0,200,40),'Other') for i in range(1,5)],'Other'))
+
     def test_title_phrase_tolerates_small_ocr_noise_but_not_another_map(self):
         from tds_auto.maps import title_matches
         for text in ('Dead Ahead','DeadAhead','Dead Ahead i','l Dead Ahead!','Dead Aheadi'):

@@ -1,6 +1,6 @@
 # Strategy execution requirements
 
-**Status:** planning scope reviewed against released v0.5.5 on 2026-11-27 (Thailand). These requirements document existing guards; automatic loadout switching, strategy rotation and [explicit slot-4 tower selection](../../plans/2026-11-25-v1.0-slot4-tower-selection.md) are not implemented. The live profiles remain the executable source of truth. Planned slot-4 targets: Juggernaut, Golden Scout, Operator, Enforcer and Kingpin, subject to individual native qualification.
+**Status:** planning scope reviewed against released v0.5.5 on 2026-11-27 (Thailand). These requirements document existing guards; automatic loadout switching, strategy rotation and [explicit slot-4 tower selection](../../plans/2026-11-25-v1.0-slot4-tower-selection.md) are not implemented. The live profiles remain the executable source of truth. Planned slot-4 targets: Juggernaut, Golden Scout, Operator, Enforcer, Kingpin and Military Base, subject to individual native qualification.
 
 Each selectable strategy has a separate requirement sheet:
 
@@ -39,3 +39,5 @@ Each selectable strategy has a separate requirement sheet:
 - External rules (must be rechecked after TDS changes): https://tds.wiki/w/Waves ; https://tds.wiki/w/Skills ; https://tds.wiki/w/Golden_Scout ; https://tds.wiki/w/V1.89.0 .
 
 **v1.0 planning:** [Legacy consolidation](../../plans/2026-11-25-v1.0-legacy-consolidation.md) evaluates conditional retirement of Golden 9 and older preparation-only profiles; no current requirement or strategy removed.
+
+Future [skin and speed compatibility](../../plans/2026-11-28-v1.0-skin-speed-performance.md): Golden-only 2x tickets explicit opt-in, Hardcore forced 1x. Current release remains 1x. Mecha Base deferred.

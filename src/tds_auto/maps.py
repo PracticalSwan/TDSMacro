@@ -164,10 +164,13 @@ def visible_target(frame,name='Dead Ahead',after_vote=False,diagnostics=None):
 
 
 def find_target(boards,name='Dead Ahead'):
+    if name not in {'Dead Ahead','Wretched Front'}:
+        return None
     if len(boards)!=4 or sorted(board.index for board in boards)!=[1,2,3,4]:
         return None
     found=[board for board in boards if title_matches(board.title,name)]
-    return found[0] if len(found)==1 else None
+    # Carry the verified canonical map identity into voting, not noisy OCR.
+    return Board(found[0].index,found[0].box,name) if len(found)==1 else None
 
 
 def vip_target_matches(frame):
