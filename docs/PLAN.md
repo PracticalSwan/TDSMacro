@@ -1,7 +1,7 @@
 # Current TDS Macro roadmap — November 28, 2026
 
 ## November 28 evening — current maintenance
-BUG-024 canonical vote-target handoff fixed in source; 158 map/session tests passed. Installed e35076e GUI Golden 10 running. Fresh CI/package and idle promotion required; no v1.0 implementation.
+BUG-024 canonical vote-target handoff corrected, exact 94bc6be Windows CI and 717 total tests passed; audited package installed at verified credited boundary and GUI Golden 10 continuous auto-recovery restarted. Native result/restart gate before publication. No v1.0 implementation.
 
 ## November 28 — incremental maintenance checkpoint
 Revised unpublished v0.5.6 e35076e installed from successful exact-commit Windows CI, 716 combined tests, audited package and frozen self-check passed. GUI-managed Golden 10 continuous auto-recovery restarted. Preserve the sole worker; native result/restart gate before publication. BUG-020/021/022 implemented; OBS-023 access violation remains unresolved with private diagnostic logging. Observe naturally occurring rare recovery branches, no forced server failure or v1.0.
