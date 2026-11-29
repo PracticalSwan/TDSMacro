@@ -75,7 +75,7 @@ class LocalOCR:
         if self.engine is None:
             raise RuntimeError("Windows English OCR is unavailable; no input may be sent.")
 
-    async def _recognize(self, image):
+    async def _recognize(self, image, *, include_lines):
         from winrt.windows.graphics.imaging import SoftwareBitmap, BitmapPixelFormat, BitmapAlphaMode
         from winrt.windows.storage.streams import DataWriter
         scale,border=4,20
@@ -87,6 +87,9 @@ class LocalOCR:
         bitmap.copy_from_buffer(writer.detach_buffer())
         try:
             result = await self.engine.recognize_async(bitmap)
+            text = result.text.strip()
+            if not include_lines:
+                return text, []
             lines=[]
             for line in result.lines:
                 boxes=[]
@@ -101,17 +104,17 @@ class LocalOCR:
                     y1=min(source.height,round(max(box[3] for box in boxes)))
                     if x0<x1 and y0<y1:
                         lines.append((line.text.strip(),(x0,y0,x1,y1)))
-            return result.text.strip(),lines
+            return text,lines
         finally:
             bitmap.close()
             writer.close()
 
     async def _read(self,image):
-        text,_=await self._recognize(image)
+        text,_=await self._recognize(image, include_lines=False)
         return text
 
     async def _read_lines(self,image):
-        _,lines=await self._recognize(image)
+        _,lines=await self._recognize(image, include_lines=True)
         return lines
 
     def read(self, image):

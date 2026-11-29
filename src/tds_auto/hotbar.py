@@ -1,6 +1,7 @@
 """Verify the observed tower-price anchors before sending any hotbar key."""
 from pathlib import Path
 from dataclasses import dataclass
+import numpy as np
 from PIL import Image,ImageOps
 from .observer import overlap
 from .resources import LocalOCR,parse_cash
@@ -9,11 +10,9 @@ BOXES=((733,947,797,973),(833,947,898,973))
 
 
 def green_ink(image,min_green=110):
-    image=image.convert('RGB')
-    mask=Image.new('L',image.size)
-    mask.putdata([255 if g>min_green and g>r*1.35 and g>b*1.2 else 0
-                  for r,g,b in image.get_flattened_data()])
-    return mask
+    red, green, blue = np.moveaxis(np.asarray(image.convert('RGB')), -1, 0)
+    matches = (green > min_green) & (green > red * 1.35) & (green > blue * 1.2)
+    return Image.fromarray(matches.astype(np.uint8) * 255)
 
 
 @dataclass(frozen=True)
@@ -35,7 +34,11 @@ def read_hotbar(frame,slot=1):
         price=next(iter(agreed)) if len(agreed)==1 else None
         # Price lettering is bright green; dim terrain through transparent empty
         # slots is not an equipped tower. Keep the extra-price rejection.
-        empty=all(sum(green_ink(frame.crop((733+i*100,947,798+i*100,973)),min_green=180).get_flattened_data())<255*10 for i in range(1,5))
+        empty = all(
+            green_ink(frame.crop((733 + i * 100, 947, 798 + i * 100, 973)),
+                      min_green=180).histogram()[255] < 10
+            for i in range(1, 5)
+        )
         return Hotbar(price is not None and empty,price)
     if slot!=2:
         return Hotbar(False)
