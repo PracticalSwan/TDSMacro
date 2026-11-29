@@ -943,6 +943,15 @@ class HardcoreMatchV2(HardcoreMatch):
                                                    if xp_mode else None)
         result['optional_xp_tower'] = self.optional_tower
         result['optional_tower_placed'] = (self.levels.get('X1') == 0) if self.optional_tower else None
+        # X1 is included in the existing total action counter. Rotation must
+        # distinguish that optional placement from the 75 mandatory actions.
+        total_actions = result.get('confirmed_actions')
+        optional_actions = int(result['optional_tower_placed'] is True)
+        result['core_confirmed_actions'] = (
+            total_actions - optional_actions
+            if (type(total_actions) is int and total_actions >= optional_actions
+                and ('X1' not in self.levels or optional_actions == 1)) else None
+        )
         deadline = self.session.now() + RESULT_CONFIRM_SECONDS
         previous = None
         while self.session.now() < deadline:

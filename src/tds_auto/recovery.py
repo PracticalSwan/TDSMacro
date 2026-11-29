@@ -40,7 +40,8 @@ def optional_window(locate):
 
 
 def check_cancel(control,platform):
-    if control.stopped() or control.paused() or platform.stop_requested():
+    if (control.stopped() or control.paused() or platform.stop_requested()
+            or control.finish_after_match_requested()):
         raise StopRun('Stop/pause requested; automatic recovery cancelled.',kind='user_stop')
 
 
@@ -235,7 +236,8 @@ def roblox_home(frame):
 def confirm_close(window,control,platform,allow_disconnect=True):
     if not client_exists(window):return False
     driver=GuardedInput(window,platform)
-    driver.external_stop=lambda:control.stopped() or control.paused()
+    driver.external_stop=lambda:(control.stopped() or control.paused()
+                                  or control.finish_after_match_requested())
     driver.check()
     frame=capture(window)
     if close_prompt(frame):
@@ -420,7 +422,8 @@ def restart_client(control,platform,report,*,locate=locate_client,close=close_cl
 
 
 def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_client,max_recoveries=3,
-              idle_lobby_seconds=0,initial_expected=None,strategy_id='golden_scout',auto_equip=False):
+              idle_lobby_seconds=0,initial_expected=None,strategy_id='golden_scout',auto_equip=False,
+              strategy_profile=None,rotation=None):
     from .hardcore_plan_v2 import is_hardcore_v2
 
     hardcore=is_hardcore_v2(strategy_id)
@@ -429,6 +432,8 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
     output=Path(output)
     started=platform.now()
     context={'recoveries':0,'max_recoveries':max_recoveries}
+    if strategy_profile is not None and rotation is None:
+        context['strategy_key']=strategy_profile.key
     control=SessionControl(output,context=context)
     totals={'attempts':0,'matches_completed':0,'wins':0,'coins_total':0}
     if hardcore:
@@ -440,14 +445,19 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
         driver=GuardedInput(expected or locate(),platform);driver.check()
         if (driver.expected.width,driver.expected.height,driver.expected.dpi)!=(1920,991,120):
             raise StopRun('This profile requires a 1920x991 client at 120 DPI.',kind='setup')
-        session=Session(driver,path,profile,control=control,totals=totals,
-                        strategy_id=strategy_id,auto_equip=auto_equip)
+        active_profile=rotation.current_profile() if rotation is not None else strategy_profile
+        active_path=rotation.root/active_profile.profile_path if rotation is not None else profile
+        session=Session(driver,path,active_path,control=control,totals=totals,
+                        strategy_id=strategy_id,auto_equip=auto_equip,strategy_profile=active_profile,
+                        rotation=rotation)
         idle_pending=(idle_lobby_seconds and not context.get('idle_lobby_monitor_completed')
                       and not context.get('idle_lobby_disconnect_confirmed'))
         return session.run(continuous=True,idle_lobby_seconds=idle_lobby_seconds if idle_pending else 0)
     attempt=attempt or run_attempt
     def finish(result):
         result={**result,**totals,'recoveries':context['recoveries']}
+        if rotation is not None:
+            result['rotation']=rotation.progress_data()
         write_json(output/'result.json',result)
         control.write({'phase':result['status'],'runner_pid':os.getpid(),**result})
         return result
@@ -478,6 +488,9 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
             return finish({'status':'stopped','reason':str(exc),'stop_kind':exc.kind})
         last=result.get('matches',[{}])[-1] if result.get('matches') else {}
         kind=result.get('stop_kind') or last.get('stop_kind','failure')
+        if control.finish_after_match_requested() and kind not in {'storage','setup','window_changed','strategy','user_stop'}:
+            return finish({**result,'status':'stopped','stop_kind':'user_stop',
+                           'reason':'Stop after match requested; interrupted attempt will not recover.'})
         if result['status']!='stopped' and kind!='uncredited_cycle':
             return finish(result)
         focus_return=kind=='focus_lost' and expected is not None and expected.foreground and (expected.width,expected.height,expected.dpi)==(1920,991,120)

@@ -206,6 +206,8 @@ class Playback:
         state=self.finish_if_result(frame)
         bar=read_hotbar(frame,slot=self.profile['slot'])
         hud=self.hud.read(frame)
+        if type(hud.wave) is int:
+            self.last_wave=hud.wave
         # The visible sell button rules out a cleared panel when its title
         # OCR briefly fails. Bright red covers over 5,200 pixels when open.
         sell_visible=False
@@ -262,7 +264,7 @@ class Playback:
             if self.full_evidence:
                 self.save_evidence(self.frame(),f'step_{current.next_step:03}.png')
             self.notify({'confirmed_step':current.next_step,'total_actions':len(self.strategy.steps),
-                         'count':current.count,'levels':current.levels})
+                         'count':current.count,'levels':current.levels,'wave':getattr(self,'last_wave',None)})
         def before(step,current):
             self.pause(self.read)
             self.preview_point=self.camera.map_point(step.args[:2]) if step.operation=='SpawnTower' else None

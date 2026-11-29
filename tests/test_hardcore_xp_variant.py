@@ -95,19 +95,16 @@ class XPVariantTests(unittest.TestCase):
         self.assertEqual(len(labels),2)
         self.assertIn('XP',next(label for label in labels if STRATEGIES[label]==XP_PLAN_ID))
 
-    def test_xp_gui_starts_continuous_worker_with_separate_id(self):
+    def test_xp_gui_requires_qualification_before_starting_a_worker(self):
         with tempfile.TemporaryDirectory() as t:
             launcher=Mock(return_value=Mock(poll=Mock(return_value=None)))
             from tds_auto.phase1 import Window
             window=Window(101,202,0,29,1920,991,120,True)
             controller=Controller(Path(t),launcher,preflight=lambda **_kw:window)
             label=next(k for k,v in STRATEGIES.items() if v==XP_PLAN_ID)
-            self.assertTrue(controller.start(label))
-            args=launcher.call_args.args[0]
-            self.assertEqual(args[args.index('--strategy')+1],XP_PLAN_ID)
-            self.assertIn('--continuous',args)
-            self.assertIn('--auto-recover',args)
-            self.assertNotIn('--auto-equip',args)
+            with self.assertRaisesRegex(ValueError,'Slot 4 selection is not qualified'):
+                controller.start(label)
+            launcher.assert_not_called()
 
     def test_explicit_three_slot_and_four_slot_loadouts_cannot_cross_modes(self):
         base=('boomerang','crook boss','farm','','')
@@ -166,7 +163,10 @@ class XPVariantTests(unittest.TestCase):
         panel=App.__new__(App)
         panel.strategy=Mock()
         panel.loadout_summary=Mock()
-        for variant,expected in ((XP_PLAN_ID,'Juggernaut'),(PLAN_ID,'Slots 4')):
+        panel.strategy_warning=Mock()
+        panel.controller=Mock()
+        panel.live_strategy=Mock()
+        for variant,expected in ((XP_PLAN_ID,'slot-4 tower selection'),(PLAN_ID,'Slots 4')):
             panel.strategy.get.return_value=next(k for k,v in STRATEGIES.items() if v==variant)
             panel._strategy_changed()
             summary=panel.loadout_summary.set.call_args.args[0]
@@ -285,6 +285,34 @@ class XPVariantTests(unittest.TestCase):
         self.assertEqual(result['displayed_gems'],137)
         runner.levels['C5']=1
         self.assertFalse(runner.xp_critical_defense_verified())
+
+    def test_result_separates_confirmed_core_actions_from_optional_x1(self):
+        from tds_auto.results import HardcoreResult
+        from tds_auto.hardcore_match import HardcoreMatch
+        for strategy, placed, total, expected_core in (
+                (PLAN_ID, False, 75, 75),
+                (XP_PLAN_ID, False, 75, 75),
+                (XP_PLAN_ID, True, 76, 75),
+                (XP_PLAN_ID, True, 71, 70),
+                (XP_PLAN_ID, True, 0, None),
+                (XP_PLAN_ID, False, True, None)):
+            with self.subTest(strategy=strategy, placed=placed, total=total):
+                runner=HardcoreMatchV2.__new__(HardcoreMatchV2)
+                runner.plan=SimpleNamespace(finish_wave=30,final_required_levels=(('F1',3),))
+                runner.levels={'F1':3,**({'X1':0} if placed else {})}
+                runner.optional_tower='Juggernaut' if strategy==XP_PLAN_ID else None
+                runner.missed_defense_deadlines=set()
+                runner.session=Mock(strategy_id=strategy)
+                runner.session.now.return_value=0
+                runner.driver=Mock()
+                runner.ocr=Mock()
+                with (patch.object(HardcoreMatch,'run',return_value={
+                        'status':'unverified_reward','target_wave_verified':True,
+                        'confirmed_actions':total}),
+                      patch('tds_auto.hardcore_match.read_hardcore_result',
+                            return_value=HardcoreResult('defeat',30,463,137))):
+                    result=runner.run()
+                self.assertEqual(result.get('core_confirmed_actions'),expected_core)
 
     def test_xp_tower_remains_optional_for_gem_credit_but_xp_is_counted_separately(self):
         from tds_auto.results import HardcoreResult

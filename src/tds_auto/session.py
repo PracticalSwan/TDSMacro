@@ -42,6 +42,8 @@ class SessionControl:
         self.direct_replays=0
     def stopped(self):
         return (self.path/'stop').exists()
+    def finish_after_match_requested(self):
+        return (self.path/'finish_after_match').exists()
     def paused(self):
         return (self.path/'pause').exists()
     def write(self,data):
@@ -88,13 +90,18 @@ class Session:
     LOGIN_CLAIM_POINT=(1045,787)
 
     def __init__(self,driver,output,profile_path=None,read_frame=None,now=time.monotonic,control=None,totals=None,
-                 strategy_id='golden_scout',auto_equip=False):
+                 strategy_id='golden_scout',auto_equip=False,strategy_profile=None,rotation=None):
         self.auto_equip=bool(auto_equip)
         self.driver=driver
         self.output=Path(output)
         self.control=control if control is not None else SessionControl(output)
-        self.driver.external_stop=self.control.stopped
+        self._at_match_boundary=False
+        self.driver.external_stop=self.input_stop_requested
         self.strategy_id=strategy_id
+        self.strategy_profile=strategy_profile
+        self.rotation=rotation
+        self._rotation_preflight=False
+        self.check_strategy_profile(profile_path)
         if strategy_id=='golden_scout':
             self.profile_path=Path(profile_path or ROOT/'calibrations/dead_ahead_vertical_nine_v4.json')
             self.profile,self.strategy=load_profile(self.profile_path)
@@ -120,6 +127,65 @@ class Session:
         self.driver.before_click=self.click_gate
         self.board_index=None
         self.totals=totals if totals is not None else {"attempts":0,"matches_completed":0,"wins":0,"coins_total":0}
+
+    def check_strategy_profile(self, profile_path):
+        profile=getattr(self,'strategy_profile',None)
+        if profile is None:
+            return
+        from .registry import resolve_strategy
+        try:
+            pinned=resolve_strategy(profile.key,profile.revision,ROOT)
+            if (pinned!=profile or self.strategy_id!=pinned.engine_id or
+                    profile_path is None or Path(profile_path).resolve()!=(ROOT/pinned.profile_path).resolve()):
+                raise ValueError('The worker strategy does not match the selected profile.')
+        except (ValueError,OSError) as exc:
+            raise StopRun(str(exc),kind='strategy') from exc
+
+    def record_rotation_receipt(self, rotation, result, evidence, match_number):
+        profile=self.strategy_profile
+        progress=rotation.progress
+        leg=rotation.config.legs[progress.leg_index]
+        if profile is None or profile.key!=leg.strategy_key or profile.revision!=leg.strategy_revision:
+            raise StopRun('The rotation leg does not match the prepared strategy.',kind='strategy')
+        proof={'strategy_key':profile.key,'strategy_revision':profile.revision,
+               'map_name':profile.map_name,'mode':profile.mode,
+               'solo_verified':True,'loadout_verified':True,'perk_verified':True,'profile_verified':True}
+        try:
+            reference=evidence.relative_to(rotation.directory).as_posix()
+            entry=rotation.record(match_id=f'match_{match_number}',loop_index=progress.loop_index,
+                                  leg_index=progress.leg_index,evidence=reference,result=result,preflight=proof)
+        except (OSError,ValueError) as exc:
+            raise StopRun(f'Rotation receipt could not be committed: {exc}',kind='storage') from exc
+        if entry.duplicate:
+            raise StopRun('The rotation match already has a receipt.',kind='storage')
+        return entry.credited,progress
+
+    def select_next_golden_leg(self,rotation,result):
+        self._rotation_preflight=False
+        profile=rotation.current_profile()
+        if profile.loadout!=self.strategy_profile.loadout:
+            raise StopRun('The next loadout requires verified preset switching or manual correction.',kind='setup')
+        try:
+            self.transition('return_victory',uncredited_result=result)
+        except StopRun as exc:
+            if exc.kind in {'uncredited_cycle','failure'}:
+                raise StopRun(str(exc),kind='setup') from exc
+            raise
+        self.strategy_profile=profile
+        self.profile_path=ROOT/profile.profile_path
+        self.check_strategy_profile(self.profile_path)
+        self.profile,self.strategy=load_profile(self.profile_path)
+        self.board_index=None
+        self.preflight()
+        self.choose_map()
+        self.prepare_camera()
+        self._rotation_preflight=True
+
+    def input_stop_requested(self):
+        # F2 remains immediate; the separate graceful request becomes an input
+        # stop only once the current match has ended or been interrupted.
+        return (self.control.stopped() or
+                (self._at_match_boundary and self.control.finish_after_match_requested()))
 
     def frame(self,*,record_latest=True):
         self.driver.check()
@@ -158,6 +224,12 @@ class Session:
         self.phase=phase
         data={'phase':phase,'strategy_id':self.strategy_id,'runner_pid':os.getpid(),
               'elapsed_seconds':round(self.now()-self.started,1),**self.totals,**detail}
+        profile=getattr(self,'strategy_profile',None)
+        if profile is not None:
+            data.update(strategy_key=profile.key,strategy_revision=profile.revision)
+        rotation=getattr(self,'rotation',None)
+        if rotation is not None:
+            data['rotation']=rotation.progress_data()
         self.control.write(data)
         print(json.dumps(data),flush=True)
 
@@ -225,10 +297,20 @@ class Session:
             self.allowed.add('survival_menu_2200')
         self.status(name)
         previous=self.driver.before_click
-        if uncredited_result is not None:
+        result_transitions={'return_lobby','return_victory','play_again','restart_match'}
+        if name in result_transitions:
+            def result_gate():
+                if self.control.finish_after_match_requested():
+                    raise StopRun('Stop after match requested; no replay sent.',kind='user_stop')
+                self.check_strategy_profile(getattr(self,'profile_path',None))
+                if uncredited_result is not None:
+                    self.verify_result_replay(name,uncredited_result)
+                elif previous is not None:
+                    previous()
+            self.driver.before_click=result_gate
+        elif uncredited_result is not None:
             self.driver.before_click=lambda:self.verify_result_replay(name,uncredited_result)
         try:
-            result_transitions={'return_lobby','return_victory','play_again','restart_match'}
             return self.navigator.step(name,timeout=TELEPORT_SECONDS if name in {'solo',*result_transitions} else 45)
         finally:
             self.driver.before_click=previous
@@ -658,8 +740,12 @@ class Session:
                     runner.align_camera()
                     prepared.update(camera_calibrated=True,terrain_plan_validated=True)
                     return prepared
+                if getattr(self,'_at_match_boundary',False) and self.control.finish_after_match_requested():
+                    raise StopRun('Stop after match requested; no new match started.',kind='user_stop')
+                self._at_match_boundary=False
                 self.totals['attempts']+=1
                 result=runner.run()
+                self._at_match_boundary=True
                 # A direct restart needs a complete, twice-read supported
                 # receipt and a fresh independent control check.
                 verified_defeat=(
@@ -707,6 +793,11 @@ class Session:
                 completed.append(result)
                 if continuous and len(completed)>10:
                     completed.pop(0)
+                if self.control.finish_after_match_requested():
+                    reason='Stopped after the current match; no restart sent.'
+                    self.status('stopped',reason=reason,stop_kind='user_stop',result=result)
+                    return {'status':'stopped','stop_kind':'user_stop','reason':reason,
+                            'matches':completed,**self.totals}
                 self.status(result['status'],result=result)
                 replay=(continuous and verified_defeat and self.allow_direct_replay(result))
                 if result['status']!='result_verified' and not replay:
@@ -1292,6 +1383,8 @@ class Session:
         self.preflight()
         self.choose_map()
         self.prepare_camera()
+        if getattr(self,'rotation',None) is not None:
+            self._rotation_preflight=True
         if prepare_only:
             return {'status':'prepared','matches':[],'all_requested_matches_won':False}
         return self.play_matches(matches,repeat_route,continuous)
@@ -1304,8 +1397,17 @@ class Session:
             raise StopRun('Less than 2 GiB free on the evidence disk; no game input sent.',kind='storage')
         results=[]
         index=0
+        rotation=getattr(self,'rotation',None)
+        if rotation is not None and (not continuous or self.strategy_profile is None
+                                     or not self._rotation_preflight or rotation.needs_manual_resume
+                                     or rotation.progress.completed):
+            raise StopRun('Rotation requires a fresh, explicitly started worker.',kind='setup')
         while True:
+            if getattr(self,'_at_match_boundary',False) and self.control.finish_after_match_requested():
+                raise StopRun('Stop after match requested; no new match started.',kind='user_stop')
+            self._at_match_boundary=False
             self.pause()
+            self.check_strategy_profile(self.profile_path)
             self.totals['attempts']+=1
             match_number=self.totals['attempts']
             self.status('playing',match=match_number,continuous=continuous)
@@ -1316,12 +1418,17 @@ class Session:
             if playback.profile['strategy_sha256']!=self.profile['strategy_sha256']:
                 raise StopRun('Strategy changed during this session; no new-match playback sent.')
             result=playback.play(operations=len(self.strategy.steps),start_waves=True,wait_result=True)
+            self._at_match_boundary=True
             index+=1
             state=result['status']
             observed=state in {'victory','defeat'}
             coins=result.get('coins')
             reward_readable=type(coins) is int and coins>=0
             credited=state=='victory' and result.get('full_strategy_verified') is True and reward_readable
+            previous_leg=None
+            if rotation is not None:
+                credited,previous_leg=self.record_rotation_receipt(
+                    rotation,result,(playback.output/'result.json').resolve(),match_number)
             self.totals['matches_completed']+=int(observed)
             if credited:
                 self.control.direct_replays=0
@@ -1330,7 +1437,7 @@ class Session:
             elif observed or result.get('stop_kind')=='result_obscured':
                 if state=='victory':
                     reason=('Victory observed but coin reward is unreadable.' if not reward_readable
-                            else 'Victory observed before the full Golden strategy was confirmed.')
+                            else 'Victory did not satisfy the full Golden strategy receipt.')
                 else:
                     reason=result.get('reason','Golden strategy ended in Defeat.')
                 self.uncredited(result,reason,continuous=continuous)
@@ -1351,6 +1458,19 @@ class Session:
                 write_json(self.output/'result.json',summary)
                 self.status('stopped',reason=summary['reason'],stop_kind=stop_kind,last_result=result)
                 return summary
+            if observed and self.control.finish_after_match_requested():
+                reason='Stopped after the current match; no replay sent.'
+                summary.update(status='stopped',stop_kind='user_stop',reason=reason)
+                write_json(self.output/'result.json',summary)
+                self.status('stopped',reason=reason,stop_kind='user_stop',last_result=result)
+                return summary
+            if rotation is not None:
+                summary['rotation']=rotation.progress_data()
+                if rotation.progress.completed:
+                    summary['status']='rotation_complete'
+                    write_json(self.output/'result.json',summary)
+                    self.status('rotation_complete',match=match_number,last_result=result)
+                    return summary
             write_json(self.output/'result.json',summary)
             self.status('match_complete' if result['status'] in {'victory','defeat'} else 'stopped',match=match_number,last_result=result,continuous=continuous)
             if not continuous and (not credited or index>=matches):
@@ -1363,9 +1483,14 @@ class Session:
                 return summary
             if shutil.disk_usage(self.output).free<2*1024**3:
                 raise StopRun('Less than 2 GiB free on the evidence disk; stopped before another match.',kind='storage')
+            if rotation is not None and previous_leg is not None and (
+                    previous_leg.leg_index!=rotation.progress.leg_index
+                    or previous_leg.loop_index!=rotation.progress.loop_index):
+                self.select_next_golden_leg(rotation,result)
+                continue
             if state=='defeat' or repeat_route=='lobby':
                 route='return_lobby' if state=='defeat' else 'return_victory'
-                if replay:
+                if replay or rotation is not None:
                     self.transition(route,uncredited_result=result)
                 else:
                     self.transition(route)
@@ -1373,7 +1498,7 @@ class Session:
                 self.choose_map()
                 self.prepare_camera()
             else:
-                destination=(self.transition('play_again',uncredited_result=result) if replay
+                destination=(self.transition('play_again',uncredited_result=result) if replay or rotation is not None
                              else self.transition('play_again'))
                 if destination=='map_vote':
                     self.choose_map()
@@ -1382,13 +1507,20 @@ class Session:
                     self.prepare_camera(retained=True)
 
 
+def _write_session_pointer(output):
+    pointer=ROOT/'captures/last_session.txt'
+    pointer.parent.mkdir(parents=True,exist_ok=True)
+    pointer.write_text(str(output.resolve()),encoding='utf-8')
+
+
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action',choices=['start','status','pause','resume','stop'])
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--confirm-start',action='store_true')
-    parser.add_argument('--profile',type=Path,default=ROOT/'calibrations/dead_ahead_vertical_nine_v4.json')
-    parser.add_argument('--strategy',choices=('golden_scout',PLAN_ID,PLAN_V2_ID,PLAN_V2_XP_ID),default='golden_scout')
+    parser.add_argument('--profile',type=Path)
+    parser.add_argument('--strategy',choices=('golden_scout',PLAN_ID,PLAN_V2_ID,PLAN_V2_XP_ID))
+    parser.add_argument('--run-config-sha256',help=argparse.SUPPRESS)
     parser.add_argument('--expected-window',help=argparse.SUPPRESS)
     parser.add_argument('--matches',type=int,default=1)
     parser.add_argument('--continuous',action='store_true',help='Explicit Solo grind until stopped, a guard fails or disk space is low')
@@ -1404,6 +1536,8 @@ def main(argv=None):
     except ValueError as exc:
         parser.error(str(exc))
     if args.action!='start':
+        if args.run_config_sha256 is not None:
+            parser.error('Run configuration applies only to start.')
         if not args.output.is_dir():
             parser.error('Session output folder does not exist.')
         if args.action=='status':
@@ -1418,6 +1552,24 @@ def main(argv=None):
         else:
             (args.output/args.action).write_text('requested',encoding='utf-8')
         return 0
+    strategy_profile=None
+    config=None
+    if args.run_config_sha256 is not None:
+        if (args.profile is not None or args.strategy is not None or args.auto_recover or args.auto_equip
+                or args.idle_lobby_seconds or args.repeat_route!='play-again' or not args.continuous):
+            parser.error('A configured worker requires continuous mode and takes its settings only from the snapshot.')
+        from .run_config import load_worker_config,worker_config_path
+        try:
+            config,strategy_profile=load_worker_config(worker_config_path(args.output),args.run_config_sha256,root=ROOT)
+        except ValueError as exc:
+            parser.error(str(exc))
+        args.strategy=strategy_profile.engine_id
+        args.profile=ROOT/strategy_profile.profile_path
+        args.auto_recover=config.auto_recover
+    if args.strategy is None:
+        args.strategy='golden_scout'
+    if args.profile is None:
+        args.profile=ROOT/'calibrations/dead_ahead_vertical_nine_v4.json'
     if not args.confirm_start or not 1<=args.matches<=10 or (args.continuous and (args.matches!=1 or args.prepare_only)):
         parser.error('Start requires --confirm-start and either 1..10 matches or --continuous; F8/Escape stops.')
     if args.auto_recover and not args.continuous:
@@ -1432,41 +1584,46 @@ def main(argv=None):
         parser.error('The one-time idle lobby trial is only supported for Golden Scout.')
     session=None
     platform=None
+    output_created=False
     try:
         if args.output.exists():
             raise StopRun('Use a new output folder; existing evidence is never overwritten.')
         platform=WindowsOS(stop_hotkey=True)
         args.output.mkdir(parents=True)
+        output_created=True
+        rotation=None
+        if config is not None and config.mode=='rotation':
+            from .rotation_journal import RotationJournal
+            rotation=RotationJournal(args.output/'rotation.jsonl',f'rotation_{os.getpid()}',config,root=ROOT)
         deadline=time.monotonic()+args.startup_delay
         while time.monotonic()<deadline:
             if platform.stop_requested() or (args.output/'stop').exists():
                 raise StopRun('Emergency stop during startup countdown.',kind='user_stop')
             time.sleep(.025)
         if args.auto_recover:
-            pointer=ROOT/'captures/last_session.txt';pointer.parent.mkdir(parents=True,exist_ok=True)
-            pointer.write_text(str(args.output.resolve()),encoding='utf-8')
+            _write_session_pointer(args.output)
             from .recovery import supervise
             result=supervise(args.output,platform,args.profile,idle_lobby_seconds=args.idle_lobby_seconds,
-                             initial_expected=expected_window,strategy_id=args.strategy,auto_equip=args.auto_equip)
-            return 0 if result['status'] in {'victory','prepared','result_verified'} else 2
+                             initial_expected=expected_window,strategy_id=args.strategy,auto_equip=args.auto_equip,
+                             strategy_profile=strategy_profile,rotation=rotation)
+            return 0 if result['status'] in {'victory','prepared','result_verified','rotation_complete'} else 2
         driver=GuardedInput(expected_window or locate_roblox(),platform)
         driver.check()
         if (driver.expected.width,driver.expected.height,driver.expected.dpi)!=(1920,991,120):
             raise StopRun(f'Roblox client is {driver.expected.width}x{driver.expected.height} at {driver.expected.dpi} DPI; this profile requires 1920x991 at 120 DPI (125% scaling), windowed mode.')
-        session=Session(driver,args.output,args.profile,strategy_id=args.strategy,auto_equip=args.auto_equip)
-        pointer=ROOT/'captures/last_session.txt'
-        pointer.parent.mkdir(parents=True,exist_ok=True)
-        pointer.write_text(str(args.output.resolve()),encoding='utf-8')
+        session=Session(driver,args.output,args.profile,strategy_id=args.strategy,auto_equip=args.auto_equip,
+                        strategy_profile=strategy_profile,rotation=rotation)
+        _write_session_pointer(args.output)
         result=session.run(args.matches,args.repeat_route,args.prepare_only,args.continuous,args.idle_lobby_seconds)
         session.status(result['status'],result=result)
         (args.output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
-        return 0 if result['status'] in {'victory','prepared','hardcore_map_loaded','result_verified'} else 2
+        return 0 if result['status'] in {'victory','prepared','hardcore_map_loaded','result_verified','rotation_complete'} else 2
     except (RuntimeError,ValueError,OSError,KeyError,TypeError) as exc:
         result={'status':'stopped','reason':str(exc),'final_macro_verified':False}
         if session:
             result.update(session.totals)
             session.status('stopped',reason=str(exc))
-        if args.output.is_dir():
+        if output_created:
             (args.output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
         print(json.dumps(result),flush=True)
         return 2

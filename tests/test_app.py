@@ -11,7 +11,15 @@ import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'src'))
-from tds_auto.app import Controller, Hotkeys, STRATEGIES, preflight_roblox_start, status_text
+from tds_auto.app import (
+    Controller,
+    Hotkeys,
+    STRATEGIES,
+    dashboard_summary,
+    preflight_roblox_start,
+    run_control_states,
+    status_text,
+)
 from tds_auto.phase1 import RobloxWindowUnavailable, Window
 from unittest.mock import patch
 
@@ -123,6 +131,73 @@ class AppTests(unittest.TestCase):
         panel.maintain_updates(False)
         panel.updater.prepare_now.assert_called_once()
 
+    def test_run_control_states_lock_configuration_and_prepare_safe_actions(self):
+        idle = run_control_states(False)
+        self.assertEqual(idle.start, 'normal')
+        self.assertEqual(idle.stop, 'disabled')
+        self.assertEqual(idle.stop_after_match, 'disabled')
+        self.assertEqual(idle.strategy, 'readonly')
+        self.assertEqual(idle.recovery, 'normal')
+
+        active = run_control_states(True)
+        self.assertEqual(active.start, 'disabled')
+        self.assertEqual(active.stop, 'normal')
+        self.assertEqual(active.stop_after_match, 'normal')
+        self.assertEqual(active.strategy, 'disabled')
+        self.assertEqual(active.recovery, 'disabled')
+
+        finishing = run_control_states(True, stopping=True, finish_requested=True)
+        self.assertEqual(finishing.stop, 'normal')
+        self.assertEqual(finishing.stop_after_match, 'disabled')
+
+    def test_default_golden_run_reports_distinct_displayed_rewards(self):
+        golden = dashboard_summary(
+            {'wins': 3, 'coins_total': 2712}, next(iter(STRATEGIES)))
+        self.assertIn('3 wins', golden)
+        self.assertIn('2,712 Coins displayed', golden)
+        self.assertNotIn('Gems', golden)
+
+        hardcore = dashboard_summary(
+            {'gem_cycles': 2, 'gems_total': 274, 'xp_placement_cycles': 2},
+            'Hardcore Gems + Tower XP — Slot 4 / Solo')
+        self.assertIn('2 cycles', hardcore)
+        self.assertIn('274 Gems displayed', hardcore)
+        self.assertIn('2 verified optional placements', hardcore)
+
+    def test_hardcore_xp_option_is_blocked_until_slot4_is_qualified(self):
+        label = 'Hardcore Gems + Tower XP — Slot 4 / Solo'
+        with self.assertRaisesRegex(ValueError, 'Slot 4 selection is not qualified'):
+            self.controller.start(label, auto_recover=False)
+        self.assertEqual(self.commands, [])
+        self.assertEqual(self.events, [])
+        self.assertIsNone(self.controller.output)
+
+    def test_stop_after_match_writes_marker_only_for_current_running_worker(self):
+        self.assertFalse(self.controller.stop_after_match())
+        self.assertFalse((self.root/'finish_after_match').exists())
+
+        self.controller.start(next(iter(STRATEGIES)), auto_recover=False)
+        output = self.controller.output
+        self.assertTrue(self.controller.stop_after_match())
+        self.assertTrue((output/'finish_after_match').exists())
+        self.assertEqual(
+            (output/'finish_after_match').read_text(encoding='utf-8'),
+            'Stop after the current verified match boundary.')
+        self.assertFalse(self.controller.stop_requested)
+
+        self.child.code = 0
+        self.assertFalse(self.controller.stop_after_match())
+
+    def test_finish_request_is_reported_before_immediate_stop_without_marker(self):
+        self.controller.start(next(iter(STRATEGIES)), auto_recover=False)
+        output = self.controller.output
+        output.mkdir(parents=True, exist_ok=True)
+        (output/'finish_after_match').write_text(
+            'Stop after the current verified match boundary.', encoding='utf-8')
+        self.assertIn('stop after this verified match boundary', status_text(
+            {'phase': 'playing'}, True, finish_after_match=True))
+        self.assertFalse(self.controller.stop_requested)
+
     def test_one_strategy_starts_one_explicit_continuous_guarded_worker(self):
         self.assertTrue(self.controller.start(next(iter(STRATEGIES))))
         self.assertFalse(self.controller.start(next(iter(STRATEGIES))))
@@ -131,12 +206,36 @@ class AppTests(unittest.TestCase):
         self.assertIn('--engine',command)
         self.assertIn('--confirm-start',command)
         self.assertIn('--continuous',command)
-        self.assertIn('--auto-recover',command)
+        from tds_auto.run_config import load_worker_config, worker_config_path
+        expected_hash=command[command.index('--run-config-sha256')+1]
+        config,profile=load_worker_config(worker_config_path(self.controller.output),expected_hash)
+        self.assertTrue(config.auto_recover)
+        self.assertEqual(profile.key,'golden_scout_ten')
+        self.assertNotIn('--profile',command)
+        self.assertNotIn('--auto-recover',command)
         self.assertEqual(command[command.index('--startup-delay')+1],'5')
 
+    def test_rotation_starts_one_worker_with_the_exact_saved_plan(self):
+        from tds_auto.registry import STRATEGY_PROFILES
+        from tds_auto.run_config import LegConfig, RunConfig, load_run_preferences
+        from tds_auto.run_config import load_worker_config, worker_config_path
+
+        ten = STRATEGY_PROFILES['golden_scout_ten']
+        nine = STRATEGY_PROFILES['golden_scout_nine']
+        config = RunConfig('rotation', (LegConfig(ten.key, ten.revision, successful_runs=2),
+                                        LegConfig(nine.key, nine.revision)), repeat=True)
+        preferences = self.root / 'run-preferences.json'
+        self.assertTrue(self.controller.start_configuration(config, preference_path=preferences))
+        self.assertFalse(self.controller.start_configuration(config, preference_path=preferences))
+        self.assertEqual(self.events, ['preflight', 'launch'])
+        command = self.commands[0]
+        digest = command[command.index('--run-config-sha256') + 1]
+        actual, profile = load_worker_config(worker_config_path(self.controller.output), digest)
+        self.assertEqual((actual, profile), (config, ten))
+        self.assertEqual(load_run_preferences(preferences), config)
+
     def test_auto_equip_unavailable_stops_before_new_worker(self):
-        from tds_auto.hardcore_plan_v2 import PLAN_ID
-        label=next(name for name,value in STRATEGIES.items() if value==PLAN_ID)
+        label=next(iter(STRATEGIES))
         self.controller.start(label,auto_recover=False)
         self.assertNotIn('--auto-equip',self.commands[0])
         self.child.code=0
@@ -146,18 +245,18 @@ class AppTests(unittest.TestCase):
 
     def test_auto_recovery_can_be_disabled_for_a_supervised_trial(self):
         self.controller.start(next(iter(STRATEGIES)),auto_recover=False)
-        self.assertNotIn('--auto-recover',self.commands[0])
+        from tds_auto.run_config import load_worker_config, worker_config_path
+        command=self.commands[0]
+        config,_=load_worker_config(worker_config_path(self.controller.output),
+                                    command[command.index('--run-config-sha256')+1])
+        self.assertFalse(config.auto_recover)
 
-    def test_hardcore_selection_starts_one_v2_worker_with_the_native_anchor(self):
+    def test_hardcore_regular_perk_gate_blocks_before_focus(self):
         from tds_auto.hardcore_plan_v2 import PLAN_ID
         strategy=next(label for label,value in STRATEGIES.items() if value==PLAN_ID)
-        self.assertTrue(self.controller.start(strategy))
-        self.assertFalse(self.controller.start(strategy))
-        command=self.commands[0]
-        self.assertEqual(command[command.index('--strategy')+1],PLAN_ID)
-        self.assertIn('--expected-window',command)
-        self.assertIn('--auto-recover',command)
-        self.assertNotIn('--profile',command)
+        with self.assertRaisesRegex(ValueError,'regular Crook Boss'):
+            self.controller.start(strategy)
+        self.assertEqual(self.events,[])
 
     def test_native_focus_preflight_precedes_worker_launch(self):
         self.controller.start(next(iter(STRATEGIES)))
@@ -178,7 +277,7 @@ class AppTests(unittest.TestCase):
         self.controller.preflight=lambda cancelled=None,allow_recovery=False: None
         self.controller.start(next(iter(STRATEGIES)),auto_recover=True)
         command=self.commands[0]
-        self.assertIn('--auto-recover',command)
+        self.assertIn('--run-config-sha256',command)
         self.assertNotIn('--expected-window',command)
         self.assertIn('official Roblox launch',self.controller.startup_message)
 

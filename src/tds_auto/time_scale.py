@@ -1,0 +1,160 @@
+"""One-match Time Scale ticket safety policy; no game input or UI recognition.
+
+These observations must come from a separately qualified native reader. The
+gate does not establish that the current game exposes any particular control.
+"""
+from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+import re
+
+from .registry import STRATEGY_PROFILES
+
+_MATCH_ID = re.compile(r'[A-Za-z0-9_-]{1,128}\Z', re.ASCII)
+
+
+@dataclass(frozen=True)
+class SpeedObservation:
+    match_id: str
+    sample_id: int
+    speed: str | None
+    balance: int | None
+    available: bool | None
+    control_verified: bool
+    cost: int | None
+
+
+class TicketGate:
+    """Fail closed around one ticket use, including an uncertain interruption."""
+    def __init__(self, strategy_key, match_id, *, requested, evidence_dir=None):
+        profile = STRATEGY_PROFILES.get(strategy_key) if isinstance(strategy_key, str) else None
+        if profile is None or not isinstance(match_id, str) or not _MATCH_ID.fullmatch(match_id):
+            raise ValueError('Unknown strategy or match identity.')
+        if type(requested) is not bool or (requested and profile.mode != 'Easy'):
+            raise ValueError('Tickets require an explicit Golden Scout request.')
+        self.strategy_key, self.match_id, self.requested = strategy_key, match_id, requested
+        if evidence_dir is None or not Path(evidence_dir).is_dir():
+            raise ValueError('A private match evidence directory is required.')
+        self.path = Path(evidence_dir).resolve() / f'ticket_{match_id}.jsonl'
+        self.state = 'pending'
+        self._before = None
+        self._signature = None
+        self._authorized_sample = None
+
+    def _matching(self, first, second, *, after=False):
+        if (type(first) is not SpeedObservation or type(second) is not SpeedObservation
+                or first.match_id != self.match_id or second.match_id != self.match_id
+                or type(first.sample_id) is not int or type(second.sample_id) is not int
+                or first.sample_id < 0 or second.sample_id <= first.sample_id):
+            return False
+        fields = ('speed', 'balance') if after else ('speed', 'balance', 'available', 'control_verified', 'cost')
+        return all(getattr(first, field) == getattr(second, field)
+                   and type(getattr(first, field)) is type(getattr(second, field)) for field in fields)
+
+    def assess(self, first, second):
+        if self.state != 'pending':
+            raise ValueError('This match has already been assessed.')
+        if not self._matching(first, second) or first.speed != '1x':
+            self.state = 'stopped'
+            return self.state
+        try:
+            self.path.stat()
+        except FileNotFoundError:
+            pass
+        except OSError:
+            self.state = 'stopped'
+            return self.state
+        else:
+            # Even an empty record may be a prior interrupted spend.
+            self.state = 'stopped'
+            return self.state
+        if not self.requested:
+            self.state = 'one_x'
+            return self.state
+        if first.available is False or (type(first.balance) is int and first.balance == 0):
+            self.state = 'one_x'
+            return self.state
+        if (first.available is not True or type(first.balance) is not int or first.balance < 1
+                or first.control_verified is not True or type(first.cost) is not int or first.cost != 1):
+            self.state = 'stopped'
+            return self.state
+        self._before = second
+        self.state = 'ready'
+        return self.state
+
+    @staticmethod
+    def _file_signature(info):
+        return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+    def reserve_input(self):
+        """Durably reserve the one possible input; this does not authorize a click."""
+        if self.state != 'ready':
+            raise ValueError('Ticket input is unavailable or was already reserved.')
+        entry = {'event': 'before_input', 'match_id': self.match_id, 'strategy_key': self.strategy_key,
+                 'balance': self._before.balance, 'cost': self._before.cost,
+                 'last_sample_id': self._before.sample_id}
+        raw = (json.dumps(entry, sort_keys=True, separators=(',', ':')) + '\n').encode('utf-8')
+        try:
+            with self.path.open('xb') as stream:
+                if stream.write(raw) != len(raw):
+                    raise OSError('Incomplete ticket evidence')
+                stream.flush()
+                os.fsync(stream.fileno())
+                written = os.fstat(stream.fileno())
+            after = self.path.stat()
+            if ((after.st_dev, after.st_ino) != (written.st_dev, written.st_ino)
+                    or after.st_size != len(raw)):
+                raise OSError('Ticket evidence changed')
+            self._signature = self._file_signature(after)
+        except OSError as exc:
+            self.state = 'stopped'
+            raise ValueError('Ticket transaction could not be recorded; no input is authorized.') from exc
+        self.state = 'reserved'
+
+    def authorize_input(self, fresh):
+        """Check a new post-pointer observation immediately before one input.
+
+        The caller must also apply the normal window, focus, cancellation and
+        exact-control guards at the actual click. This method sends no input.
+        """
+        if self.state != 'reserved':
+            raise ValueError('Ticket input was not reserved or was already authorized.')
+        if not self._matching(self._before, fresh):
+            self.state = 'stopped'
+            return False
+        self._authorized_sample = fresh.sample_id
+        self.state = 'pending_confirmation'
+        return True
+
+    def confirm(self, first, second):
+        if self.state != 'pending_confirmation':
+            raise ValueError('There is no pending ticket input to confirm.')
+        if (not self._matching(first, second, after=True)
+                or first.sample_id <= self._authorized_sample or first.speed != '2x'
+                or type(first.balance) is not int or first.balance != self._before.balance - 1):
+            self.state = 'stopped'
+            return self.state
+        entry = {'event': 'confirmed', 'match_id': self.match_id, 'speed': '2x',
+                 'balance': first.balance, 'last_sample_id': second.sample_id}
+        raw = (json.dumps(entry, sort_keys=True, separators=(',', ':')) + '\n').encode('utf-8')
+        try:
+            with self.path.open('r+b') as stream:
+                before = os.fstat(stream.fileno())
+                if self._file_signature(before) != self._signature:
+                    raise OSError('Ticket evidence changed')
+                stream.seek(0, os.SEEK_END)
+                if stream.write(raw) != len(raw):
+                    raise OSError('Incomplete ticket confirmation')
+                stream.flush()
+                os.fsync(stream.fileno())
+                written = os.fstat(stream.fileno())
+            after = self.path.stat()
+            if ((after.st_dev, after.st_ino) != (written.st_dev, written.st_ino)
+                    or after.st_size != before.st_size + len(raw)):
+                raise OSError('Ticket evidence changed')
+        except OSError:
+            self.state = 'stopped'
+            return self.state
+        self.state = 'confirmed'
+        return self.state

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 import json
 import queue
 import subprocess
@@ -15,15 +15,73 @@ from pathlib import Path
 from ctypes import wintypes
 from .hardcore_plan_v2 import PLAN_ID as PLAN_V2_ID, XP_PLAN_ID as PLAN_V2_XP_ID, is_hardcore_v2
 from .calibration import GOLDEN_V031_ACCEPTED_SHA
+from .registry import STRATEGY_PROFILES
+from .run_config import (LegConfig, RunConfig, load_run_preferences, resolve_worker_profile,
+                         save_run_preferences, worker_config_path)
 from .updates import CURRENT_VERSION, UpdateError, UpdateService
 
 ROOT = Path(__file__).resolve().parents[2]
+PROFILES_BY_LABEL = {profile.label: profile for profile in STRATEGY_PROFILES.values()}
+XP_STRATEGY_LABEL = STRATEGY_PROFILES['hardcore_gems_xp'].label
+DEFAULT_STRATEGY_LABEL = STRATEGY_PROFILES['golden_scout_ten'].label
+GOLDEN_LABELS = tuple(profile.label for profile in STRATEGY_PROFILES.values() if profile.mode == 'Easy')
 STRATEGIES = {
-    'Golden Scout — 10 Max / Dead Ahead / Easy': 'dead_ahead_vertical_ten_v031_v2202_trial.json',
-    'Golden Scout — 9 Scouts (legacy fallback)': 'dead_ahead_vertical_nine_v4.json',
-    'Hardcore Gem Grind — 3 Towers / Solo': PLAN_V2_ID,
-    'Hardcore Gems + Tower XP — Slot 4 / Solo': PLAN_V2_XP_ID,
+    profile.label: (Path(profile.profile_path).name if profile.mode == 'Easy' else profile.engine_id)
+    for profile in STRATEGY_PROFILES.values()
 }
+
+
+@dataclass(frozen=True)
+class RunControlStates:
+    """A snapshot of Tk states that depend only on worker progress."""
+
+    start: str
+    stop: str
+    stop_after_match: str
+    strategy: str
+    recovery: str
+
+
+def run_control_states(running, *, stopping=False, finish_requested=False):
+    """Keep run setup immutable while a worker owns gameplay input."""
+    return RunControlStates(
+        start='disabled' if running else 'normal',
+        stop='normal' if running else 'disabled',
+        stop_after_match=(
+            'normal' if running and not stopping and not finish_requested
+            else 'disabled'
+        ),
+        strategy='disabled' if running else 'readonly',
+        recovery='disabled' if running else 'normal',
+    )
+
+
+def dashboard_summary(data, strategy_label):
+    """Separate displayed result currencies from inferred rewards."""
+    hardcore = is_hardcore_v2(data.get('strategy_id') or STRATEGIES.get(strategy_label))
+    if hardcore:
+        summary = (f"{data.get('gem_cycles', 0)} cycles  ·  "
+                   f"{data.get('gems_total', 0):,} Gems displayed")
+        if data.get('strategy_id') == PLAN_V2_XP_ID or strategy_label == XP_STRATEGY_LABEL:
+            summary += (f"  ·  {data.get('xp_placement_cycles', 0)} "
+                        'verified optional placements')
+        return summary
+    return (f"{data.get('wins', 0)} wins  ·  "
+            f"{data.get('coins_total', 0):,} Coins displayed")
+
+
+def dashboard_actions(data, profile):
+    """Read both engines' existing status formats."""
+    target = profile.actions if profile is not None else 0
+    progress = data.get('progress')
+    if isinstance(progress, dict):
+        actions = progress.get('confirmed_step')
+        if type(actions) is int:
+            return actions, target
+    actions = data.get('confirmed_actions')
+    if data.get('strategy_id') == PLAN_V2_XP_ID:
+        target += 1
+    return actions, target
 
 
 
@@ -130,17 +188,32 @@ class Controller:
     def running(self):
         return self.worker is not None and self.worker.poll() is None
 
-    def start(self, strategy, auto_recover=True, cancelled=None, auto_equip=False):
+    def start(self, strategy, auto_recover=True, cancelled=None, auto_equip=False, *, preference_path=None):
         if self.running:
             return False
         if strategy not in STRATEGIES:
             raise ValueError('Choose an available strategy.')
         if auto_equip:
             raise RuntimeError('Auto Equip is unavailable: TDS does not expose five verified EMPTY slot labels. Equip manually.')
-        selection = STRATEGIES[strategy]
-        hardcore = is_hardcore_v2(selection)
+        selected = PROFILES_BY_LABEL[strategy]
+        if selected.engine_id == PLAN_V2_XP_ID:
+            raise ValueError(
+                'Slot 4 selection is not qualified for native use yet. '
+                'Choose a strategy without an optional tower.')
+        config = RunConfig('single', (LegConfig(selected.key, selected.revision,
+                            objective='victory' if selected.mode == 'Easy' else 'gems'),),
+                           auto_recover=auto_recover)
+        return self.start_configuration(config,cancelled=cancelled,preference_path=preference_path)
+
+    def start_configuration(self,config,*,cancelled=None,preference_path=None):
+        if self.running:
+            return False
         if cancelled is not None and cancelled():
             raise RuntimeError('Roblox start preflight cancelled.')
+        resolve_worker_profile(config)
+        auto_recover=config.auto_recover
+        if preference_path is not None:
+            save_run_preferences(preference_path,config)
         preflight_window = self.preflight(cancelled=cancelled, allow_recovery=auto_recover)
         if cancelled is not None and cancelled():
             raise RuntimeError('Roblox start preflight cancelled.')
@@ -155,19 +228,14 @@ class Controller:
         self.output.parent.mkdir(parents=True, exist_ok=True)
         entry = [sys.executable] if getattr(sys, 'frozen', False) else [sys.executable, str(self.root/'tds_launcher.py')]
         command = [*entry, '--engine', 'start', '--confirm-start', '--continuous',
-                   '--startup-delay', '5', '--output', str(self.output)]
-        if hardcore:
-            command.extend(['--strategy', selection])
-        else:
-            command.extend(['--profile', str(self.root/'calibrations'/selection)])
+                   '--startup-delay', '5', '--output', str(self.output),
+                   '--run-config-sha256', config.config_hash]
         if preflight_window is not None:
             command.extend(['--expected-window', json.dumps(asdict(preflight_window), separators=(',', ':'))])
-        if auto_recover:
-            command.append('--auto-recover')
-        if auto_equip:
-            command.append('--auto-equip')
+        with worker_config_path(self.output).open('x',encoding='utf-8') as snapshot:
+            snapshot.write(config.to_json())
         # A windowed application has no inherited console streams.
-        with (self.output.parent/f'{self.output.name}.log').open('wb') as log:
+        with (self.output.parent/f'{self.output.name}.log').open('xb') as log:
             if cancelled is not None and cancelled():
                 raise RuntimeError('Roblox start preflight cancelled.')
             self.worker = self.launch(command, cwd=self.root, stdout=log, stderr=log,
@@ -184,6 +252,23 @@ class Controller:
         (self.output/'stop').write_text('F2 / Stop requested', encoding='utf-8')
         self.stop_requested = True
         return True
+
+    def stop_after_match(self):
+        """Arm the worker's own result-boundary marker; never affect another run."""
+        if not self.running or self.output is None:
+            return False
+        marker = self.output/'finish_after_match'
+        if marker.exists():
+            return False
+        self.output.mkdir(parents=True, exist_ok=True)
+        marker.write_text('Stop after the current verified match boundary.',
+                          encoding='utf-8')
+        return True
+
+    @property
+    def finish_after_match_requested(self):
+        return bool(self.running and self.output is not None
+                    and (self.output/'finish_after_match').exists())
 
     def status(self):
         if self.output is None:
@@ -207,9 +292,12 @@ class Controller:
         return data
 
 
-def status_text(data, running, stopping=False, start_error=None):
+def status_text(data, running, stopping=False, start_error=None, *,
+                finish_after_match=False):
     if stopping and running:
         return 'Stopping… releasing controls safely.'
+    if running and finish_after_match:
+        return 'Finishing · will stop after this verified match boundary.'
     if not running and start_error:
         return 'Start stopped: '+start_error
     if not running:
@@ -222,6 +310,8 @@ def status_text(data, running, stopping=False, start_error=None):
             return 'Stopped: '+reason
         if data.get('phase') == 'stopped':
             return 'Stopped. Open Diagnostics for session details.'
+        if data.get('phase') == 'rotation_complete':
+            return 'Rotation complete. All configured victories were credited.'
         if data.get('phase') == 'defeat':
             return 'Defeat — stopped. Return to the TDS lobby before starting again.'
         if data.get('phase') in {'early_result', 'late_result', 'unverified_reward'}:
@@ -273,6 +363,14 @@ class App:
     MINT = '#c3ef93'
     ROSE = '#ffaca9'
     SUBTLE = '#121a24'
+    VIEWS = (
+        ('dashboard', 'Dashboard'),
+        ('single', 'Single Strategy'),
+        ('rotation', 'Rotation'),
+        ('loadouts', 'Loadouts'),
+        ('settings', 'Settings'),
+        ('diagnostics', 'Diagnostics / Updates'),
+    )
 
     def __init__(self):
         import tkinter as tk
@@ -282,12 +380,16 @@ class App:
         self.controller = Controller()
         self.root = tk.Tk()
         self.root.title(f'TDS Macro v{CURRENT_VERSION}')
-        self.root.geometry('1010x600')
-        self.root.minsize(960, 570)
+        self.root.geometry('1120x740')
+        self.root.minsize(980, 720)
         self.root.configure(bg=self.BG)
         self.closing = False
         self.update_handoff = False
+        self.run_mode = tk.StringVar(value='single')
+        self.rotation_legs = []
+        self.rotation_edit_controls = []
         self.updater = UpdateService(install_root=ROOT)
+        self.run_preference_path = self.updater.state_dir/'run-preferences.json'
         self.start_error = None
 
         style = ttk.Style(self.root)
@@ -300,6 +402,19 @@ class App:
                   fieldbackground=[('disabled', self.SUBTLE), ('readonly', self.FIELD)],
                   foreground=[('disabled', self.MUTED), ('readonly', self.TEXT)],
                   bordercolor=[('focus', self.MINT)])
+        style.configure('Dashboard.TNotebook', background=self.BG, borderwidth=0)
+        style.configure('Dashboard.TNotebook.Tab', background=self.FIELD,
+                        foreground=self.MUTED, padding=(12, 8), font=('Segoe UI', 10))
+        style.map('Dashboard.TNotebook.Tab',
+                  background=[('selected', self.PANEL), ('active', self.SUBTLE)],
+                  foreground=[('selected', self.TEXT), ('active', self.TEXT)])
+        style.configure('Dashboard.Treeview', background=self.PANEL,
+                        fieldbackground=self.PANEL, foreground=self.TEXT,
+                        borderwidth=0, rowheight=26)
+        style.configure('Dashboard.Treeview.Heading', background=self.FIELD,
+                        foreground=self.TEXT, padding=(10, 6))
+        style.map('Dashboard.Treeview', background=[('selected', self.MINT)],
+                  foreground=[('selected', self.BG)])
         self.root.option_add('*TCombobox*Listbox.background', self.FIELD)
         self.root.option_add('*TCombobox*Listbox.foreground', self.TEXT)
         self.root.option_add('*TCombobox*Listbox.selectBackground', self.MINT)
@@ -308,44 +423,63 @@ class App:
                         background=self.MINT, bordercolor=self.PANEL, borderwidth=0,
                         lightcolor=self.MINT, darkcolor=self.MINT, thickness=6)
 
-        top = tk.Frame(self.root, bg=self.BG)
-        top.pack(fill='x', padx=32, pady=(23, 0))
-        self._label(top, 'TDS Macro', size=13, bold=True).pack(side='left')
-        self._label(top, f'v{CURRENT_VERSION}', color=self.MUTED, size=9).pack(side='left', padx=10)
-        self._button(top, 'Updates', lambda: self._show_window(self.updates_window),
-                     quiet=True).pack(side='right')
-        self._button(top, 'Diagnostics', self.show_diagnostics,
-                     quiet=True).pack(side='right', padx=(0, 8))
-
         heading = tk.Frame(self.root, bg=self.BG)
-        heading.pack(fill='x', padx=32, pady=(23, 16))
-        self._label(heading, 'Strategy dashboard', size=26, bold=True).pack(side='left')
+        heading.pack(fill='x', padx=28, pady=(22, 16))
+        title = tk.Frame(heading, bg=self.BG)
+        title.pack(side='left')
+        self._label(title, 'TDS Macro', size=20, bold=True).pack(anchor='w')
+        self._label(title, f'Version {CURRENT_VERSION} · guarded gameplay assistant',
+                    size=9, color=self.MUTED).pack(anchor='w', pady=(1, 0))
         self.state_label = self._label(heading, 'Ready', size=10, bold=True,
                                        color=self.MUTED, bg=self.FIELD, padx=13, pady=6)
         self.state_label.pack(side='right')
 
-        body = tk.Frame(self.root, bg=self.BG)
-        body.pack(fill='both', expand=True, padx=32)
-        body.grid_columnconfigure(0, weight=1, uniform='dashboard')
-        body.grid_columnconfigure(1, weight=1, uniform='dashboard')
-        body.grid_rowconfigure(0, weight=1)
-        setup = tk.Frame(body, bg=self.PANEL, padx=20, pady=16)
-        setup.grid(row=0, column=0, sticky='nsew', padx=(0, 8))
-        session = tk.Frame(body, bg=self.PANEL, padx=20, pady=16)
-        session.grid(row=0, column=1, sticky='nsew', padx=(8, 0))
-        self._build_setup(setup, ttk)
-        self._build_session(session, ttk)
+        self.notebook = ttk.Notebook(self.root, style='Dashboard.TNotebook')
+        self.notebook.pack(fill='both', expand=True, padx=28)
+        self.notebook.enable_traversal()
+        self.views = {}
+        for name, text in self.VIEWS:
+            frame = tk.Frame(self.notebook, bg=self.BG, padx=24, pady=20)
+            self.notebook.add(frame, text=text)
+            self.views[name] = frame
+        self._build_dashboard(self.views['dashboard'], ttk)
+        self._build_setup(self.views['single'], ttk)
+        self._build_rotation(self.views['rotation'], ttk)
+        self._build_loadouts(self.views['loadouts'])
+        self._build_settings(self.views['settings'])
+        self._build_diagnostics_updates(self.views['diagnostics'], ttk)
 
         footer = tk.Frame(self.root, bg=self.BG)
-        footer.pack(fill='x', padx=32, pady=(13, 18))
-        self._label(footer, 'F8 / Esc  Emergency stop', size=9,
-                    color=self.MUTED).pack(side='left')
-        self._label(footer, 'Keep Roblox in the foreground during a run', size=9,
-                    color=self.MUTED).pack(side='right')
-
-        self._build_diagnostics(ttk)
-        self._build_updates()
+        footer.pack(before=self.notebook, side='bottom', fill='x', padx=28, pady=(16, 18))
+        self.start_button = self._button(footer, 'Start run  ·  F1', self.start,
+                                         primary=True)
+        self.start_button.pack(side='left')
+        self.stop_button = self._button(footer, 'Stop safely  ·  F2', self.stop)
+        self.stop_button.configure(state='disabled')
+        self.stop_button.pack(side='left', padx=(8, 0))
+        self.stop_after_button = self._button(
+            footer, 'Stop after match', self.stop_after_match)
+        self.stop_after_button.configure(state='disabled')
+        self.stop_after_button.pack(side='left', padx=(8, 0))
+        self._label(footer, 'F8 / Esc  Emergency stop · keep Roblox in the foreground',
+                    size=9, color=self.MUTED).pack(side='right')
         self.root.protocol('WM_DELETE_WINDOW', self.close)
+        try:
+            preferences = load_run_preferences(self.run_preference_path)
+            if preferences is not None:
+                saved = resolve_worker_profile(preferences)
+                self.run_mode.set(preferences.mode)
+                if preferences.mode == 'rotation':
+                    self.rotation_legs = list(preferences.legs)
+                    self.repeat_rotation.set(preferences.repeat)
+                    self._render_rotation()
+                else:
+                    self.strategy.set(saved.label)
+                self.auto_recover.set(preferences.auto_recover)
+        except (OSError,ValueError) as exc:
+            self.strategy.set('')
+            self.start_error = f'Saved run settings require a fresh strategy selection: {exc}'
+        self._strategy_changed()
         self.root.after(100, self.tick)
 
     def _label(self, parent, text='', *, size=10, bold=False, color=None, **options):
@@ -370,102 +504,272 @@ class App:
         self._button_hover(button, normal, hover)
         return button
 
-    def _build_setup(self, panel, ttk):
+    def _content(self, panel, title, description=None):
         import tkinter as tk
 
-        self._label(panel, 'Run setup', size=16, bold=True).pack(anchor='w')
-        self._label(panel, 'Strategy', size=10, color=self.MUTED).pack(anchor='w', pady=(11, 4))
-        self.strategy = tk.StringVar(value=next(
-            name for name, plan in STRATEGIES.items() if plan == PLAN_V2_ID))
-        self.selector = ttk.Combobox(panel, textvariable=self.strategy, values=list(STRATEGIES),
-                                     state='readonly', style='Dashboard.TCombobox',
-                                     font=('Segoe UI', 10), takefocus=True)
-        self.selector.pack(fill='x')
-        self.selector.bind('<<ComboboxSelected>>', self._strategy_changed)
-        self.loadout_summary = tk.StringVar()
-        self._label(panel, textvariable=self.loadout_summary, bg=self.SUBTLE,
-                    justify='left', anchor='w', padx=12, pady=9,
-                    wraplength=390).pack(fill='x', pady=(9, 6))
-        self._strategy_changed()
-        self.auto_recover = tk.BooleanVar(value=True)
-        self.recover_toggle = tk.Checkbutton(
-            panel, text='Recover game failures (up to 3 relaunches)', variable=self.auto_recover,
-            bg=self.PANEL, fg=self.TEXT, selectcolor=self.FIELD,
-            activebackground=self.PANEL, activeforeground=self.TEXT,
-            highlightthickness=1, highlightbackground=self.PANEL, highlightcolor=self.MINT,
-            cursor='hand2', font=('Segoe UI', 10), takefocus=True)
-        self.recover_toggle.pack(anchor='w')
-        self.auto_equip = tk.BooleanVar(value=False)
-        self._label(panel, 'Equip towers manually. Auto-Equip is unavailable.',
-                    color=self.MUTED, size=9).pack(anchor='w', pady=(3, 0))
+        header = tk.Frame(panel, bg=self.BG)
+        header.pack(fill='x')
+        self._label(header, title, size=20, bold=True).pack(anchor='w')
+        if description:
+            self._label(header, description, size=10, color=self.MUTED,
+                        wraplength=820, justify='left').pack(anchor='w', pady=(3, 14))
+        return header
 
-        self.start_button = self._button(panel, 'Start run  ·  F1', self.start, primary=True)
-        self.start_button.pack(side='bottom', fill='x', pady=(10, 0))
-
-    def _build_session(self, panel, ttk):
+    def _build_dashboard(self, panel, ttk):
         import tkinter as tk
 
-        self._label(panel, 'Live session', size=16, bold=True).pack(anchor='w')
-        self.stats = tk.StringVar(value='0 cycles  ·  0 gems displayed')
-        self._label(panel, textvariable=self.stats, size=13, bold=True,
-                    anchor='w', justify='left', wraplength=386).pack(fill='x', pady=(10, 12))
-        metrics = tk.Frame(panel, bg=self.PANEL)
-        metrics.pack(fill='x')
+        self._content(
+            panel, 'Live run',
+            'One guarded worker owns Roblox input. Start and stop controls remain available at the bottom of every view.')
+        identity = tk.Frame(panel, bg=self.PANEL, padx=18, pady=16)
+        identity.pack(fill='x', pady=(0, 12))
+        self._label(identity, 'Mode', size=9, color=self.MUTED).grid(row=0, column=0, sticky='w')
+        self._label(identity, 'Strategy', size=9, color=self.MUTED).grid(row=0, column=1, sticky='w', padx=(28, 0))
+        self._label(identity, 'Result', size=9, color=self.MUTED).grid(row=0, column=2, sticky='w', padx=(28, 0))
+        self.live_mode = self._label(identity, 'Single strategy', size=12, bold=True)
+        self.live_mode.grid(row=1, column=0, sticky='w', pady=(4, 0))
+        self.live_strategy = self._label(identity, next(iter(STRATEGIES)), size=12,
+                                         bold=True, wraplength=360, justify='left')
+        self.live_strategy.grid(row=1, column=1, sticky='w', padx=(28, 0), pady=(4, 0))
+        self.live_status = self._label(identity, 'Ready', size=12, bold=True,
+                                       wraplength=220, justify='left')
+        self.live_status.grid(row=1, column=2, sticky='w', padx=(28, 0), pady=(4, 0))
+        identity.grid_columnconfigure(0, weight=1, uniform='identity')
+        identity.grid_columnconfigure(1, weight=2, uniform='identity')
+        identity.grid_columnconfigure(2, weight=1, uniform='identity')
+
+        self.stats = tk.StringVar(value='0 wins  ·  0 Coins displayed')
+        self._label(panel, textvariable=self.stats, size=16, bold=True).pack(anchor='w')
+        self.rotation_status = tk.StringVar()
+        self._label(panel, textvariable=self.rotation_status, color=self.MUTED,
+                    justify='left', wraplength=780).pack(anchor='w')
+        metrics = tk.Frame(panel, bg=self.BG)
+        metrics.pack(fill='x', pady=(12, 0))
         self.wave_display = tk.StringVar(value='—')
         self.action_display = tk.StringVar(value='—')
         self.recoveries_display = tk.StringVar(value='0')
+        self.speed_display = tk.StringVar(value='—')
         for column, (title, value) in enumerate((
             ('Wave', self.wave_display), ('Actions', self.action_display),
-            ('Recoveries', self.recoveries_display),
+            ('Recoveries', self.recoveries_display), ('Speed', self.speed_display),
         )):
             metrics.grid_columnconfigure(column, weight=1, uniform='metrics')
-            tile = tk.Frame(metrics, bg=self.SUBTLE, padx=11, pady=7)
-            tile.grid(row=0, column=column, sticky='nsew', padx=(0, 4) if column < 2 else 0)
+            tile = tk.Frame(metrics, bg=self.PANEL, padx=13, pady=10)
+            tile.grid(row=0, column=column, sticky='nsew',
+                      padx=(0, 8) if column < 3 else 0)
             self._label(tile, title, size=9, color=self.MUTED).pack(anchor='w')
             self._label(tile, textvariable=value, size=17, bold=True).pack(anchor='w')
 
         self.progress_bar = ttk.Progressbar(panel, style='Dashboard.Horizontal.TProgressbar')
-        self.progress_bar.pack(fill='x', pady=(10, 7))
-        self.message = tk.StringVar(value='Open the TDS lobby to start.')
+        self.progress_bar.pack(fill='x', pady=(18, 8))
+        self.message = tk.StringVar(value='Ready — open the TDS lobby, then press F1.')
         self._label(panel, textvariable=self.message, justify='left', anchor='w',
-                    color=self.MUTED, wraplength=386).pack(fill='x')
+                    color=self.MUTED, wraplength=820).pack(fill='x')
 
-        self.stop_button = self._button(panel, 'Stop safely  ·  F2', self.stop)
-        self.stop_button.configure(state='disabled')
-        self.stop_button.pack(side='bottom', fill='x', pady=(10, 0))
-
-    def _utility_window(self, title, size):
+    def _build_setup(self, panel, ttk):
         import tkinter as tk
 
-        window = tk.Toplevel(self.root, bg=self.BG)
-        window.withdraw()
-        window.title(f'{title} | TDS Macro')
-        window.geometry(size)
-        window.protocol('WM_DELETE_WINDOW', window.withdraw)
-        window.bind('<Control-w>', lambda _event: window.withdraw())
-        return window
+        self._content(
+            panel, 'Single strategy',
+            'Choose a profile and equip its listed towers before starting.')
+        card = tk.Frame(panel, bg=self.PANEL, padx=20, pady=18)
+        card.pack(fill='both', expand=True)
+        self._label(card, 'Strategy', size=10, color=self.MUTED).pack(anchor='w', pady=(0, 4))
+        self.strategy = tk.StringVar(value=DEFAULT_STRATEGY_LABEL)
+        self.selector = ttk.Combobox(card, textvariable=self.strategy,
+                                     values=list(STRATEGIES), state='readonly',
+                                     style='Dashboard.TCombobox',
+                                     font=('Segoe UI', 10), takefocus=True)
+        self.selector.pack(fill='x')
+        self.selector.bind('<<ComboboxSelected>>', self._strategy_changed)
+        self.loadout_summary = tk.StringVar()
+        self._label(card, textvariable=self.loadout_summary, bg=self.SUBTLE,
+                    justify='left', anchor='w', padx=12, pady=9,
+                    wraplength=760).pack(fill='x', pady=(12, 8))
+        self.strategy_warning = self._label(
+            card, 'Equip towers manually. Every supported profile is verified before gameplay input.',
+            color=self.MUTED, size=9, wraplength=760, justify='left')
+        self.strategy_warning.pack(fill='x')
+        self.single_mode_button = self._button(card, 'Use single strategy',
+                                               lambda: self.run_mode.set('single'))
+        self.single_mode_button.pack(anchor='w', pady=(12, 0))
 
-    @staticmethod
-    def _show_window(window):
-        window.deiconify()
-        window.lift()
-
-    def _build_diagnostics(self, ttk):
+    def _unavailable_card(self, panel, title, explanation, rows):
         import tkinter as tk
 
-        self.diagnostics_window = self._utility_window('Diagnostics', '690x450')
-        self.diagnostics_window.minsize(520, 320)
-        panel = tk.Frame(self.diagnostics_window, bg=self.BG)
-        panel.pack(fill='both', expand=True, padx=24, pady=20)
-        self._label(panel, 'Session diagnostics', size=19, bold=True).pack(anchor='w')
+        card = tk.Frame(panel, bg=self.PANEL, padx=20, pady=18)
+        card.pack(fill='both', expand=True)
+        self._label(card, title, size=17, bold=True).pack(anchor='w')
+        self._label(card, explanation, color=self.MUTED, size=10,
+                    wraplength=760, justify='left').pack(anchor='w', pady=(5, 12))
+        for label, reason in rows:
+            row = tk.Frame(card, bg=self.SUBTLE, padx=12, pady=9)
+            row.pack(fill='x', pady=(0, 7))
+            self._label(row, label, size=11, bold=True).pack(anchor='w')
+            self._label(row, reason, color=self.MUTED, size=9,
+                        wraplength=740, justify='left').pack(anchor='w')
+
+    def _build_rotation(self, panel, ttk):
+        import tkinter as tk
+
+        self._content(panel, 'Strategy rotation',
+                      'Choose the order and number of verified victories. The Golden profiles share one loadout.')
+        controls = tk.Frame(panel, bg=self.BG)
+        controls.pack(side='bottom', fill='x', pady=(12, 0))
+        self.rotation_tree = ttk.Treeview(panel, columns=('strategy', 'quota'), show='headings',
+                                          height=5, selectmode='browse', style='Dashboard.Treeview')
+        self.rotation_tree.heading('strategy', text='Strategy in run order')
+        self.rotation_tree.heading('quota', text='Victories')
+        self.rotation_tree.column('strategy', minwidth=280)
+        self.rotation_tree.column('quota', width=90, minwidth=70, stretch=False, anchor='center')
+        self.rotation_tree.pack(fill='both', expand=True)
+        editor = tk.Frame(controls, bg=self.BG)
+        editor.pack(fill='x', pady=(0, 6))
+        self.rotation_strategy = tk.StringVar(value=DEFAULT_STRATEGY_LABEL)
+        self.rotation_quota = tk.StringVar(value='1')
+        strategy_box = ttk.Combobox(editor, textvariable=self.rotation_strategy, values=GOLDEN_LABELS,
+                                    state='readonly', style='Dashboard.TCombobox', width=37)
+        strategy_box.pack(side='left', fill='x', expand=True)
+        self._label(editor, 'Victories', color=self.MUTED).pack(side='left', padx=(10, 4))
+        quota = ttk.Spinbox(editor, from_=1, to=100, textvariable=self.rotation_quota, width=5)
+        quota.pack(side='left')
+        self.rotation_edit_controls.extend(((strategy_box, 'readonly'), (quota, 'normal')))
+        commands = tk.Frame(controls, bg=self.BG)
+        commands.pack(fill='x', pady=(0, 7))
+        for label, action in (('Add', 'add'), ('Update', 'update'), ('Remove', 'remove'),
+                              ('Move up', 'up'), ('Move down', 'down')):
+            button = self._button(commands, label, lambda action=action: self._edit_rotation(action))
+            button.pack(side='left', padx=(0, 5))
+            self.rotation_edit_controls.append((button, 'normal'))
+        mode_row = tk.Frame(controls, bg=self.BG)
+        mode_row.pack(fill='x')
+        self.repeat_rotation = tk.BooleanVar(value=False)
+        repeat = ttk.Checkbutton(mode_row, text='Repeat plan', variable=self.repeat_rotation)
+        repeat.pack(side='left', padx=(0, 12))
+        use = self._button(mode_row, 'Use rotation', lambda: self.run_mode.set('rotation'))
+        use.pack(side='left')
+        self.rotation_edit_controls.extend(((repeat, 'normal'), (use, 'normal')))
+        self.rotation_error = tk.StringVar()
+        self._label(controls, textvariable=self.rotation_error, color=self.ROSE, wraplength=780,
+                    justify='left').pack(anchor='w', pady=(5, 0))
+        self.rotation_tree.bind('<<TreeviewSelect>>', self._read_rotation_row)
+
+    def _read_rotation_row(self,_event):
+        selected=self.rotation_tree.selection()
+        if selected:
+            leg=self.rotation_legs[int(selected[0])]
+            self.rotation_strategy.set(STRATEGY_PROFILES[leg.strategy_key].label)
+            self.rotation_quota.set(str(leg.successful_runs))
+
+    def _render_rotation(self,index=None):
+        self.rotation_tree.delete(*self.rotation_tree.get_children())
+        for position,leg in enumerate(self.rotation_legs):
+            profile=STRATEGY_PROFILES[leg.strategy_key]
+            self.rotation_tree.insert('','end',iid=str(position),
+                                      values=(f'{position+1}. {profile.label}',leg.successful_runs))
+        if index is not None and 0<=index<len(self.rotation_legs):
+            self.rotation_tree.selection_set(str(index))
+            self.rotation_tree.see(str(index))
+
+    def _edit_rotation(self,action):
+        if self.controller.running:
+            return
+        selected=self.rotation_tree.selection()
+        index=int(selected[0]) if selected else None
+        self.rotation_error.set('')
+        if action=='add' or (action=='update' and index is not None):
+            try:
+                profile=PROFILES_BY_LABEL[self.rotation_strategy.get()]
+                leg=LegConfig(profile.key,profile.revision,successful_runs=int(self.rotation_quota.get()))
+            except (KeyError,ValueError):
+                self.rotation_error.set('Choose a Golden strategy and enter 1–100 victories.')
+                return
+            if action=='add':
+                if len(self.rotation_legs)>=100:
+                    self.rotation_error.set('A rotation can contain up to 100 legs.')
+                    return
+                index=len(self.rotation_legs)
+                self.rotation_legs.append(leg)
+            else:
+                self.rotation_legs[index]=leg
+        elif index is None:
+            self.rotation_error.set('Select a rotation leg first.')
+            return
+        elif action=='remove':
+            self.rotation_legs.pop(index)
+            index=min(index,len(self.rotation_legs)-1)
+        else:
+            adjacent=index+(-1 if action=='up' else 1)
+            if not 0<=adjacent<len(self.rotation_legs):
+                return
+            self.rotation_legs[index],self.rotation_legs[adjacent]=self.rotation_legs[adjacent],self.rotation_legs[index]
+            index=adjacent
+        self._render_rotation(index)
+
+    def _build_loadouts(self, panel):
+        self._unavailable_card(
+            panel, 'Verified loadouts — unavailable',
+            'Preset binding is not enabled because ordered slot, perk and emptiness checks are not integrated. Equip manually and review the exact loadout shown in Single Strategy.',
+            (('Preset switching', 'No preset read, selection or writing is allowed.'),
+             ('Manual correction', 'The existing lobby verification gate remains the only safe path.'),
+             ('Inventory automation', 'Unavailable; visual portraits alone never prove equipment.')))
+
+    def _build_settings(self, panel):
+        import tkinter as tk
+
+        self._content(
+            panel, 'Settings',
+            'Run-affecting options lock while a worker owns gameplay input.')
+        card = tk.Frame(panel, bg=self.PANEL, padx=20, pady=18)
+        card.pack(fill='both', expand=True)
+        self.auto_recover = tk.BooleanVar(value=True)
+        self.recover_toggle = tk.Checkbutton(
+            card, text='Recover game failures (up to 3 guarded relaunches)',
+            variable=self.auto_recover,
+            bg=self.PANEL, fg=self.TEXT, selectcolor=self.FIELD,
+            activebackground=self.PANEL, activeforeground=self.TEXT,
+            highlightthickness=1, highlightbackground=self.PANEL,
+            highlightcolor=self.MINT, cursor='hand2',
+            font=('Segoe UI', 10), takefocus=True)
+        self.recover_toggle.pack(anchor='w')
+        self._label(card, 'Automatic updates wait until gameplay is stopped and never replace an active installation.',
+                    color=self.MUTED, size=10, wraplength=760,
+                    justify='left').pack(anchor='w', pady=(12, 0))
+        tickets = tk.Frame(card, bg=self.SUBTLE, padx=12, pady=9)
+        tickets.pack(fill='x', pady=(16, 0))
+        self._label(tickets, '2× Time Scale Tickets — OFF and unavailable', size=11,
+                    bold=True).pack(anchor='w')
+        self._label(tickets, 'Ticket balance and spend semantics are not integrated. The worker will not send ticket input.',
+                    color=self.MUTED, size=9, wraplength=740,
+                    justify='left').pack(anchor='w', pady=(2, 0))
+        compatibility = tk.Frame(card, bg=self.SUBTLE, padx=12, pady=9)
+        compatibility.pack(fill='x', pady=(8, 0))
+        self._label(compatibility, 'Supported baseline', size=11, bold=True).pack(anchor='w')
+        self._label(compatibility, 'Windows 11 · official Roblox GDK · 1920×991 at 120 DPI · English UI · UI Scale Large · 1× unless a verified ticket feature is explicitly enabled.',
+                    color=self.MUTED, size=9, wraplength=740,
+                    justify='left').pack(anchor='w', pady=(2, 0))
+
+    def _build_diagnostics_updates(self, panel, ttk):
+        import tkinter as tk
+
+        panel.grid_columnconfigure(0, weight=1, uniform='utility')
+        panel.grid_columnconfigure(1, weight=1, uniform='utility')
+        panel.grid_rowconfigure(0, weight=1)
+        diagnostics = tk.Frame(panel, bg=self.BG)
+        diagnostics.grid(row=0, column=0, sticky='nsew', padx=(0, 12))
+        updates = tk.Frame(panel, bg=self.BG)
+        updates.grid(row=0, column=1, sticky='nsew', padx=(12, 0))
+
+        self._label(diagnostics, 'Session diagnostics', size=18,
+                    bold=True).pack(anchor='w')
         self.diagnostics_message = tk.StringVar(value='Sanitized session details')
-        self._label(panel, textvariable=self.diagnostics_message,
+        self._label(diagnostics, textvariable=self.diagnostics_message,
                     color=self.MUTED).pack(anchor='w', pady=(2, 10))
-        commands = tk.Frame(panel, bg=self.BG)
+        commands = tk.Frame(diagnostics, bg=self.BG)
         commands.pack(side='bottom', fill='x', pady=(10, 0))
         self._button(commands, 'Copy', self.copy_diagnostics, primary=True).pack(side='left')
         self._button(commands, 'Export .txt', self.export_diagnostics).pack(side='left', padx=8)
-        content = tk.Frame(panel, bg=self.PANEL)
+        content = tk.Frame(diagnostics, bg=self.PANEL)
         content.pack(fill='both', expand=True)
         self.diag_text = tk.Text(content, wrap='word', bg=self.PANEL, fg=self.TEXT,
                                 relief='flat', bd=0, padx=12, pady=10, font=('Consolas', 10),
@@ -477,35 +781,33 @@ class App:
         self.diag_text.pack(side='left', fill='both', expand=True)
         self._last_diagnostics = ''
 
-    def _build_updates(self):
-        import tkinter as tk
 
-        self.updates_window = self._utility_window('Updates', '600x360')
-        self.updates_window.minsize(575, 325)
-        panel = tk.Frame(self.updates_window, bg=self.PANEL, padx=22, pady=18)
-        panel.pack(fill='both', expand=True, padx=22, pady=20)
-        self._label(panel, 'Application updates', size=19, bold=True).pack(anchor='w')
-        self._label(panel, f'Installed version  ·  {CURRENT_VERSION}', color=self.MUTED).pack(
-            anchor='w', pady=(4, 16))
+        self._label(updates, 'Application updates', size=18,
+                    bold=True).pack(anchor='w')
+        self._label(updates, f'Installed version  ·  {CURRENT_VERSION}',
+                    color=self.MUTED).pack(anchor='w', pady=(4, 16))
         self.auto_updates = tk.BooleanVar(value=self.updater.enabled)
         self.update_toggle = tk.Checkbutton(
-            panel, text='Automatic updates', variable=self.auto_updates, command=self.toggle_updates,
-            bg=self.PANEL, fg=self.TEXT, selectcolor=self.FIELD,
-            activeforeground=self.TEXT, activebackground=self.PANEL,
-            highlightthickness=1, highlightbackground=self.PANEL, highlightcolor=self.MINT,
+            updates, text='Automatic updates', variable=self.auto_updates,
+            command=self.toggle_updates,
+            bg=self.BG, fg=self.TEXT, selectcolor=self.FIELD,
+            activeforeground=self.TEXT, activebackground=self.BG,
+            highlightthickness=1, highlightbackground=self.BG,
+            highlightcolor=self.MINT,
             font=('Segoe UI Semibold', 11), cursor='hand2', takefocus=True)
         self.update_toggle.pack(anchor='w')
-        self._label(panel, 'Downloads and installation wait until gameplay is stopped.',
-                    color=self.MUTED).pack(anchor='w', pady=(4, 13))
+        self._label(updates, 'Downloads and installation wait until gameplay is stopped.',
+                    color=self.MUTED, wraplength=360,
+                    justify='left').pack(anchor='w', pady=(4, 13))
         self.update_message = tk.StringVar(value=self.updater.status)
-        self._label(panel, textvariable=self.update_message, color=self.MINT, anchor='w',
-                    justify='left', wraplength=480).pack(fill='x')
-        actions = tk.Frame(panel, bg=self.PANEL)
+        self._label(updates, textvariable=self.update_message, color=self.MINT,
+                    anchor='w', justify='left', wraplength=360).pack(fill='x')
+        actions = tk.Frame(updates, bg=self.BG)
         actions.pack(side='bottom', fill='x')
         self.check_update_button = self._button(actions, 'Check now', self.check_updates)
         self.check_update_button.pack(side='left', padx=(0, 8))
-        self.install_update_button = self._button(actions, 'Download update', self.install_update,
-                                                  primary=True)
+        self.install_update_button = self._button(
+            actions, 'Download update', self.install_update, primary=True)
         self.install_update_button.configure(state='disabled', bg=self.FIELD)
         self.install_update_button.pack(side='left')
 
@@ -574,20 +876,36 @@ class App:
             fg=self.BG if can_install else self.MUTED)
 
     def _strategy_changed(self, _event=None):
+        if _event is not None:
+            self.start_error = None
         selection = STRATEGIES.get(self.strategy.get())
         hardcore = is_hardcore_v2(selection)
-        if hardcore:
+        optional = selection == PLAN_V2_XP_ID
+        if selection is None:
+            self.loadout_summary.set('Choose a strategy to see its required loadout.')
+        elif hardcore:
             self.loadout_summary.set(
                 'WRETCHED FRONT  /  HARDCORE SOLO\n'
                 '1 Boomerang   ·   2 Crook Boss   ·   3 Farm\n'
-                + ('4 XP tower (e.g. Juggernaut)   ·   5 empty\n'
-                 'Place only with verified spare cash.' if selection == PLAN_V2_XP_ID
+                + ('4 slot-4 tower selection — unavailable\n'
+                 'Optional placement and qualification are not integrated.' if optional
                  else 'Slots 4–5 must be empty for the 3-tower run.'))
         else:
             self.loadout_summary.set(
                 'DEAD AHEAD  /  EASY SOLO\n'
                 'Golden Scout in slot 1; other slots empty.\n'
                 'The loadout is verified before gameplay.')
+        if hardcore:
+            self.strategy_warning.configure(
+                text=('Slot 4 profiles require native tower qualification.' if optional
+                      else 'Hardcore requires native verification of the regular Crook Boss perk.'),
+                fg=self.ROSE)
+        else:
+            self.strategy_warning.configure(
+                text='Equip towers manually. Every supported profile is verified before gameplay input.',
+                fg=self.MUTED)
+        if not self.controller.status():
+            self.live_strategy.configure(text=self.strategy.get())
     @staticmethod
     def _button_hover(button, normal, hovered):
         """Pointer and keyboard feedback without a separate UI dependency."""
@@ -604,7 +922,7 @@ class App:
         return collect_diagnostics(self.controller.status(),self.controller.output)
 
     def refresh_diagnostics(self):
-        if not self.diagnostics_window.winfo_viewable():
+        if self.notebook.select() != str(self.views['diagnostics']):
             return
         report=self.diagnostics_report()
         if report!=self._last_diagnostics:
@@ -615,8 +933,7 @@ class App:
             self._last_diagnostics=report
 
     def show_diagnostics(self):
-        self._show_window(self.diagnostics_window)
-        self.diagnostics_window.update_idletasks()
+        self.notebook.select(self.views['diagnostics'])
         self.refresh_diagnostics()
 
     def copy_diagnostics(self):
@@ -627,7 +944,7 @@ class App:
 
     def export_diagnostics(self):
         from tkinter import filedialog
-        path=filedialog.asksaveasfilename(parent=self.diagnostics_window,
+        path=filedialog.asksaveasfilename(parent=self.notebook,
                                           defaultextension='.txt',
                                           filetypes=[('Text diagnostics','*.txt')],
                                           initialfile='tds-diagnostics.txt')
@@ -647,12 +964,16 @@ class App:
             generation = self.hotkeys.current_generation()
         cancelled = lambda: self.hotkeys.cancelled_since(generation)
         try:
-            if self.controller.start(self.strategy.get(),auto_recover=self.auto_recover.get(),
-                                     cancelled=cancelled,auto_equip=self.auto_equip.get()):
+            if self.run_mode.get()=='rotation':
+                config=RunConfig('rotation',tuple(self.rotation_legs),repeat=self.repeat_rotation.get(),
+                                 auto_recover=self.auto_recover.get())
+                started=self.controller.start_configuration(config,cancelled=cancelled,
+                                                            preference_path=self.run_preference_path)
+            else:
+                started=self.controller.start(self.strategy.get(),auto_recover=self.auto_recover.get(),
+                                              cancelled=cancelled,preference_path=self.run_preference_path)
+            if started:
                 self.message.set(self.controller.startup_message)
-                self.diagnostics_window.withdraw()
-                self.updates_window.withdraw()
-                self.root.iconify()
         except (OSError, ValueError, RuntimeError) as exc:
             self.start_error = str(exc)
             self.message.set('Start stopped: '+self.start_error)
@@ -664,6 +985,12 @@ class App:
             self.controller.stop()
         except OSError as exc:
             self.message.set(f'Could not request stop: {exc}. Press F8 in Roblox.')
+
+    def stop_after_match(self):
+        try:
+            self.controller.stop_after_match()
+        except OSError as exc:
+            self.message.set(f'Could not request result-boundary stop: {exc}. Press F2 for immediate safe stop.')
 
     def close(self):
         self.closing = True
@@ -681,45 +1008,82 @@ class App:
         if self.update_handoff:
             return
         data = self.controller.status()
-        self.message.set(status_text(data, running, self.controller.stop_requested, self.start_error))
-        selected_hardcore = is_hardcore_v2(STRATEGIES.get(self.strategy.get()))
-        hardcore = is_hardcore_v2(data.get('strategy_id')) if data else selected_hardcore
-        if hardcore:
-            stat=f"{data.get('gem_cycles', 0)} cycles  ·  {data.get('gems_total', 0):,} gems displayed"
-            if data.get('strategy_id') == PLAN_V2_XP_ID:
-                stat+=f"  ·  {data.get('xp_placement_cycles', 0)} XP placements"
-            self.stats.set(stat)
+        rotation = data.get('rotation')
+        rotation_fields = ('loop', 'leg', 'legs', 'successful_runs', 'quota')
+        rotation_mode = isinstance(rotation, dict) and all(
+            type(rotation.get(field)) is int for field in rotation_fields)
+        selected_rotation=self.run_mode.get()=='rotation'
+        self.live_mode.configure(text='Rotation' if rotation_mode or (not data and selected_rotation) else 'Single strategy')
+        if rotation_mode:
+            next_profile=STRATEGY_PROFILES.get(rotation.get('next_strategy_key'))
+            detail=(f"Loop {rotation['loop']} · Leg {rotation['leg']}/{rotation['legs']} · "
+                    f"{rotation['successful_runs']}/{rotation['quota']} victories")
+            if next_profile is not None:
+                detail+=' · Next: '+next_profile.label
+            self.rotation_status.set(detail)
         else:
-            self.stats.set(f"{data.get('wins', 0)} wins  ·  {data.get('coins_total', 0):,} coins")
+            self.rotation_status.set('')
+        finish_requested = self.controller.finish_after_match_requested
+        self.message.set(status_text(
+            data, running, self.controller.stop_requested, self.start_error,
+            finish_after_match=finish_requested))
+        selected_label = self.strategy.get()
+        profile = STRATEGY_PROFILES.get(data.get('strategy_key')) or PROFILES_BY_LABEL.get(selected_label)
+        if data.get('strategy_key') in STRATEGY_PROFILES:
+            self.live_strategy.configure(text=profile.label)
+        elif not data:
+            self.live_strategy.configure(text=selected_label)
+        hardcore = (is_hardcore_v2(data.get('strategy_id'))
+                    if data.get('strategy_id') else is_hardcore_v2(STRATEGIES.get(selected_label)))
+        self.stats.set(dashboard_summary(data, selected_label))
         wave = data.get('wave')
-        actions = data.get('confirmed_actions')
+        progress = data.get('progress')
+        if type(wave) is not int and isinstance(progress,dict):
+            wave = progress.get('wave')
+        actions,target = dashboard_actions(data,profile)
         self.wave_display.set(f"{wave}/{45 if hardcore else 20}" if isinstance(wave, int) else '—')
-        target=76 if (data.get('strategy_id') if data else STRATEGIES.get(self.strategy.get())) == PLAN_V2_XP_ID else (75 if hardcore else 50)
         self.action_display.set(f"{actions}/{target}" if isinstance(actions, int) else '—')
         self.recoveries_display.set(str(data.get('recoveries', 0)))
-        self.progress_bar.configure(maximum=target,
+        speed = data.get('speed_scale')
+        self.speed_display.set(
+            f"{speed}×" if speed in (1, 2) else 'Pending')
+        self.progress_bar.configure(maximum=max(1,target),
                                     value=actions if isinstance(actions, int) else 0)
         if running:
             if self.controller.stop_requested:
                 state, color = 'Stopping', self.ROSE
+            elif finish_requested:
+                state, color = 'Finishing', self.ROSE
             elif data.get('phase') == 'recovering':
                 state, color = 'Recovering', self.ROSE
             elif data.get('phase', 'starting') in {'starting', 'lobby_popup_check'}:
                 state, color = 'Starting', self.MINT
             else:
                 state, color = 'Running', self.MINT
-        elif (self.controller.stop_requested or self.start_error or self.message.get().startswith('Stopped')
-              or data.get('phase') in {'defeat', 'early_result', 'late_result', 'unverified_reward'}):
+        elif data.get('phase') == 'rotation_complete':
+            state, color = 'Completed', self.MINT
+        elif (self.controller.stop_requested or self.start_error or
+              self.message.get().startswith('Stopped') or
+              data.get('phase') in {'defeat', 'early_result', 'late_result', 'unverified_reward'}):
             state, color = 'Stopped', self.ROSE
         else:
             state, color = 'Ready', self.MUTED
         self.state_label.configure(text=state, fg=color)
-        start_state = 'disabled' if running else 'normal'
-        if str(self.start_button.cget('state')) != start_state:
-            self.start_button.configure(state=start_state, bg=self.FIELD if running else self.MINT)
-            self.stop_button.configure(state='normal' if running else 'disabled', bg=self.FIELD)
-        self.selector.configure(state='disabled' if running else 'readonly')
-        self.recover_toggle.configure(state='disabled' if running else 'normal')
+        self.live_status.configure(text=state, fg=color)
+        states = run_control_states(
+            running, stopping=self.controller.stop_requested,
+            finish_requested=finish_requested)
+        can_start = (bool(self.rotation_legs) if selected_rotation else
+                     selected_label in PROFILES_BY_LABEL and not is_hardcore_v2(STRATEGIES.get(selected_label)))
+        self.start_button.configure(text='Start rotation  ·  F1' if selected_rotation else 'Start run  ·  F1')
+        self._set_button(self.start_button, states.start if can_start else 'disabled', primary=True)
+        self._set_button(self.stop_button, states.stop)
+        self._set_button(self.stop_after_button, states.stop_after_match)
+        self.selector.configure(state=states.strategy)
+        self.recover_toggle.configure(state=states.recovery)
+        self.single_mode_button.configure(state=states.recovery)
+        for control,idle_state in self.rotation_edit_controls:
+            control.configure(state='disabled' if running else idle_state)
         self.refresh_diagnostics()
         if self.closing and not running:
             self.hotkeys.close()
@@ -727,17 +1091,25 @@ class App:
             return
         self.root.after(100, self.tick)
 
+    def _set_button(self, button, state, *, primary=False):
+        if str(button.cget('state')) != state:
+            button.configure(state=state,
+                             bg=self.MINT if primary and state == 'normal' else self.FIELD)
+
 
 def self_check(path):
     from .calibration import load_profile
     from .hardcore_plan_v2 import PLAN_SHA256, load_hardcore_plan_v2
     from .hardcore_vision import WretchedCamera, WretchedRoute
     from .observer import Observer
+    from .registry import resolve_strategy
     from .resources import LocalOCR
     import tkinter as tk
     from PIL import Image
-    profile, strategy = load_profile(ROOT/'calibrations/dead_ahead_vertical_nine_v4.json')
-    candidate, expanded = load_profile(ROOT/'calibrations/dead_ahead_vertical_ten_v031_v2202_trial.json')
+    for registered in STRATEGY_PROFILES.values():
+        resolve_strategy(registered.key, registered.revision, ROOT)
+    profile, strategy = load_profile(ROOT/STRATEGY_PROFILES['golden_scout_nine'].profile_path)
+    candidate, expanded = load_profile(ROOT/STRATEGY_PROFILES['golden_scout_ten'].profile_path)
     if (len(expanded.steps)!=50 or candidate['strategy_sha256'] != GOLDEN_V031_ACCEPTED_SHA
             or candidate['setup'].get('post_alignment_moves')!=[['S',750],['D',100]]):
         raise ValueError('The calibrated ten-Scout profile is not the verified candidate.')

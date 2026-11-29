@@ -1,0 +1,99 @@
+"""The worker must reject stale or unqualified options before native input."""
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from contextlib import redirect_stderr
+from io import StringIO
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'src'))
+from tds_auto import run_config
+
+
+class WorkerConfigTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path = Path(self.temp.name) / 'run.json'
+
+    def load(self, config, *, expected_hash=None):
+        load = getattr(run_config, 'load_worker_config', None)
+        self.assertTrue(callable(load), 'worker-boundary configuration validation is required')
+        self.path.write_text(config.to_json(), encoding='utf-8')
+        return load(self.path, config.config_hash if expected_hash is None else expected_hash, root=ROOT)
+
+    def config(self, key='golden_scout_ten', **leg_options):
+        return run_config.RunConfig.from_dict({'version': 1, 'legs': [
+            {'strategy_key': key, 'strategy_revision': 1, **leg_options}]}, root=ROOT)
+
+    def test_exact_golden_profile_and_hash_are_bound_at_the_worker(self):
+        config, profile = self.load(self.config())
+        self.assertEqual(config.legs[0].strategy_key, 'golden_scout_ten')
+        self.assertEqual(profile.engine_id, 'golden_scout')
+        self.assertEqual(profile.profile_path, 'calibrations/dead_ahead_vertical_ten_v031_v2202_trial.json')
+
+    def test_modified_configuration_or_invalid_digest_is_rejected(self):
+        config = self.config()
+        for digest in ('a' * 64, '', 'invalid', True):
+            with self.subTest(digest=digest), self.assertRaises(ValueError):
+                self.load(config, expected_hash=digest)
+
+    def test_unqualified_ticket_and_regular_crook_perk_stop_before_gameplay(self):
+        for config in (self.config(use_time_scale_tickets=True), self.config('hardcore_gems_three'),
+                       self.config(preset_name='Golden'), self.config(successful_runs=5)):
+            with self.subTest(config=config), self.assertRaises(ValueError):
+                self.load(config)
+
+    def test_worker_accepts_golden_rotation_and_rejects_unqualified_loadout_change(self):
+        legs=[{'strategy_key':'golden_scout_ten','strategy_revision':1,'successful_runs':2},
+              {'strategy_key':'golden_scout_nine','strategy_revision':1}]
+        config=run_config.RunConfig.from_dict({'version':1,'mode':'rotation','legs':legs},root=ROOT)
+        loaded,profile=self.load(config)
+        self.assertEqual(loaded,config)
+        self.assertEqual(profile.key,'golden_scout_ten')
+        legs[1]={'strategy_key':'hardcore_gems_three','strategy_revision':1}
+        config=run_config.RunConfig.from_dict({'version':1,'mode':'rotation','legs':legs},root=ROOT)
+        with self.assertRaises(ValueError):
+            self.load(config)
+
+    def test_missing_or_oversized_configuration_is_rejected(self):
+        load = getattr(run_config, 'load_worker_config', None)
+        self.assertTrue(callable(load), 'worker-boundary configuration validation is required')
+        with self.assertRaises(ValueError):
+            load(self.path, 'a' * 64, root=ROOT)
+        self.path.write_bytes(b' ' * (run_config.MAX_CONFIG_BYTES + 1))
+        with self.assertRaises(ValueError):
+            load(self.path, 'a' * 64, root=ROOT)
+
+    def test_worker_cli_rejects_a_tampered_snapshot_before_native_hooks(self):
+        from tds_auto.session import main
+        output = self.path.parent / 'run'
+        output.with_suffix('.run.json').write_text(self.config().to_json(), encoding='utf-8')
+        errors = StringIO()
+        with patch('tds_auto.session.WindowsOS') as platform, redirect_stderr(errors), self.assertRaises(SystemExit):
+            main(['start', '--confirm-start', '--continuous', '--output', str(output),
+                  '--run-config-sha256', 'a' * 64])
+        self.assertIn('Run configuration changed before worker startup', errors.getvalue())
+        platform.assert_not_called()
+        self.assertFalse(output.exists())
+
+    def test_worker_cli_selects_the_frozen_profile_and_recovery_preference(self):
+        from tds_auto.session import main
+        output = self.path.parent / 'run'
+        config = self.config('golden_scout_ten')
+        output.with_suffix('.run.json').write_text(config.to_json(), encoding='utf-8')
+        with patch('tds_auto.session.WindowsOS') as platform, \
+             patch('tds_auto.session._write_session_pointer', create=True) as pointer, \
+             patch('tds_auto.recovery.supervise', return_value={'status': 'prepared'}) as supervise:
+            self.assertEqual(main(['start', '--confirm-start', '--continuous', '--output', str(output),
+                                   '--run-config-sha256', config.config_hash]), 0)
+        platform.assert_called_once_with(stop_hotkey=True)
+        self.assertEqual(supervise.call_args.args[2].name, 'dead_ahead_vertical_ten_v031_v2202_trial.json')
+        self.assertEqual(supervise.call_args.kwargs['strategy_profile'].key, 'golden_scout_ten')
+        pointer.assert_called_once_with(output)
+
+
+if __name__ == '__main__':
+    unittest.main()
