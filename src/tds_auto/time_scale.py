@@ -123,6 +123,13 @@ class TicketGate:
         if not self._matching(self._before, fresh):
             self.state = 'stopped'
             return False
+        try:
+            reservation_intact = self._file_signature(self.path.stat()) == self._signature
+        except OSError:
+            reservation_intact = False
+        if not reservation_intact:
+            self.state = 'stopped'
+            return False
         self._authorized_sample = fresh.sample_id
         self.state = 'pending_confirmation'
         return True

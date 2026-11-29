@@ -136,6 +136,17 @@ class TimeScaleTests(unittest.TestCase):
         disabled = gate('golden_scout_ten', 'match1', requested=False, evidence_dir=self.directory)
         self.assertEqual(disabled.assess(*self.samples()), 'stopped')
 
+    def test_missing_reservation_at_preclick_never_authorizes_input(self):
+        gate, observation = self.api()
+        transaction = gate('golden_scout_ten', 'match1', requested=True, evidence_dir=self.directory)
+        self.assertEqual(transaction.assess(*self.samples()), 'ready')
+        transaction.reserve_input()
+        (self.directory / 'ticket_match1.jsonl').unlink()
+        fresh = observation(match_id='match1', sample_id=3, speed='1x', balance=5,
+                            available=True, control_verified=True, cost=1)
+        self.assertFalse(transaction.authorize_input(fresh))
+        self.assertEqual(transaction.state, 'stopped')
+
     def test_failed_durable_reservation_never_authorizes_or_retries_input(self):
         gate, _ = self.api()
         transaction = gate('golden_scout_ten', 'match1', requested=True, evidence_dir=self.directory)
