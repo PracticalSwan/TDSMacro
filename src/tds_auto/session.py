@@ -529,11 +529,11 @@ class Session:
         inventory=self.transition('open_inventory')
         if inventory in INVENTORY_LIST_STATES:
             self.transition('scout_details')
+        text_only = self.strategy_profile is not None or golden_ten_enabled(self.profile, self.strategy)
         deadline=self.now()+5
         stable=0
         while self.now()<deadline:
             frame=self.frame()
-            text_only=golden_ten_enabled(self.profile,self.strategy)
             stable=stable+1 if verify_inventory(frame,text_only=text_only) is None else 0
             if stable>=2:
                 self.save_frame(frame,'loadout_identity.png')

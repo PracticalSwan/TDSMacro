@@ -823,6 +823,32 @@ class SessionTests(unittest.TestCase):
         self.assertGreaterEqual(self.platform.now(),5)
         self.assertEqual(self.platform.events,[])
 
+    def test_configured_golden_nine_uses_the_same_text_identity_as_golden_ten(self):
+        from PIL import ImageDraw
+        from tds_auto.registry import resolve_strategy
+
+        profile = resolve_strategy('golden_scout_nine', 1)
+        self.assertEqual(self.session.profile_path, ROOT / profile.profile_path)
+        self.session.strategy_profile = profile
+        self.session.lobby = lambda: None
+        transitions = []
+        def transition(name):
+            transitions.append(name)
+            return 'inventory_scout' if name == 'open_inventory' else 'lobby'
+        self.session.transition = transition
+        self.session.enter_survival_menu = lambda: None
+        with Image.open(ROOT / 'tests/fixtures/inventory_scout_slot1.png') as source:
+            frame = source.copy()
+        ImageDraw.Draw(frame).rectangle((1180, 720, 1208, 754), fill='black')
+        self.session.frame = lambda: frame
+
+        # The live hotbar guard is still required after the exact Scout and
+        # Golden text and the equipped control have all been confirmed.
+        with patch('tds_auto.session.read_hotbar', return_value=SimpleNamespace(valid=True, price=250)) as bar:
+            self.session.preflight()
+        self.assertEqual(transitions, ['open_inventory', 'scout_details', 'close_inventory', 'easy', 'solo'])
+        bar.assert_called_once_with(frame, slot=1)
+
     def test_scout_details_transition_delegates_to_search_first_selection(self):
         self.state='inventory_list_2192'
         with patch.object(self.session.navigator,'search_tower',return_value=('scout','unequip')) as search:
