@@ -54,6 +54,10 @@ class CalibrationTests(unittest.TestCase):
             with Image.open(ROOT/'tests/fixtures'/f'{name}.png') as frame:
                 self.assertTrue(valid_preview(frame,855,327))
 
+    def test_dark_place_caption_is_read_even_when_mouse_icon_confuses_ocr(self):
+        with Image.open(ROOT / 'tests/fixtures/preview_mouse_icon_dark_caption.png') as frame:
+            self.assertTrue(valid_preview(frame, 835, 564))
+
     def test_existing_tower_red_exclusion_circle_does_not_reject_valid_neighbour(self):
         with Image.open(ROOT/'tests/fixtures/preview_neighbour_circle.png') as frame:
             self.assertTrue(valid_preview(frame,810,327))

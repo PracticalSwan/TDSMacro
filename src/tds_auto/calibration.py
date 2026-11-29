@@ -5,7 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageOps, ImageStat
 import cv2
 import numpy as np
 
@@ -228,4 +228,8 @@ def valid_preview(frame, x, y):
     from .resources import LocalOCR
     crop=frame.crop((x + 15, y + 30, x + 150, y + 65))
     ocr=LocalOCR()
-    return any('place' in ocr.read(sample).casefold().split() for sample in (crop,ink(crop)))
+    if any('place' in ocr.read(sample).casefold().split() for sample in (crop, ink(crop))):
+        return True
+    # The mouse icon on a dark prompt can obscure white text in the normal
+    # views. Require the complete caption in the same area with polarity flipped.
+    return ocr.read(ImageOps.invert(crop.convert('RGB'))).strip().casefold() == 'place'
