@@ -1079,7 +1079,7 @@ class App:
             running, stopping=self.controller.stop_requested,
             finish_requested=finish_requested)
         can_start = (bool(self.rotation_legs) if selected_rotation else
-                     selected_label in PROFILES_BY_LABEL and not is_hardcore_v2(STRATEGIES.get(selected_label)))
+                     STRATEGIES.get(selected_label) not in (None, PLAN_V2_XP_ID))
         self.start_button.configure(text='Start rotation  ·  F1' if selected_rotation else 'Start run  ·  F1')
         self._set_button(self.start_button, states.start if can_start else 'disabled', primary=True)
         self._set_button(self.stop_button, states.stop)

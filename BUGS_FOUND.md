@@ -2,6 +2,10 @@
 
 ## December 1 ICT — native quote and placement follow-up
 
+### BUG-038 — Start button disabled for the supported three-tower Hardcore profile
+
+The worker accepted manually equipped Hardcore Gems 3, but the dashboard still disabled Start for both Hardcore profiles. Start now follows the worker's availability for the three-tower profile and remains disabled for unqualified slot-4 play. A withdrawn Tk test checks both states without registering hotkeys or starting Roblox.
+
 ### BUG-034 follow-up — slot 2 quote at wave 9
 
 A second native backdrop made the full-width color read unreadable. The revised fallback requires equal exact currency text in the tight green mask and a separate color crop, with any readable original color quote also agreeing. Six saved native frames read $2,250, including the two previously rejected views. The next run placed C1 for $2,250 at wave 9 and confirmed C1 at level 2 by wave 10.

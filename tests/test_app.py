@@ -172,6 +172,34 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.events, [])
         self.assertIsNone(self.controller.output)
 
+    def test_hardcore_single_strategy_start_button_matches_worker_availability(self):
+        import tkinter as tk
+        from unittest.mock import Mock
+        from tds_auto.app import App
+
+        try:
+            root = tk.Tk()
+        except tk.TclError as exc:
+            self.skipTest(f'Tk display unavailable: {exc}')
+        root.withdraw()
+        self.addCleanup(root.destroy)
+        hotkeys = Mock(events=queue.Queue())
+        with patch('tkinter.Tk', return_value=root), \
+                patch('tds_auto.app.Hotkeys', return_value=hotkeys), \
+                patch('tds_auto.app.Controller', return_value=self.controller), \
+                patch('tds_auto.app.load_run_preferences', return_value=None):
+            panel = App()
+        panel.maintain_updates = Mock()
+        for label, expected in (
+            ('Hardcore Gem Grind — 3 Towers / Solo', 'normal'),
+            ('Hardcore Gems + Tower XP — Slot 4 / Solo', 'disabled'),
+        ):
+            with self.subTest(strategy=label):
+                panel.strategy.set(label)
+                panel.tick()
+                self.assertEqual(str(panel.start_button.cget('state')), expected)
+        self.assertEqual(self.events, [])
+
     def test_stop_after_match_writes_marker_only_for_current_running_worker(self):
         self.assertFalse(self.controller.stop_after_match())
         self.assertFalse((self.root/'finish_after_match').exists())
