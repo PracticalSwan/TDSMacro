@@ -11,6 +11,7 @@ from datetime import datetime,timezone
 from .control import GuardedInput,StopRun
 from .phase1 import locate_roblox,capture,USER
 from .observer import Observer
+from .registry import STRATEGY_PROFILES
 from .session import Session,SessionControl
 from .resources import LocalOCR
 from .recording import append_jsonl,write_json
@@ -436,10 +437,15 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
         context['strategy_key']=strategy_profile.key
     control=SessionControl(output,context=context)
     totals={'attempts':0,'matches_completed':0,'wins':0,'coins_total':0}
-    if hardcore:
+    if hardcore and rotation is None:
         context['strategy_id']=strategy_id
+    if hardcore or rotation is not None:
         totals.update(gem_cycles=0,gems_total=0)
     success_key='gem_cycles' if hardcore else 'wins'
+
+    def credits():
+        return totals[success_key] if rotation is None else totals['wins']+totals['gem_cycles']
+
     consecutive=0;number=0;first_expected=initial_expected
     def run_attempt(path,control,totals):
         driver=GuardedInput(expected or locate(),platform);driver.check()
@@ -447,8 +453,9 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
             raise StopRun('This profile requires a 1920x991 client at 120 DPI.',kind='setup')
         active_profile=rotation.current_profile() if rotation is not None else strategy_profile
         active_path=rotation.root/active_profile.profile_path if rotation is not None else profile
+        active_strategy=active_profile.engine_id if rotation is not None else strategy_id
         session=Session(driver,path,active_path,control=control,totals=totals,
-                        strategy_id=strategy_id,auto_equip=auto_equip,strategy_profile=active_profile,
+                        strategy_id=active_strategy,auto_equip=auto_equip,strategy_profile=active_profile,
                         rotation=rotation)
         idle_pending=(idle_lobby_seconds and not context.get('idle_lobby_monitor_completed')
                       and not context.get('idle_lobby_disconnect_confirmed'))
@@ -458,6 +465,9 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
         result={**result,**totals,'recoveries':context['recoveries']}
         if rotation is not None:
             result['rotation']=rotation.progress_data()
+            active=STRATEGY_PROFILES[result['rotation']['strategy_key']]
+            result.update(strategy_id=active.engine_id,strategy_key=active.key,
+                          strategy_revision=active.revision)
         write_json(output/'result.json',result)
         control.write({'phase':result['status'],'runner_pid':os.getpid(),**result})
         return result
@@ -470,7 +480,7 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
         except OSError as exc:
             return finish({'status':'stopped','reason':f'Cannot create attempt evidence folder ({type(exc).__name__}).','stop_kind':'storage'})
         context['attempt_folder']=path.name
-        successes_before=totals[success_key]
+        successes_before=credits()
         expected=first_expected
         first_expected=None
         try:
@@ -505,9 +515,10 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
             append_jsonl(output/'recovery.jsonl',event)
         try:
             check_cancel(control,platform)
-            if totals[success_key]>successes_before:consecutive=0
+            if credits()>successes_before:consecutive=0
             if consecutive>=max_recoveries:
-                outcome='a credited gem cycle' if hardcore else 'a credited Golden victory'
+                outcome=('a credited rotation result' if rotation is not None else
+                         'a credited gem cycle' if hardcore else 'a credited Golden victory')
                 return finish({**result,'status':'stopped','reason':f'Automatic recovery limit reached after {max_recoveries} relaunches without {outcome}.'})
             if focus_return:
                 kind='focus_interrupted'

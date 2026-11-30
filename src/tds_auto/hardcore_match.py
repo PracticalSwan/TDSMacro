@@ -469,17 +469,21 @@ class HardcoreMatch:
         except StopRun as exc:
             if str(exc) != f'Could not confirm {tower.tower_id} level {level}; no repeat click sent.':
                 raise
-            # A native C3 selection showed a stable owned-tower hover with no
-            # open panel: the first *selection* click was lost. Retry this
-            # harmless selection once, only after two fresh identical
-            # ownership/empty-panel checks. Never repeat upgrade/placement.
-            for _ in range(2):
+            # A closed panel and exact owned hover can settle on different
+            # frames. Allow more observation, with no extra selection clicks.
+            stable = 0
+            for _ in range(6):
                 frame, live = self.read({count}, stage)
                 if (live.tower_name is not None or live.level is not None
-                        or live.upgrade_cost is not None
-                        or not wretched_hover(frame, point, tower.tower_type, self.ocr)):
+                        or live.upgrade_cost is not None):
                     raise
+                visible = wretched_hover(frame, point, tower.tower_type, self.ocr)
+                stable = stable + 1 if visible else 0
+                if stable == 2:
+                    break
                 self.driver.wait(.15)
+            else:
+                raise StopRun(f'Could not verify stable owned-tower hover to reselect {tower.tower_id}; no upgrade sent.') from exc
             self.session.status('hardcore_selection_retry', tower_id=tower.tower_id)
             self.click(point, guard)
             hud = self.confirm(tower, level, {count}, timeout=SELECTION_SECONDS,

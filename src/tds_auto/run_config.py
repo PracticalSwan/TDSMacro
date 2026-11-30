@@ -90,6 +90,7 @@ class RunConfig:
     repeat: bool = False
     auto_recover: bool = True
     version: int = 1
+    manual_loadout_changes: bool = False
 
     def __post_init__(self):
         if type(self.version) is not int or self.version != 1:
@@ -101,8 +102,11 @@ class RunConfig:
             raise ValueError('A run requires an ordered list of valid strategy legs.')
         _boolean(self.repeat, 'Repeat')
         _boolean(self.auto_recover, 'Automatic recovery')
+        _boolean(self.manual_loadout_changes, 'Manual loadout changes')
         if self.mode == 'single' and (len(self.legs) != 1 or self.repeat):
             raise ValueError('Single mode requires exactly one leg and no rotation repeat.')
+        if self.manual_loadout_changes and self.mode != 'rotation':
+            raise ValueError('Manual loadout changes apply only to rotation.')
 
     def validate(self, *, root=ROOT):
         """Recheck built-in profiles and tower qualification at a worker boundary."""
@@ -114,7 +118,7 @@ class RunConfig:
 
     @classmethod
     def from_dict(cls, data, *, root=ROOT):
-        allowed = {'version', 'mode', 'legs', 'repeat', 'auto_recover'}
+        allowed = {'version', 'mode', 'legs', 'repeat', 'auto_recover', 'manual_loadout_changes'}
         _object(data, allowed=allowed, required={'version', 'legs'}, label='Run configuration')
         legs = data['legs']
         if type(legs) is not list or not 1 <= len(legs) <= MAX_LEGS:
@@ -122,7 +126,8 @@ class RunConfig:
         result = cls(mode=data.get('mode', 'single'),
                      legs=tuple(LegConfig.from_dict(leg) for leg in legs),
                      repeat=data.get('repeat', False),
-                     auto_recover=data.get('auto_recover', True), version=data['version'])
+                     auto_recover=data.get('auto_recover', True), version=data['version'],
+                     manual_loadout_changes=data.get('manual_loadout_changes', False))
         return result.validate(root=root)
 
     @classmethod
@@ -159,9 +164,12 @@ class RunConfig:
                               'legs': [{'strategy_key': key, 'strategy_revision': 1}]}, root=root)
 
     def to_dict(self):
-        return {'version': self.version, 'mode': self.mode,
+        data = {'version': self.version, 'mode': self.mode,
                 'legs': [asdict(leg) for leg in self.legs],
                 'repeat': self.repeat, 'auto_recover': self.auto_recover}
+        if self.manual_loadout_changes:
+            data['manual_loadout_changes'] = True
+        return data
 
     def to_json(self, *, indent=None):
         return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True, indent=indent)
@@ -238,8 +246,9 @@ def resolve_worker_profile(config, *, root=ROOT):
             raise ValueError('Preset switching requires positive lobby verification of all five ordered slots and required perks.')
         if config.mode == 'single' and leg.successful_runs != 1:
             raise ValueError('A single-strategy quota is not supported by this worker.')
-        if config.mode == 'rotation' and leg.strategy_key.startswith('hardcore_'):
-            raise ValueError('Hardcore rotation requires verified lobby switching before execution.')
+        if (config.mode == 'rotation' and leg.strategy_key.startswith('hardcore_')
+                and not config.manual_loadout_changes):
+            raise ValueError('Hardcore rotation requires verified lobby switching or explicit manual loadout changes.')
         if leg.strategy_key == 'hardcore_gems_xp':
             raise ValueError('Configured slot-4 tower placement has not passed native qualification.')
     config.validate(root=root)

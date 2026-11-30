@@ -147,7 +147,8 @@ class Session:
         profile=self.strategy_profile
         progress=rotation.progress
         leg=rotation.config.legs[progress.leg_index]
-        if profile is None or profile.key!=leg.strategy_key or profile.revision!=leg.strategy_revision:
+        if (not self._rotation_preflight or profile is None or profile.key!=leg.strategy_key
+                or profile.revision!=leg.strategy_revision):
             raise StopRun('The rotation leg does not match the prepared strategy.',kind='strategy')
         proof={'strategy_key':profile.key,'strategy_revision':profile.revision,
                'map_name':profile.map_name,'mode':profile.mode,
@@ -182,6 +183,43 @@ class Session:
         self.choose_map()
         self.prepare_camera()
         self._rotation_preflight=True
+
+    def wait_for_manual_loadout(self, result):
+        """Park at a verified lobby and require explicit continuation in Roblox."""
+        profile = self.rotation.current_profile()
+        if not self.rotation.config.manual_loadout_changes:
+            raise StopRun('The next loadout requires positive lobby verification.', kind='setup')
+        route = 'return_victory' if self.strategy_profile.mode == 'Easy' else 'return_lobby'
+        self._rotation_preflight = False
+        self._at_match_boundary = True
+        try:
+            self.transition(route, uncredited_result=result)
+            self.wait_state('lobby', timeout=10, allowed=('loading',))
+        except StopRun as exc:
+            if exc.kind in {'user_stop', 'window_changed', 'storage', 'strategy'}:
+                raise
+            raise StopRun(f'Manual rotation could not verify the lobby: {exc}', kind='setup') from exc
+
+        pause = self.control.path / 'pause'
+        platform = self.driver.platform
+        while True:
+            pause.touch(exist_ok=True)
+            self.status('waiting_for_loadout', next_strategy_key=profile.key,
+                        required_loadout=list(profile.loadout))
+            while self.control.paused():
+                if self.input_stop_requested() or platform.stop_requested():
+                    raise StopRun('Stopped while waiting for a manual loadout change.', kind='user_stop')
+                platform.sleep(.1)
+            try:
+                first = self.observer.observe(self.frame()).state
+                self.driver.wait(.25)
+                second = self.observer.observe(self.frame()).state
+            except StopRun as exc:
+                if exc.kind != 'focus_lost':
+                    raise
+                continue
+            if first == second == 'lobby':
+                return profile
 
     def input_stop_requested(self):
         # F2 remains immediate; the separate graceful request becomes an input
@@ -727,6 +765,7 @@ class Session:
 
         root=self.output
         completed=[]
+        rotation=getattr(self,'rotation',None)
         self.totals.setdefault('early_results',0)
         self.totals.setdefault('observed_early_results',0)
         self.totals.setdefault('gems_total',0)
@@ -747,6 +786,8 @@ class Session:
                     self.choose_map(self.hardcore_plan.map_name)
                     prepared=self.prepare_hardcore_match()
                     self.verify_hardcore_hotbar()
+                    if rotation is not None:
+                        self._rotation_preflight=True
                 else:
                     # Restart Match retains the map/loadout; only verify the
                     # fresh zero-tower Ready screen. The new runner separately
@@ -779,19 +820,9 @@ class Session:
                     self.totals['observed_early_results']+=1
                     if verified_defeat:
                         self.totals['early_results']+=1
-                if (result['status']=='result_verified' and type(result.get('displayed_gems')) is int
-                        and result['displayed_gems']==137):
-                    self.control.direct_replays=0
-                    # These are verified result-screen rewards, not a direct
-                    # account-wallet audit. No lobby trip is necessary.
-                    self.totals['gems_total']+=137
-                    self.totals['gem_cycles']+=1
-                    self.totals['matches_completed']+=1
-                    if self.strategy_id==PLAN_V2_XP_ID:
-                        if result.get('optional_tower_placed'):
-                            self.totals['xp_placement_cycles']+=1
-                        else:
-                            self.totals['xp_unplaced_cycles']+=1
+                credited=(result['status']=='result_verified' and type(result.get('displayed_gems')) is int
+                          and result['displayed_gems']==137)
+                if credited:
                     result['reward_verification']='result_screen_only'
                 elif result['status']=='result_verified':
                     result['status']='reward_mismatch'
@@ -806,7 +837,26 @@ class Session:
                     else:
                         reason='Hardcore result lacked required outcome, wave, or defense evidence.'
                     self.uncredited(result,reason,continuous=continuous)
-                write_json(self.output/'result.json',result)
+                evidence=self.output/'result.json'
+                write_json(evidence,result)
+                previous_leg=None
+                if rotation is not None:
+                    journal_credit,previous_leg=self.record_rotation_receipt(
+                        rotation,result,evidence.resolve(),self.totals['attempts'])
+                    if journal_credit!=credited:
+                        raise StopRun('Hardcore result disagrees with the rotation credit requirements.', kind='strategy')
+                if credited:
+                    self.control.direct_replays=0
+                    # These are verified result-screen rewards, not a direct
+                    # account-wallet audit. No lobby trip is necessary.
+                    self.totals['gems_total']+=137
+                    self.totals['gem_cycles']+=1
+                    self.totals['matches_completed']+=1
+                    if self.strategy_id==PLAN_V2_XP_ID:
+                        if result.get('optional_tower_placed'):
+                            self.totals['xp_placement_cycles']+=1
+                        else:
+                            self.totals['xp_unplaced_cycles']+=1
                 completed.append(result)
                 if continuous and len(completed)>10:
                     completed.pop(0)
@@ -815,13 +865,19 @@ class Session:
                     self.status('stopped',reason=reason,stop_kind='user_stop',result=result)
                     return {'status':'stopped','stop_kind':'user_stop','reason':reason,
                             'matches':completed,**self.totals}
+                if rotation is not None:
+                    if rotation.progress.completed:
+                        return {'status':'rotation_complete','matches':completed,**self.totals}
+                    if (previous_leg!=rotation.progress
+                            and rotation.current_profile().loadout!=self.strategy_profile.loadout):
+                        return {'status':'rotation_switch','matches':completed,**self.totals}
                 self.status(result['status'],result=result)
                 replay=(continuous and verified_defeat and self.allow_direct_replay(result))
                 if result['status']!='result_verified' and not replay:
                     break
                 if not continuous and index>=matches:
                     break
-                if replay:
+                if replay or rotation is not None:
                     self.transition('restart_match',uncredited_result=result)
                 else:
                     self.transition('restart_match')
@@ -1396,8 +1452,27 @@ class Session:
             # state is a stop rather than an opportunity to click.
             self.lobby()
             self.wait_for_afk_disconnect(idle_lobby_seconds)
+        rotation=getattr(self,'rotation',None)
+        if rotation is not None and (not continuous or self.strategy_profile!=rotation.current_profile()
+                                     or rotation.needs_manual_resume or rotation.progress.completed):
+            raise StopRun('Rotation requires a fresh, explicitly started worker.',kind='setup')
+        session=self
+        while True:
+            outcome=session.run_profile(matches,repeat_route,prepare_only,continuous)
+            if outcome['status']!='rotation_switch':
+                return outcome
+            profile=session.wait_for_manual_loadout(outcome['matches'][-1])
+            progress=rotation.progress
+            path=self.output/f'rotation_loop_{progress.loop_index+1:03d}_leg_{progress.leg_index+1:03d}'
+            path.mkdir()
+            session=Session(self.driver,path,rotation.root/profile.profile_path,
+                            now=self.now,read_frame=self.capture,control=self.control,totals=self.totals,
+                            strategy_id=profile.engine_id,strategy_profile=profile,rotation=rotation)
+            self.active_session=session
+
+    def run_profile(self,matches,repeat_route,prepare_only,continuous):
         if self.strategy_id==PLAN_ID:
-            if not prepare_only or continuous or idle_lobby_seconds:
+            if not prepare_only or continuous:
                 raise StopRun('Hardcore currently requires its prepare-only gate before wave execution.',kind='setup')
             self.preflight_hardcore()
             self.choose_map(self.hardcore_plan.map_name)
@@ -1513,6 +1588,8 @@ class Session:
             if rotation is not None and previous_leg is not None and (
                     previous_leg.leg_index!=rotation.progress.leg_index
                     or previous_leg.loop_index!=rotation.progress.loop_index):
+                if rotation.current_profile().loadout!=self.strategy_profile.loadout:
+                    return {**summary,'status':'rotation_switch'}
                 self.select_next_golden_leg(rotation,result)
                 continue
             if state=='defeat' or repeat_route=='lobby':
@@ -1648,14 +1725,14 @@ def main(argv=None):
                         strategy_profile=strategy_profile,rotation=rotation)
         _write_session_pointer(args.output)
         result=session.run(args.matches,args.repeat_route,args.prepare_only,args.continuous,args.idle_lobby_seconds)
-        session.status(result['status'],result=result)
+        getattr(session,'active_session',session).status(result['status'],result=result)
         (args.output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
         return 0 if result['status'] in {'victory','prepared','hardcore_map_loaded','result_verified','rotation_complete'} else 2
     except (RuntimeError,ValueError,OSError,KeyError,TypeError) as exc:
         result={'status':'stopped','reason':str(exc),'final_macro_verified':False}
         if session:
             result.update(session.totals)
-            session.status('stopped',reason=str(exc))
+            getattr(session,'active_session',session).status('stopped',reason=str(exc))
         if output_created:
             (args.output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
         print(json.dumps(result),flush=True)

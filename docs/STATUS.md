@@ -2,9 +2,11 @@
 
 ## December 1 ICT — integration and native follow-up
 
-Windows checks passed on `576e6d0` with 787 tests across 47 suites and the frozen build. The staged artifact contains 433 files and passed its Tcl, OCR and pinned strategy self-check. Its dashboard started Golden Scout 10 with automatic recovery enabled and began gameplay at verified 1× without a recovery. The Desktop shortcut still points to the earlier preview. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46473886526)
+Windows checks passed on `0ba0d41` with 788 tests across 47 suites. The staged artifact contains 433 files and passed its Tcl, OCR and pinned strategy self-check. The preceding exact `576e6d0` dashboard credited one native Golden Scout 10 victory at verified 1× and displayed 450 Coins. It stopped on the receipt at the requested boundary with zero recoveries. The Desktop shortcut still points to the earlier preview. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46476866816)
 
-The latest native Hardcore trial proved exact C1 purchase and two upgrades after the quote correction, then stopped on the F8 Farm preview. Saved-frame checks now reproduce and correct that failure. The single-strategy dashboard enables Start for manually equipped Hardcore Gems 3 and still blocks unqualified slot-4 play. The three-tower frozen GUI run and complete native receipt remain pending. The inventory exposes an Equipped filter. Preset writes and mixed rotation still require positive ordered lobby slot and perk evidence. Ticket activation still requires native balance and spend verification.
+The exact `0ba0d41` dashboard launched a manually equipped Hardcore Gems 3 run. It verified the loadout, placed F8 Farm at wave 13 and confirmed 69 actions before a guarded stop while selecting C2 at wave 24. The later wave-28 receipt showed 127 Gems and earned no credit. The next correction retains the existing single guarded selection retry and allows more time for ownership readback. Slot-4 play remains unqualified.
+
+The Equipped filter lists tower identities by class with no numbered slot readback. Preset writes and automatic mixed rotation still require positive ordered lobby slot and perk evidence. The opt-in manual rotation fallback has local integration coverage in both directions. The Items tab showed 153 owned Time Scale Tickets. Cost, activation and spend verification remain open.
 
 ## November 30 evening ICT — v1 integration checkpoint
 

@@ -216,6 +216,24 @@ class AppTests(unittest.TestCase):
         self.child.code = 0
         self.assertFalse(self.controller.stop_after_match())
 
+    def test_rotation_resume_only_releases_a_waiting_live_worker(self):
+        self.assertFalse(self.controller.resume_rotation())
+        self.controller.start(next(iter(STRATEGIES)), auto_recover=False)
+        output = self.controller.output
+        output.mkdir()
+        marker = output/'pause'
+        marker.touch()
+        self.assertFalse(self.controller.resume_rotation())
+        self.assertTrue(marker.exists())
+        (output/'status.json').write_text('{"phase":"waiting_for_loadout"}', encoding='utf-8')
+        self.assertTrue(self.controller.resume_rotation())
+        self.assertFalse(marker.exists())
+        self.assertEqual(len(self.commands), 1)
+        marker.touch()
+        self.controller.stop()
+        self.assertFalse(self.controller.resume_rotation())
+        self.assertTrue(marker.exists())
+
     def test_finish_request_is_reported_before_immediate_stop_without_marker(self):
         self.controller.start(next(iter(STRATEGIES)), auto_recover=False)
         output = self.controller.output
@@ -262,7 +280,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(load_run_preferences(preferences), config)
 
     def test_retired_golden_nine_is_not_runnable_or_restored(self):
-        from tds_auto.app import GOLDEN_LABELS
+        from tds_auto.app import ROTATION_LABELS
         from tds_auto.registry import STRATEGY_PROFILES
         from tds_auto.run_config import LegConfig, RunConfig
 
@@ -270,7 +288,7 @@ class AppTests(unittest.TestCase):
         self.assertNotIn('golden_scout_nine', STRATEGY_PROFILES)
         self.assertNotIn('golden_scout_nine', STRATEGIES.values())
         self.assertNotIn('Golden Scout — 9 Scouts (legacy fallback)', STRATEGIES)
-        self.assertEqual(GOLDEN_LABELS, (ten.label,))
+        self.assertEqual(ROTATION_LABELS, (ten.label, STRATEGY_PROFILES['hardcore_gems_three'].label))
         preferences = self.root / 'run-preferences.json'
         with self.assertRaisesRegex(ValueError, 'Golden Scout 9 was retired'):
             self.controller.start_configuration(RunConfig('rotation', (
@@ -296,6 +314,7 @@ class AppTests(unittest.TestCase):
         panel.run_mode = SettingVar('single')
         panel.rotation_legs = []
         panel.repeat_rotation = SettingVar(False)
+        panel.manual_rotation = SettingVar(False)
         panel.auto_recover = SettingVar(False)
         panel.strategy = SettingVar(STRATEGY_PROFILES['golden_scout_ten'].label)
         rendered = []

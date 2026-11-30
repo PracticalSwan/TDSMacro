@@ -24,7 +24,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PROFILES_BY_LABEL = {profile.label: profile for profile in STRATEGY_PROFILES.values()}
 XP_STRATEGY_LABEL = STRATEGY_PROFILES['hardcore_gems_xp'].label
 DEFAULT_STRATEGY_LABEL = STRATEGY_PROFILES['golden_scout_ten'].label
-GOLDEN_LABELS = tuple(profile.label for profile in STRATEGY_PROFILES.values() if profile.mode == 'Easy')
+ROTATION_LABELS = tuple(profile.label for profile in STRATEGY_PROFILES.values()
+                        if profile.engine_id != PLAN_V2_XP_ID)
 STRATEGIES = {
     profile.label: (Path(profile.profile_path).name if profile.mode == 'Easy' else profile.engine_id)
     for profile in STRATEGY_PROFILES.values()
@@ -265,6 +266,19 @@ class Controller:
                           encoding='utf-8')
         return True
 
+    def resume_rotation(self):
+        if (not self.running or self.stop_requested or self.finish_after_match_requested
+                or self.status().get('phase') != 'waiting_for_loadout'):
+            return False
+        pause = self.output/'pause'
+        if not pause.exists():
+            return False
+        try:
+            pause.unlink()
+        except FileNotFoundError:
+            return False
+        return True
+
     @property
     def finish_after_match_requested(self):
         return bool(self.running and self.output is not None
@@ -311,13 +325,17 @@ def status_text(data, running, stopping=False, start_error=None, *,
         if data.get('phase') == 'stopped':
             return 'Stopped. Open Diagnostics for session details.'
         if data.get('phase') == 'rotation_complete':
-            return 'Rotation complete. All configured victories were credited.'
+            return 'Rotation complete. All configured successful runs were credited.'
         if data.get('phase') == 'defeat':
             return 'Defeat — stopped. Return to the TDS lobby before starting again.'
         if data.get('phase') in {'early_result', 'late_result', 'unverified_reward'}:
             return 'Hardcore stopped — the result did not qualify as a credited cycle.'
         return 'Ready — open the TDS lobby, then press F1.'
     phase = data.get('phase', 'starting')
+    if phase == 'waiting_for_loadout':
+        slots = ' · '.join(f'{index} {tower or "Empty"}'
+                           for index, tower in enumerate(data.get('required_loadout', ()), 1))
+        return f'Waiting for manual loadout — {slots}. Return to the lobby and press F1.'
     if phase == 'uncredited_replay':
         return (f"Uncredited result · replay {data.get('direct_replay', 1)}/2 · "
                 f"{data.get('reason', 'Trying the same strategy again.')}")
@@ -479,6 +497,7 @@ class App:
                 if preferences.mode == 'rotation':
                     self.rotation_legs = list(preferences.legs)
                     self.repeat_rotation.set(preferences.repeat)
+                    self.manual_rotation.set(preferences.manual_loadout_changes)
                     self._render_rotation()
                 else:
                     self.strategy.set(saved.label)
@@ -618,13 +637,13 @@ class App:
         import tkinter as tk
 
         self._content(panel, 'Strategy rotation',
-                      'Choose the order and number of verified victories. The Golden profiles share one loadout.')
+                      'Set a verified success quota for each leg. Changing strategies requires a manual loadout change in the lobby.')
         controls = tk.Frame(panel, bg=self.BG)
         controls.pack(side='bottom', fill='x', pady=(12, 0))
         self.rotation_tree = ttk.Treeview(panel, columns=('strategy', 'quota'), show='headings',
                                           height=5, selectmode='browse', style='Dashboard.Treeview')
         self.rotation_tree.heading('strategy', text='Strategy in run order')
-        self.rotation_tree.heading('quota', text='Victories')
+        self.rotation_tree.heading('quota', text='Successes')
         self.rotation_tree.column('strategy', minwidth=280)
         self.rotation_tree.column('quota', width=90, minwidth=70, stretch=False, anchor='center')
         self.rotation_tree.pack(fill='both', expand=True)
@@ -632,10 +651,10 @@ class App:
         editor.pack(fill='x', pady=(0, 6))
         self.rotation_strategy = tk.StringVar(value=DEFAULT_STRATEGY_LABEL)
         self.rotation_quota = tk.StringVar(value='1')
-        strategy_box = ttk.Combobox(editor, textvariable=self.rotation_strategy, values=GOLDEN_LABELS,
+        strategy_box = ttk.Combobox(editor, textvariable=self.rotation_strategy, values=ROTATION_LABELS,
                                     state='readonly', style='Dashboard.TCombobox', width=37)
         strategy_box.pack(side='left', fill='x', expand=True)
-        self._label(editor, 'Victories', color=self.MUTED).pack(side='left', padx=(10, 4))
+        self._label(editor, 'Successes', color=self.MUTED).pack(side='left', padx=(10, 4))
         quota = ttk.Spinbox(editor, from_=1, to=100, textvariable=self.rotation_quota, width=5)
         quota.pack(side='left')
         self.rotation_edit_controls.extend(((strategy_box, 'readonly'), (quota, 'normal')))
@@ -651,9 +670,13 @@ class App:
         self.repeat_rotation = tk.BooleanVar(value=False)
         repeat = ttk.Checkbutton(mode_row, text='Repeat plan', variable=self.repeat_rotation)
         repeat.pack(side='left', padx=(0, 12))
+        self.manual_rotation = tk.BooleanVar(value=False)
+        manual = ttk.Checkbutton(mode_row, text='Pause for manual loadout changes',
+                                 variable=self.manual_rotation)
+        manual.pack(side='left', padx=(0, 12))
         use = self._button(mode_row, 'Use rotation', lambda: self.run_mode.set('rotation'))
         use.pack(side='left')
-        self.rotation_edit_controls.extend(((repeat, 'normal'), (use, 'normal')))
+        self.rotation_edit_controls.extend(((repeat, 'normal'), (manual, 'normal'), (use, 'normal')))
         self.rotation_error = tk.StringVar()
         self._label(controls, textvariable=self.rotation_error, color=self.ROSE, wraplength=780,
                     justify='left').pack(anchor='w', pady=(5, 0))
@@ -685,9 +708,10 @@ class App:
         if action=='add' or (action=='update' and index is not None):
             try:
                 profile=PROFILES_BY_LABEL[self.rotation_strategy.get()]
-                leg=LegConfig(profile.key,profile.revision,successful_runs=int(self.rotation_quota.get()))
+                leg=LegConfig(profile.key,profile.revision,successful_runs=int(self.rotation_quota.get()),
+                              objective='victory' if profile.mode=='Easy' else 'gems')
             except (KeyError,ValueError):
-                self.rotation_error.set('Choose a Golden strategy and enter 1–100 victories.')
+                self.rotation_error.set('Choose a strategy and enter 1–100 successful runs.')
                 return
             if action=='add':
                 if len(self.rotation_legs)>=100:
@@ -969,9 +993,14 @@ class App:
             generation = self.hotkeys.current_generation()
         cancelled = lambda: self.hotkeys.cancelled_since(generation)
         try:
+            if self.controller.running:
+                if not cancelled():
+                    self.controller.resume_rotation()
+                return
             if self.run_mode.get()=='rotation':
                 config=RunConfig('rotation',tuple(self.rotation_legs),repeat=self.repeat_rotation.get(),
-                                 auto_recover=self.auto_recover.get())
+                                 auto_recover=self.auto_recover.get(),
+                                 manual_loadout_changes=self.manual_rotation.get())
                 started=self.controller.start_configuration(config,cancelled=cancelled,
                                                             preference_path=self.run_preference_path)
             else:
@@ -1017,12 +1046,14 @@ class App:
         rotation_fields = ('loop', 'leg', 'legs', 'successful_runs', 'quota')
         rotation_mode = isinstance(rotation, dict) and all(
             type(rotation.get(field)) is int for field in rotation_fields)
+        waiting_loadout = (running and data.get('phase') == 'waiting_for_loadout'
+                           and not self.controller.stop_requested)
         selected_rotation=self.run_mode.get()=='rotation'
         self.live_mode.configure(text='Rotation' if rotation_mode or (not data and selected_rotation) else 'Single strategy')
         if rotation_mode:
             next_profile=STRATEGY_PROFILES.get(rotation.get('next_strategy_key'))
             detail=(f"Loop {rotation['loop']} · Leg {rotation['leg']}/{rotation['legs']} · "
-                    f"{rotation['successful_runs']}/{rotation['quota']} victories")
+                    f"{rotation['successful_runs']}/{rotation['quota']} successful runs")
             if next_profile is not None:
                 detail+=' · Next: '+next_profile.label
             self.rotation_status.set(detail)
@@ -1061,6 +1092,8 @@ class App:
                 state, color = 'Finishing', self.ROSE
             elif data.get('phase') == 'recovering':
                 state, color = 'Recovering', self.ROSE
+            elif waiting_loadout:
+                state, color = 'Waiting for loadout', self.ROSE
             elif data.get('phase', 'starting') in {'starting', 'lobby_popup_check'}:
                 state, color = 'Starting', self.MINT
             else:
@@ -1080,8 +1113,12 @@ class App:
             finish_requested=finish_requested)
         can_start = (bool(self.rotation_legs) if selected_rotation else
                      STRATEGIES.get(selected_label) not in (None, PLAN_V2_XP_ID))
-        self.start_button.configure(text='Start rotation  ·  F1' if selected_rotation else 'Start run  ·  F1')
-        self._set_button(self.start_button, states.start if can_start else 'disabled', primary=True)
+        if waiting_loadout and not finish_requested:
+            self.start_button.configure(text='Continue in Roblox  ·  F1')
+            self._set_button(self.start_button, 'disabled', primary=True)
+        else:
+            self.start_button.configure(text='Start rotation  ·  F1' if selected_rotation else 'Start run  ·  F1')
+            self._set_button(self.start_button, states.start if can_start else 'disabled', primary=True)
         self._set_button(self.stop_button, states.stop)
         self._set_button(self.stop_after_button, states.stop_after_match)
         self.selector.configure(state=states.strategy)

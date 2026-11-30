@@ -634,11 +634,11 @@ class HardcoreCandidateV2Tests(unittest.TestCase):
             StopRun('Could not confirm C3 level 2; no repeat click sent.'),
             opened])
         tower=SimpleNamespace(tower_id='C3',tower_type='Crook Boss')
-        with patch('tds_auto.hardcore_match.wretched_hover',return_value=True) as hover:
+        with patch('tds_auto.hardcore_match.wretched_hover',side_effect=[True, False, True, True, True]) as hover:
             self.assertIs(worker.select(tower,25),opened)
         self.assertEqual(worker.click.call_count,2)
         self.assertEqual(worker.selected,'C3')
-        self.assertGreaterEqual(hover.call_count,2)
+        self.assertEqual(hover.call_count,5)
         worker.driver.key.assert_not_called()
         worker.session.save_frame.assert_not_called()
 

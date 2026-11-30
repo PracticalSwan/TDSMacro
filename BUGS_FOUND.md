@@ -2,6 +2,10 @@
 
 ## December 1 ICT — native quote and placement follow-up
 
+### BUG-039 — Hardcore late Crook Boss selection can leave its panel closed
+
+The frozen three-tower run confirmed 69 actions and stopped at wave 24 before the C2 level-3 upgrade. C2 level 2 was already confirmed at wave 15. The stop frame shows 18 towers, no open panel and a readable owned Crook Boss hover at the pinned C2 point. The log contains no selection-retry event. The existing single non-spending retry now allows up to six observations to obtain two consecutive closed-panel and exact owned-hover reads. The first different or readable panel still stops the action, and purchases still require the full quote and postcondition guards. The later wave-28 receipt showed 127 Gems and earned no credit. Fresh native verification of the selection correction is pending.
+
 ### BUG-038 — Start button disabled for the supported three-tower Hardcore profile
 
 The worker accepted manually equipped Hardcore Gems 3, but the dashboard still disabled Start for both Hardcore profiles. Start now follows the worker's availability for the three-tower profile and remains disabled for unqualified slot-4 play. A withdrawn Tk test checks both states without registering hotkeys or starting Roblox.

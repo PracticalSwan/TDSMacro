@@ -6,7 +6,9 @@
 
 **Local November 30 preview:** Dashboard, Single Strategy, Rotation, Loadouts, Settings and Diagnostics / Updates. The saved single-strategy Golden 10 configuration, automatic recovery and normal F1/F2 controls remain intact. Golden Scout 9 is retired in the preview. Unqualified Hardcore/rotation/ticket features remain subject to existing gates; the preview is not full v1.0 acceptance. The description below refers to the released dashboard.
 
-**December 1 integration source:** Single Strategy connects the manually equipped Hardcore Gems 3 configuration to the pinned worker. The worker still verifies Crook Boss's regular variant and the ordered hotbar before paid placements. The Golden dashboard displays 1× when the initial in-match marker verifies. Saved presets, mixed rotation, slot-4 choices and 2× ticket activation still require native acceptance before release.
+**December 1 integration source:** Single Strategy connects the manually equipped Hardcore Gems 3 configuration to the pinned worker. The worker still verifies Crook Boss's regular variant and the ordered hotbar before paid placements. The Golden dashboard displays 1× when the initial in-match marker verifies.
+
+**Manual rotation:** Set quotas for Golden Scout 10 and Hardcore Gems 3 in Rotation and enable **Pause for manual loadout changes**. At a cross-strategy boundary, the worker records the verified result, returns to the lobby and displays the required five-slot lineup. Equip the lineup manually, return to the lobby and press **F1 in Roblox**. The same worker checks the lobby twice before starting the new strategy's preflight. F2 and F8 still stop the worker. Native mixed-rotation acceptance is pending. Saved-preset switching, slot-4 choices and 2× ticket activation remain disabled.
 
 The main **Strategy dashboard** has **Run setup** (strategy, loadout summary, recovery checkbox, Start) and **Live session** (status, confirmed actions/wave, Gems/Coins and recovery count). **Diagnostics** and **Updates** are separate header windows. The dashboard reports the worker's stop reason or exit code, rather than showing an idle/ready state after a failed launch.
 

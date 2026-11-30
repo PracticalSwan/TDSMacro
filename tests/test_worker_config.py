@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from unittest.mock import patch
 from contextlib import redirect_stderr
 from io import StringIO
@@ -63,6 +64,13 @@ class WorkerConfigTests(unittest.TestCase):
         config=run_config.RunConfig.from_dict({'version':1,'mode':'rotation','legs':legs},root=ROOT)
         with self.assertRaises(ValueError):
             self.load(config)
+        opted_in = replace(config, manual_loadout_changes=True)
+        loaded, profile = self.load(opted_in)
+        self.assertEqual(loaded, opted_in)
+        self.assertEqual(profile.key, 'golden_scout_ten')
+        with self.assertRaisesRegex(ValueError, 'Preset switching requires positive'):
+            self.load(replace(opted_in, legs=(replace(opted_in.legs[0], preset_name='Golden'),
+                                            opted_in.legs[1])))
 
     def test_retired_cli_id_or_profile_is_rejected_before_native_hooks(self):
         from tds_auto import run, session
