@@ -1,12 +1,10 @@
 """Guarded normal-speed Wretched Front actions and natural-result observation."""
 from dataclasses import replace
 
-import cv2
-import numpy as np
 from PIL import Image
 
 from .control import StopRun
-from .hardcore_plan import PROFILE_ID, ROOT
+from .hardcore_plan import PROFILE_ID
 from .hardcore_plan_v2 import XP_PLAN_ID
 from .hardcore_vision import (
     WRETCHED_TRAVEL_PITCH, WretchedCamera, WretchedRoute, wretched_hover, wretched_preview,
@@ -16,9 +14,9 @@ from .maps import vote_players
 from .recording import append_jsonl
 from .results import read_hardcore_result
 from .resources import HudReader, read_hardcore_wave
+from .time_scale import HARDCORE_SPEED_BOX, read_normal_speed
 from .timing import ACTION_CONFIRM_SECONDS, READ_SECONDS, RESULT_CONFIRM_SECONDS, SELECTION_SECONDS
 
-SPEED_BOX = (644, 956, 671, 977)
 FARM_UPGRADE_PROOF = ((35, 197, 325, 620), (547, 33, 1417, 123),
                       (1270, 890, 1402, 975), (1795, 140, 1910, 180))
 
@@ -109,8 +107,6 @@ class HardcoreMatch:
         self.camera = WretchedCamera(self.plan)
         self.reader = HudReader(hardcore=True)
         self.ocr = self.reader.ocr
-        with Image.open(ROOT / 'assets/ui_2191/hardcore_normal_speed.png') as marker:
-            self.normal_speed = np.asarray(marker.crop((26, 74, 53, 95)).convert('L'))
         self.towers = {tower.tower_id: tower for tower in self.plan.towers}
         self.levels = {}
         self.upgrade_costs = {}
@@ -155,8 +151,7 @@ class HardcoreMatch:
         return frame
 
     def is_normal_speed(self, frame):
-        label = np.asarray(frame.crop(SPEED_BOX).convert('L'))
-        return cv2.matchTemplate(label, self.normal_speed, cv2.TM_CCOEFF_NORMED)[0, 0] >= .97
+        return read_normal_speed(frame, HARDCORE_SPEED_BOX)
 
     def click(self, point, guard):
         """Recheck the specific action after the guarded pointer move, before mouse-down."""

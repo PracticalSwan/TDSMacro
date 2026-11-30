@@ -113,7 +113,7 @@ class Session:
             self.profile=self.strategy=None
             self.hardcore_plan=load_hardcore_plan()
         elif is_hardcore_v2(strategy_id):
-            self.profile_path=None
+            self.profile_path=Path(profile_path) if strategy_profile is not None else None
             self.profile=self.strategy=None
             self.hardcore_plan=load_hardcore_plan_v2()
         else:
@@ -547,10 +547,22 @@ class Session:
         self.enter_survival_menu()
         for name in MENU_ROUTE[2:]:
             self.transition(name)
-        bar=read_hotbar(self.frame(),slot=1)
-        if not bar.valid or bar.price is None:
-            raise StopRun('Require Scout in slot 1 and no tower prices in slots 2..5.',kind='setup')
-        self.status('loadout_verified',placement_price=bar.price)
+        # The vote room can verify while the hotbar is still animating.
+        # Reobserve without action and require two exact, matching quotes.
+        previous_price = None
+        deadline = self.now() + READ_SECONDS
+        while self.now() < deadline:
+            frame = self.frame()
+            if self.observer.observe(frame).state != 'map_vote':
+                raise StopRun('Map vote changed while verifying the Scout hotbar.', kind='setup')
+            bar = read_hotbar(frame, slot=1)
+            price = bar.price if bar.valid else None
+            if price is not None and price == previous_price:
+                self.status('loadout_verified', placement_price=price)
+                return
+            previous_price = price
+            self.driver.wait(.2)
+        raise StopRun('Require Scout in slot 1 and no tower prices in slots 2..5.',kind='setup')
 
     def preflight_hardcore(self):
         """Verify exact searched equipped names; the in-match hotbar decides slots.
@@ -729,6 +741,7 @@ class Session:
                 self.output.mkdir()
                 if shutil.disk_usage(self.output).free<2*1024**3:
                     raise StopRun('Less than 2 GiB free on the evidence disk.',kind='storage')
+                self.check_strategy_profile(getattr(self,'profile_path',None))
                 if index==1:
                     self.preflight_hardcore()
                     self.choose_map(self.hardcore_plan.map_name)
@@ -1426,7 +1439,8 @@ class Session:
             self.status('playing',match=match_number,continuous=continuous)
             full_evidence=not continuous or index<2
             playback=Playback(self.profile_path,self.driver,self.output/f'match_{index+1:04}',
-                notify=lambda data:self.status('playing',match=match_number,progress=data),pause=self.pause,
+                notify=lambda data:self.status('playing',match=match_number,progress=data,
+                                               speed_scale=data.get('speed_scale')),pause=self.pause,
                 full_evidence=full_evidence,latest_path=None if full_evidence else self.output/'latest.png')
             if playback.profile['strategy_sha256']!=self.profile['strategy_sha256']:
                 raise StopRun('Strategy changed during this session; no new-match playback sent.')

@@ -17,6 +17,7 @@ from .resources import HudReader, hovered_scout_at
 from .results import ResultReader
 from .recording import LatestFrame,append_jsonl,write_json
 from .registry import GOLDEN_SCOUT_PROFILE, RETIRED_GOLDEN_SCOUT_MESSAGE, RETIRED_GOLDEN_SCOUT_PROFILE
+from .time_scale import GOLDEN_SPEED_BOX, read_normal_speed
 from .timing import READ_SECONDS, MATCH_START_SECONDS, RESULT_CONFIRM_SECONDS
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -247,6 +248,7 @@ class Playback:
             raise StopRun('Prepared Dead Ahead view is not calibrated; no input sent.')
         if self.hud.read(initial).tower_count!=progress.count:
             raise StopRun('Live tower count differs from confirmed progress.')
+        speed_scale = 1 if read_normal_speed(initial, GOLDEN_SPEED_BOX) else None
         self.save_evidence(initial,'initial.png')
         def hover_selection(point):
             frame=self.frame()
@@ -263,7 +265,8 @@ class Playback:
             if self.full_evidence:
                 self.save_evidence(self.frame(),f'step_{current.next_step:03}.png')
             self.notify({'confirmed_step':current.next_step,'total_actions':len(self.strategy.steps),
-                         'count':current.count,'levels':current.levels,'wave':getattr(self,'last_wave',None)})
+                         'count':current.count,'levels':current.levels,'wave':getattr(self,'last_wave',None),
+                         'speed_scale':speed_scale})
         def before(step,current):
             self.pause(self.read)
             self.preview_point=self.camera.map_point(step.args[:2]) if step.operation=='SpawnTower' else None
@@ -317,6 +320,7 @@ class Playback:
             result['diagnostic_error_kind']=diagnostic_error_kind or 'storage'
         result['progress']=asdict(progress)
         result.update(selection_clicks=runner.selection_clicks, upgrade_keys=runner.upgrade_keys)
+        result['speed_scale'] = speed_scale
         result['strategy_sha256']=self.profile['strategy_sha256']
         result['modifier_scope']='Observed current account only; active modifiers may change income and win timing.'
         write_json(self.output/'result.json',result)

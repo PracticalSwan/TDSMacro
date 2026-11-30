@@ -317,12 +317,19 @@ class AppTests(unittest.TestCase):
                                     command[command.index('--run-config-sha256')+1])
         self.assertFalse(config.auto_recover)
 
-    def test_hardcore_regular_perk_gate_blocks_before_focus(self):
+    def test_single_hardcore_loads_a_manually_equipped_worker_configuration(self):
         from tds_auto.hardcore_plan_v2 import PLAN_ID
+        from tds_auto.run_config import load_worker_config, worker_config_path
+
         strategy=next(label for label,value in STRATEGIES.items() if value==PLAN_ID)
-        with self.assertRaisesRegex(ValueError,'regular Crook Boss'):
-            self.controller.start(strategy)
-        self.assertEqual(self.events,[])
+        self.assertTrue(self.controller.start(strategy))
+        command = self.commands[0]
+        config, profile = load_worker_config(worker_config_path(self.controller.output),
+            command[command.index('--run-config-sha256')+1])
+        self.assertEqual(self.events, ['preflight', 'launch'])
+        self.assertEqual(profile.engine_id, PLAN_ID)
+        self.assertIsNone(config.legs[0].preset_name)
+        self.assertFalse(config.legs[0].use_time_scale_tickets)
 
     def test_native_focus_preflight_precedes_worker_launch(self):
         self.controller.start(next(iter(STRATEGIES)))

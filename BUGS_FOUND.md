@@ -1,5 +1,19 @@
 # Bugs found — active TDS Macro defect register
 
+## December 1 ICT — native quote and placement follow-up
+
+### BUG-034 follow-up — slot 2 quote at wave 9
+
+A second native backdrop made the full-width color read unreadable. The revised fallback requires equal exact currency text in the tight green mask and a separate color crop, with any readable original color quote also agreeing. Six saved native frames read $2,250, including the two previously rejected views. The next run placed C1 for $2,250 at wave 9 and confirmed C1 at level 2 by wave 10.
+
+### BUG-036 — dark caption over valid F8 Farm footprint
+
+The same run stopped at wave 13 before buying F8. The pinned camera and failed frame independently agreed on offset (2, −7), and the mapped footprint at (729, 573) had 264 white pixels and zero detected red pixels. The default and shifted Place-caption reads were blank. Two bounded inverted crops each read the exact word. The correction keeps the same footprint and position and requires both inverted reads. The saved frame now verifies, while red-footprint and missing-caption controls fail. Fresh native F8 placement is pending.
+
+### BUG-037 — Golden price text can be obscured by the equipped-slot animation
+
+The installed preview stopped after Solo while the $250 text had conflicting OCR, then read the same slot at $250 once the glow settled. A separate run reached the verified camera and stopped before its first slot key when the price raster dropped agreement. A guarded relaunch reproduced that failure at camera completion on a second raster. The vote-room preflight now requires two consecutive exact reads while the same state remains verified. The quote reader uses two tight crops that exclude the glowing right edge, one in color and one inverted, only when the original views lack agreement. Both alternatives must agree, and any readable original amount must also agree. Both saved Ready variants read $250. The extra-price rejection remains in force.
+
 ## November 30 evening ICT — Hardcore Crook Boss qualification
 
 ### BUG-034 — slot 2 placement quote loses a digit

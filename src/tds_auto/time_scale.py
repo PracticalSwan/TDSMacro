@@ -1,17 +1,34 @@
-"""One-match Time Scale ticket safety policy; no game input or UI recognition.
-
-These observations must come from a separately qualified native reader. The
-gate does not establish that the current game exposes any particular control.
-"""
+"""Read the native normal-speed marker and guard a one-match ticket transaction."""
 from dataclasses import dataclass
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
 import re
 
-from .registry import STRATEGY_PROFILES
+import cv2
+import numpy as np
+from PIL import Image
+
+from .registry import ROOT, STRATEGY_PROFILES
 
 _MATCH_ID = re.compile(r'[A-Za-z0-9_-]{1,128}\Z', re.ASCII)
+GOLDEN_SPEED_BOX = (559, 956, 586, 977)
+HARDCORE_SPEED_BOX = (644, 956, 671, 977)
+
+
+@lru_cache(maxsize=1)
+def _normal_speed_marker():
+    with Image.open(ROOT / 'assets/ui_2191/hardcore_normal_speed.png') as image:
+        return np.asarray(image.crop((26, 74, 53, 95)).convert('L'))
+
+
+def read_normal_speed(frame, box):
+    """Match the whole native x1 label at the supported strategy-specific position."""
+    if frame.size != (1920, 991):
+        return False
+    label = np.asarray(frame.crop(box).convert('L'))
+    return bool(cv2.matchTemplate(label, _normal_speed_marker(), cv2.TM_CCOEFF_NORMED)[0, 0] >= .97)
 
 
 @dataclass(frozen=True)

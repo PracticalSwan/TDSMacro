@@ -1,5 +1,11 @@
 # Verification
 
+## December 1 ICT — frozen integration checkpoint and saved-frame follow-up
+
+- GitHub Windows checks for `66b5781c4390dde1999cac2a188ce0ee71c1fb06` passed 783 tests in 47 suites, built the frozen app and uploaded its artifact. The staged download contains 433 files. The path scan found no private captures or retired executable profile. Its executable SHA-256 is `b14ae5e4db14a1f0e643d35a4dda59f5e51bcf19d01790fd6e78002070c38271`. Frozen self-check returned 50 Golden actions, the 14-phase Hardcore plan, English OCR `Play Again` and Tcl 9.0.4. This passes the checkpoint's package smoke. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46414439592)
+- The latest native trial confirmed the regular Crook Boss before gameplay, placed C1 for $2,250 at wave 9 and upgraded it twice by wave 10. The run stopped safely at wave 13 on F8 before that purchase. Saved-frame proof accepts the exact dark Place caption with the original white/no-red footprint. The 75-action, wave-30 and 137-Gem native acceptance remains open.
+- The existing normal-speed label matched all 32 sampled Golden prepared and gameplay frames at the Golden HUD position. The source uses the same label and threshold as Hardcore and reports 1× only when it appears on the initial guarded match frame. This proves normal-speed recognition. Native ticket balance, activation, spend and 2× result evidence remain open.
+
 ## November 30 evening ICT — regular Crook Boss and guarded return
 
 - A supervised Hardcore Gems 3 loadout change produced exact `UNEQUIP` for Boomerang, Crook Boss and Farm. An equipped Crook Boss positively showed the locked Golden option. The native in-match hotbar verified the three expected tower names in slots 1–3 before the first paid action. The separate lobby check for the complete ordered five-slot state is still open. Preset creation and automatic switching remain gated.

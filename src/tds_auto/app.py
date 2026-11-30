@@ -903,7 +903,7 @@ class App:
         if hardcore:
             self.strategy_warning.configure(
                 text=('Slot 4 profiles require native tower qualification.' if optional
-                      else 'Hardcore requires native verification of the regular Crook Boss perk.'),
+                      else 'Equip manually. The worker must verify regular Crook Boss before entering Hardcore.'),
                 fg=self.ROSE)
         else:
             self.strategy_warning.configure(

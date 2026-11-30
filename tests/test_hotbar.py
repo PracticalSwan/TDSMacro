@@ -12,6 +12,19 @@ except ImportError:
 
 
 class HotbarTests(unittest.TestCase):
+    def test_native_price_crop_recovers_exact_quote_and_rejects_extra_price(self):
+        from tds_auto.hotbar import Hotbar, read_hotbar
+
+        for name in ('golden_ready_quote_roi.png', 'golden_prepared_quote_roi.png'):
+            with self.subTest(name=name):
+                frame = Image.new('RGB', (1920, 991))
+                with Image.open(ROOT / 'tests/fixtures' / name) as crop:
+                    frame.paste(crop, (729, 944))
+                self.assertEqual(read_hotbar(frame), Hotbar(True, 250))
+                with Image.open(ROOT / 'assets/ui_2191/hotbar_price_1.png') as price:
+                    frame.paste(price, (833, 947))
+                self.assertFalse(read_hotbar(frame).valid)
+
     def test_large_ui_empty_slots_ignore_dim_green_terrain_but_reject_a_second_price(self):
         with Image.open(ROOT/'tests/fixtures/hotbar_settings_large.png') as source:
             frame=source.copy()

@@ -32,6 +32,16 @@ def read_hotbar(frame,slot=1):
         parsed=[parse_cash(value) for value in values if value.startswith('$')]
         agreed={value for value in parsed if value is not None and parsed.count(value)>=2}
         price=next(iter(agreed)) if len(agreed)==1 else None
+        if price is None:
+            # A bright equipped-slot border can clip the default reads.
+            # Check two bounded alternatives and reject any conflicting quote.
+            full_height = ocr.read(frame.crop((730, 944, 788, 974)))
+            tight = frame.crop((733, 947, 790, 973)).convert('RGB')
+            inverted = ocr.read(ImageOps.invert(tight))
+            if full_height == inverted and full_height.startswith('$'):
+                quote = parse_cash(full_height)
+                if quote is not None and all(value in (None, quote) for value in parsed):
+                    price = quote
         # Price lettering is bright green; dim terrain through transparent empty
         # slots is not an equipped tower. Keep the extra-price rejection.
         empty = all(

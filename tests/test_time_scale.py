@@ -5,6 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src'))
 from tds_auto import time_scale
@@ -31,6 +33,15 @@ class TimeScaleTests(unittest.TestCase):
                   'control_verified': True, 'cost': 1}
         values.update(changes)
         return observation(sample_id=1, **values), observation(sample_id=2, **values)
+
+    def test_native_golden_normal_speed_requires_the_whole_label_at_expected_position(self):
+        frame = Image.new('RGB', (1920, 991))
+        with Image.open(ROOT / 'tests/fixtures/golden_ready_speed_roi.png') as crop:
+            frame.paste(crop, time_scale.GOLDEN_SPEED_BOX[:2])
+        self.assertTrue(time_scale.read_normal_speed(frame, time_scale.GOLDEN_SPEED_BOX))
+        self.assertFalse(time_scale.read_normal_speed(frame, time_scale.HARDCORE_SPEED_BOX))
+        frame.paste('black', (574, 956, 586, 977))
+        self.assertFalse(time_scale.read_normal_speed(frame, time_scale.GOLDEN_SPEED_BOX))
 
     def test_one_authorized_ticket_requires_confirmed_speed_and_balance(self):
         gate, observation = self.api()

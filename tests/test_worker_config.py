@@ -40,11 +40,17 @@ class WorkerConfigTests(unittest.TestCase):
             with self.subTest(digest=digest), self.assertRaises(ValueError):
                 self.load(config, expected_hash=digest)
 
-    def test_unqualified_ticket_and_regular_crook_perk_stop_before_gameplay(self):
-        for config in (self.config(use_time_scale_tickets=True), self.config('hardcore_gems_three'),
+    def test_unqualified_ticket_and_preset_stop_before_gameplay(self):
+        for config in (self.config(use_time_scale_tickets=True),
                        self.config(preset_name='Golden'), self.config(successful_runs=5)):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 self.load(config)
+
+    def test_single_hardcore_loadout_keeps_its_exact_pinned_worker_profile(self):
+        config, profile = self.load(self.config('hardcore_gems_three'))
+        self.assertIsNone(config.legs[0].preset_name)
+        self.assertEqual(profile.loadout, ('Boomerang', 'regular Crook Boss', 'Farm', '', ''))
+        self.assertEqual(profile.profile_path, 'calibrations/wretched_front_hardcore_v2.json')
 
     def test_worker_accepts_golden_rotation_and_rejects_unqualified_loadout_change(self):
         legs=[{'strategy_key':'golden_scout_ten','strategy_revision':1,'successful_runs':2},

@@ -6,6 +6,8 @@
 
 **Local November 30 preview:** Dashboard, Single Strategy, Rotation, Loadouts, Settings and Diagnostics / Updates. The saved single-strategy Golden 10 configuration, automatic recovery and normal F1/F2 controls remain intact. Golden Scout 9 is retired in the preview. Unqualified Hardcore/rotation/ticket features remain subject to existing gates; the preview is not full v1.0 acceptance. The description below refers to the released dashboard.
 
+**December 1 integration source:** Single Strategy connects the manually equipped Hardcore Gems 3 configuration to the pinned worker. The worker still verifies Crook Boss's regular variant and the ordered hotbar before paid placements. The Golden dashboard displays 1× when the initial in-match marker verifies. Saved presets, mixed rotation, slot-4 choices and 2× ticket activation still require native acceptance before release.
+
 The main **Strategy dashboard** has **Run setup** (strategy, loadout summary, recovery checkbox, Start) and **Live session** (status, confirmed actions/wave, Gems/Coins and recovery count). **Diagnostics** and **Updates** are separate header windows. The dashboard reports the worker's stop reason or exit code, rather than showing an idle/ready state after a failed launch.
 
 The released dashboard reports an uncredited result and the two direct replay attempts separately from credited wins and Gems. Automatic recovery still requires its checkbox. See [verification](verification.md) for released evidence and residual limits.

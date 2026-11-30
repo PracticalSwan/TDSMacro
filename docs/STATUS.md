@@ -1,4 +1,10 @@
-# Current project status - November 30, 2026 (Asia/Bangkok)
+# Current project status - December 1, 2026 (Asia/Bangkok)
+
+## December 1 ICT — integration and native follow-up
+
+Windows checks passed on `66b5781` with 783 tests across 47 suites and the frozen build. The separately staged result contains 433 files and passed its Tcl, OCR and pinned strategy self-check. The earlier installed preview remains the local runtime. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46414439592)
+
+The latest native Hardcore trial proved exact C1 purchase and two upgrades after the quote correction, then stopped on the F8 Farm preview. Saved-frame checks now reproduce and correct that failure. Configured single Hardcore Gems 3 uses the same guarded manual-loadout preflight and pinned strategy assets. Its frozen GUI run and complete native receipt remain pending. Preset writes and mixed rotation still require positive ordered lobby slot and perk evidence. The Golden dashboard reports a verified normal-speed marker when present in the initial match frame. Ticket activation still requires native balance and spend verification.
 
 ## November 30 evening ICT — v1 integration checkpoint
 

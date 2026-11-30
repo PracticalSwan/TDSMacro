@@ -318,8 +318,13 @@ def wretched_preview(frame, point, ocr, *, round_footprint=False):
     # camera/template registration changes the caption OCR from Place to blank.
     # Shift *only* the caption read, never the verified footprint or click point.
     shifted=frame.crop((x+23,y+24,x+156,y+73))
-    return ('place' in ocr.read(shifted).casefold().split()
-            or 'place' in ocr.read(ink(shifted)).casefold().split())
+    if ('place' in ocr.read(shifted).casefold().split()
+            or 'place' in ocr.read(ink(shifted)).casefold().split()):
+        return True
+    # The native F8 Farm preview showed white terrain outline and dark text.
+    # Keep the exact caption in two separate inverted crops.
+    return all(ocr.read(ImageOps.invert(crop.convert('RGB'))).casefold() == 'place'
+               for crop in (caption, label))
 
 
 def wretched_price(frame, slot, ocr):
@@ -332,11 +337,16 @@ def wretched_price(frame, slot, ocr):
     price = parse_cash(text) if text.startswith('$') else None
     if slot == 2 and price is None:
         # The native Crook Boss quote can lose a digit in the full green mask.
-        # Require agreement between the original color crop and the tighter mask.
-        color = ocr.read(region)
+        # Require the tighter green mask and a separate color crop to agree.
+        # A valid full-width color quote must also agree when available.
         masked = ocr.read(green_ink(frame.crop((828, 946, 899, 974))))
-        if color == masked and color.startswith('$'):
-            price = parse_cash(color)
+        color = ocr.read(frame.crop((828, 949, 897, 972)))
+        if masked == color and masked.startswith('$'):
+            candidate = parse_cash(masked)
+            full = ocr.read(region)
+            full_quote = parse_cash(full) if full.startswith('$') else None
+            if full_quote is None or full_quote == candidate:
+                price = candidate
     if slot == 4 and (price is None or not OPTIONAL_SLOT_PRICE_RANGE[0] <= price <= OPTIONAL_SLOT_PRICE_RANGE[1]):
         # Native late-wave $10,000 text sometimes OCRs as $10,099 while
         # the old wide crop drops a zero. Read two separately bounded green

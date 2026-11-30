@@ -238,8 +238,10 @@ def resolve_worker_profile(config, *, root=ROOT):
             raise ValueError('Preset switching requires positive lobby verification of all five ordered slots and required perks.')
         if config.mode == 'single' and leg.successful_runs != 1:
             raise ValueError('A single-strategy quota is not supported by this worker.')
-        if leg.strategy_key.startswith('hardcore_'):
-            raise ValueError('Hardcore requires verified regular Crook Boss perk evidence before v1 execution.')
+        if config.mode == 'rotation' and leg.strategy_key.startswith('hardcore_'):
+            raise ValueError('Hardcore rotation requires verified lobby switching before execution.')
+        if leg.strategy_key == 'hardcore_gems_xp':
+            raise ValueError('Configured slot-4 tower placement has not passed native qualification.')
     config.validate(root=root)
     leg = config.legs[0]
     return STRATEGY_PROFILES[leg.strategy_key]

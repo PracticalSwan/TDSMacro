@@ -849,6 +849,7 @@ class SessionTests(unittest.TestCase):
 
     def test_golden_ten_verifies_inventory_text_and_live_hotbar(self):
         from PIL import ImageDraw
+        from tds_auto.hotbar import Hotbar, read_hotbar
         from tds_auto.registry import resolve_strategy
 
         profile = resolve_strategy('golden_scout_ten', 1)
@@ -858,6 +859,8 @@ class SessionTests(unittest.TestCase):
         transitions = []
         def transition(name):
             transitions.append(name)
+            if name == 'solo':
+                self.state = 'map_vote'
             return 'inventory_scout' if name == 'open_inventory' else 'lobby'
         self.session.transition = transition
         self.session.enter_survival_menu = lambda: None
@@ -868,10 +871,23 @@ class SessionTests(unittest.TestCase):
 
         # The live hotbar guard is still required after the exact Scout and
         # Golden text and the equipped control have all been confirmed.
-        with patch('tds_auto.session.read_hotbar', return_value=SimpleNamespace(valid=True, price=250)) as bar:
-            self.session.preflight()
+        def vote_frame(name):
+            image = Image.new('RGB', (1920, 991))
+            with Image.open(ROOT / 'tests/fixtures' / name) as crop:
+                image.paste(crop, (550, 940))
+            image.info['state'] = 'map_vote'
+            return image
+        early = vote_frame('golden_vote_hotbar_glow_roi.png')
+        settled = vote_frame('golden_vote_hotbar_settled_roi.png')
+        snapshots = iter([early, settled, early, settled, settled])
+        self.session.frame = lambda: next(snapshots) if self.state == 'map_vote' else frame
+        self.assertEqual(read_hotbar(early), Hotbar(False))
+        self.assertEqual(read_hotbar(settled), Hotbar(True, 250))
+        self.session.preflight()
         self.assertEqual(transitions, ['open_inventory', 'scout_details', 'close_inventory', 'easy', 'solo'])
-        bar.assert_called_once_with(frame, slot=1)
+        self.assertIsNone(next(snapshots, None))
+        self.assertEqual(json.loads((self.path/'status.json').read_text())['placement_price'], 250)
+        self.assertEqual(self.platform.events, [])
 
     def test_scout_details_transition_delegates_to_search_first_selection(self):
         self.state='inventory_list_2192'
@@ -1807,7 +1823,7 @@ class SessionTests(unittest.TestCase):
         playback.recording=LatestFrame(self.path/'latest.png')
         playback.camera=SimpleNamespace(bind=lambda f:True,check=lambda f:True,map_point=lambda p:p)
         playback.finish_if_result=lambda frame:playback.observer.observe(frame).state
-        playback.frame=lambda:None
+        playback.frame=lambda:Image.new('RGB',(1920,991))
         playback.save_evidence=lambda *args:None
         playback.notify=lambda *args:None;playback.pause=lambda *args:None
         playback.observer=SimpleNamespace(observe=lambda f:SimpleNamespace(state='in_match' if self.platform.clock>=30 else 'match_ready'))

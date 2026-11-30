@@ -114,12 +114,14 @@ class HardcoreCandidateV2Tests(unittest.TestCase):
         from tds_auto.hardcore_vision import PRICE_BOXES, wretched_price
         from tds_auto.resources import LocalOCR
 
-        frame = Image.new('RGB', (1920, 991))
-        with Image.open(ROOT / 'tests/fixtures/hardcore_crook_quote_roi.png') as crop:
-            frame.paste(crop, PRICE_BOXES[2][:2])
-        self.assertEqual(wretched_price(frame, 2, LocalOCR()), 2250)
+        for name in ('hardcore_crook_quote_roi.png', 'hardcore_crook_quote_alternate_roi.png'):
+            with self.subTest(name=name):
+                frame = Image.new('RGB', (1920, 991))
+                with Image.open(ROOT / 'tests/fixtures' / name) as crop:
+                    frame.paste(crop, PRICE_BOXES[2][:2])
+                self.assertEqual(wretched_price(frame, 2, LocalOCR()), 2250)
         contradictory = Mock()
-        contradictory.read.side_effect = ['$2,20', '$2,250', '$2,350']
+        contradictory.read.side_effect = ['$2,20', '$2,250', '$2,250', '$2,350']
         self.assertIsNone(wretched_price(frame, 2, contradictory))
 
     def test_optional_slot_four_reads_exact_price_before_and_during_native_preview(self):

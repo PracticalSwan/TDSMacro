@@ -28,5 +28,18 @@ class F10PlacementPreviewTests(unittest.TestCase):
         ImageDraw.Draw(frame).rectangle((747,663,900,720),fill="black")
         self.assertFalse(wretched_preview(frame,(724,640),self.ocr))
 
+    def test_native_f8_dark_caption_requires_a_valid_footprint(self):
+        frame = Image.new('RGB', (1920, 991))
+        with Image.open(ROOT / 'tests/fixtures/hardcore_f8_dark_preview_roi.png') as crop:
+            frame.paste(crop, (690, 533))
+        point = (729, 573)
+        self.assertTrue(wretched_preview(frame, point, self.ocr))
+        for box, color in (((690, 533, 705, 548), 'red'),
+                           ((752, 597, 886, 647), 'black')):
+            with self.subTest(box=box):
+                invalid = frame.copy()
+                invalid.paste(color, box)
+                self.assertFalse(wretched_preview(invalid, point, self.ocr))
+
 if __name__=="__main__":
     unittest.main()
