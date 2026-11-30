@@ -22,6 +22,8 @@ The same run stopped at wave 13 before buying F8. The pinned camera and failed f
 
 The installed preview stopped after Solo while the $250 text had conflicting OCR, then read the same slot at $250 once the glow settled. A separate run reached the verified camera and stopped before its first slot key when the price raster dropped agreement. A guarded relaunch reproduced that failure at camera completion on a second raster. The vote-room preflight now requires two consecutive exact reads while the same state remains verified. The quote reader uses two tight crops that exclude the glowing right edge, one in color and one inverted, only when the original views lack agreement. Both alternatives must agree, and any readable original amount must also agree. Both saved Ready variants read $250. The extra-price rejection remains in force.
 
+The exact frozen dashboard reproduced the border case during gameplay after 15 actions. The wide views returned `$2501` and `$250)`, while both tight views and the independent green mask returned `$250`. The excluded strip contained zero green price pixels. The reader now permits that three-view agreement when the discarded strip has no price ink. The regression also verifies that a trailing green glyph or an additional slot quote still blocks input. Automatic recovery returned the same worker to a new verified lobby. Fresh native verification of the new branch is pending.
+
 ## November 30 evening ICT — Hardcore Crook Boss qualification
 
 ### BUG-034 — slot 2 placement quote loses a digit

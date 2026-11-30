@@ -15,7 +15,8 @@ class HotbarTests(unittest.TestCase):
     def test_native_price_crop_recovers_exact_quote_and_rejects_extra_price(self):
         from tds_auto.hotbar import Hotbar, read_hotbar
 
-        for name in ('golden_ready_quote_roi.png', 'golden_prepared_quote_roi.png'):
+        for name in ('golden_ready_quote_roi.png', 'golden_prepared_quote_roi.png',
+                     'golden_live_border_quote_roi.png'):
             with self.subTest(name=name):
                 frame = Image.new('RGB', (1920, 991))
                 with Image.open(ROOT / 'tests/fixtures' / name) as crop:
@@ -24,6 +25,17 @@ class HotbarTests(unittest.TestCase):
                 with Image.open(ROOT / 'assets/ui_2191/hotbar_price_1.png') as price:
                     frame.paste(price, (833, 947))
                 self.assertFalse(read_hotbar(frame).valid)
+
+    def test_tight_quote_cannot_discard_a_price_digit_in_the_wide_crop(self):
+        from unittest.mock import Mock, patch
+        from tds_auto.hotbar import Hotbar, read_hotbar
+
+        frame = Image.new('RGB', (1920, 991))
+        ImageDraw.Draw(frame).rectangle((790, 950, 792, 970), fill=(0, 255, 0))
+        ocr = Mock()
+        ocr.read.side_effect = ['$2501', '$250', '$250)', '$250', '$250']
+        with patch('tds_auto.hotbar.LocalOCR', return_value=ocr):
+            self.assertEqual(read_hotbar(frame), Hotbar(False))
 
     def test_large_ui_empty_slots_ignore_dim_green_terrain_but_reject_a_second_price(self):
         with Image.open(ROOT/'tests/fixtures/hotbar_settings_large.png') as source:

@@ -28,7 +28,8 @@ def read_hotbar(frame,slot=1):
     if slot==1:
         crop=frame.crop((733,947,798,973))
         ocr=LocalOCR()
-        values=[ocr.read(sample) for sample in (crop,green_ink(crop),ImageOps.invert(crop.convert('RGB')))]
+        price_ink=green_ink(crop)
+        values=[ocr.read(sample) for sample in (crop,price_ink,ImageOps.invert(crop.convert('RGB')))]
         parsed=[parse_cash(value) for value in values if value.startswith('$')]
         agreed={value for value in parsed if value is not None and parsed.count(value)>=2}
         price=next(iter(agreed)) if len(agreed)==1 else None
@@ -41,6 +42,11 @@ def read_hotbar(frame,slot=1):
             if full_height == inverted and full_height.startswith('$'):
                 quote = parse_cash(full_height)
                 if quote is not None and all(value in (None, quote) for value in parsed):
+                    price = quote
+                elif (quote is not None and values[1] == full_height
+                      and price_ink.crop((55, 0, crop.width, crop.height)).getbbox() is None):
+                    # Every green price glyph is inside both tight reads.
+                    # A wider-only disagreement can include the gold border.
                     price = quote
         # Price lettering is bright green; dim terrain through transparent empty
         # slots is not an equipped tower. Keep the extra-price rejection.
