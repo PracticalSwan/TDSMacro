@@ -19,11 +19,9 @@ class StrategyRegistryTests(unittest.TestCase):
     def test_exact_variants_resolve_to_their_own_pinned_engine_profiles(self):
         resolve = self.resolver()
         ten = resolve('golden_scout_ten', 1, ROOT)
-        nine = resolve('golden_scout_nine', 1, ROOT)
         hardcore = resolve('hardcore_gems_three', 1, ROOT)
         self.assertEqual((ten.engine_id, ten.actions), ('golden_scout', 50))
-        self.assertEqual((nine.engine_id, nine.actions), ('golden_scout', 44))
-        self.assertNotEqual(ten.profile_path, nine.profile_path)
+        self.assertNotEqual(ten.profile_path, hardcore.profile_path)
         self.assertEqual(hardcore.engine_id, 'hardcore_gem_grind_wretched_front_v2')
         self.assertEqual(hardcore.actions, 75)
 
@@ -55,8 +53,7 @@ class StrategyRegistryTests(unittest.TestCase):
 
     def test_profile_line_endings_may_differ_between_git_checkouts(self):
         resolve = self.resolver()
-        paths = [Path('calibrations/dead_ahead_vertical_nine_v4.json'),
-                 Path('strategies/GOLDIE SCOUTO.vertical-nine-slot1.strat')]
+        paths = [Path(relative) for relative, _ in resolve('golden_scout_ten', 1, ROOT).artifacts]
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             for path in paths:
@@ -65,13 +62,15 @@ class StrategyRegistryTests(unittest.TestCase):
             original = (root / paths[0]).read_bytes().replace(b'\r\n', b'\n')
             for content in (original, original.replace(b'\n', b'\r\n')):
                 (root / paths[0]).write_bytes(content)
-                self.assertEqual(resolve('golden_scout_nine', 1, root).actions, 44)
+                self.assertEqual(resolve('golden_scout_ten', 1, root).actions, 50)
 
     def test_legacy_golden_id_requires_the_exact_profile_to_avoid_a_silent_swap(self):
         migrate = getattr(registry, 'migrate_legacy_strategy', None)
         self.assertTrue(callable(migrate), 'explicit legacy migration is required')
-        self.assertEqual(migrate('golden_scout', 'dead_ahead_vertical_nine_v4.json'),
-                         'golden_scout_nine')
+        with self.assertRaisesRegex(ValueError, 'retired.*Select a supported strategy'):
+            migrate('golden_scout', 'dead_ahead_vertical_nine_v4.json')
+        with self.assertRaisesRegex(ValueError, 'retired.*Select a supported strategy'):
+            self.resolver()('golden_scout_nine', 1, ROOT)
         self.assertEqual(migrate('golden_scout', 'dead_ahead_vertical_ten_v031_v2202_trial.json'),
                          'golden_scout_ten')
         for profile in (None, 'other.json', '../dead_ahead_vertical_nine_v4.json'):

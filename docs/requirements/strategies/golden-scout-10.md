@@ -12,7 +12,7 @@
 | Economy skills | **No fixed Bigger Budget / Stonks / Scavenger level in code** | Lowest-skill full Victory has not been natively tested |
 | Cash before first placement | **At least $250** at the first Scout placement, before waves start | Strategy's first action is SpawnTower; current Golden Scout placement quote is $250 |
 | Upgrades | Sufficient verified live cash for each of **40 upgrades**; runner waits for observed affordability within timeout | Dynamic cash/quote reading; later timings not guaranteed for all skill combinations |
-| Geometry | 1920x991 @ 120 DPI, supported terrain landmarks and calibrated overhead camera, 1x normal pace | Pinned profile; changed camera or preview stops |
+| Geometry | Roblox Manual/lowest graphics, 1920x991 @ 120 DPI, supported terrain landmarks and calibrated overhead camera, 1x normal pace | Pinned profile; changed camera or preview stops |
 | Modifiers | None; do not assume a modifier challenge is supported | Existing calibrated strategy has blank modifiers |
 
 **v0.5.2 reliability:** count-10 recognition, verified selection reuse and overlay-aware result recognition are released. Exact rare live camera correction and the combined tooltip/reward/Play Again condition remain unverified; see [defect register](../../../BUGS_FOUND.md).

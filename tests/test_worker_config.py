@@ -48,7 +48,7 @@ class WorkerConfigTests(unittest.TestCase):
 
     def test_worker_accepts_golden_rotation_and_rejects_unqualified_loadout_change(self):
         legs=[{'strategy_key':'golden_scout_ten','strategy_revision':1,'successful_runs':2},
-              {'strategy_key':'golden_scout_nine','strategy_revision':1}]
+              {'strategy_key':'golden_scout_ten','strategy_revision':1}]
         config=run_config.RunConfig.from_dict({'version':1,'mode':'rotation','legs':legs},root=ROOT)
         loaded,profile=self.load(config)
         self.assertEqual(loaded,config)
@@ -57,6 +57,23 @@ class WorkerConfigTests(unittest.TestCase):
         config=run_config.RunConfig.from_dict({'version':1,'mode':'rotation','legs':legs},root=ROOT)
         with self.assertRaises(ValueError):
             self.load(config)
+
+    def test_retired_cli_id_or_profile_is_rejected_before_native_hooks(self):
+        from tds_auto import run, session
+
+        cases = [
+            (session, ['start', '--strategy', 'golden_scout_nine']),
+            (session, ['start', '--profile', 'dead_ahead_vertical_nine_v4.json']),
+            (run, ['--profile', 'dead_ahead_vertical_nine_v4.json', '--calibration-trial']),
+        ]
+        for module, options in cases:
+            with self.subTest(module=module.__name__, options=options):
+                errors = StringIO()
+                with patch.object(module, 'WindowsOS') as platform, redirect_stderr(errors), self.assertRaises(SystemExit):
+                    module.main([*options, '--confirm-start', '--output', str(self.path)])
+                self.assertIn('Golden Scout 9 was retired', errors.getvalue())
+                platform.assert_not_called()
+                self.assertFalse(self.path.exists())
 
     def test_missing_or_oversized_configuration_is_rejected(self):
         load = getattr(run_config, 'load_worker_config', None)

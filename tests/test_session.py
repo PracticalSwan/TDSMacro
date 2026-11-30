@@ -572,6 +572,30 @@ class SessionTests(unittest.TestCase):
             self.session.click_gate()
         self.assertEqual(self.platform.events,[])
 
+    def test_outer_golden_board_with_wide_header_centers_before_backing_off(self):
+        from tds_auto.maps import Board
+        self.state='map_vote'
+        # Nov 29 native approach_09: target width 430, center 319,
+        # both floor supports and the extended strafe margin passed.
+        far=Board(1,(104,219,534,270),'Dead Ahead')
+        near=Board(1,(719,229,1018,274),'Dead Ahead')
+        with (patch('tds_auto.session.visible_target',side_effect=[far,near]),
+              patch('tds_auto.session.vote_prompt',side_effect=[False,True]),
+              patch('tds_auto.session.voting_floor',return_value=True)):
+            self.session.approach_target()
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_wide_golden_board_without_strafe_margin_still_backs_off(self):
+        from tds_auto.maps import Board
+        self.state='map_vote'
+        far=Board(1,(104,219,534,270),'Dead Ahead')
+        near=Board(1,(719,229,1018,274),'Dead Ahead')
+        with (patch('tds_auto.session.visible_target',side_effect=[far,near]),
+              patch('tds_auto.session.vote_prompt',side_effect=[False,True]),
+              patch('tds_auto.session.voting_floor',side_effect=[True,False,True])):
+            self.session.approach_target()
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','S')])
+
     def test_losing_the_verified_floor_stops_before_more_strafing(self):
         from tds_auto.maps import Board
         self.state='map_vote'
@@ -823,11 +847,11 @@ class SessionTests(unittest.TestCase):
         self.assertGreaterEqual(self.platform.now(),5)
         self.assertEqual(self.platform.events,[])
 
-    def test_configured_golden_nine_uses_the_same_text_identity_as_golden_ten(self):
+    def test_golden_ten_verifies_inventory_text_and_live_hotbar(self):
         from PIL import ImageDraw
         from tds_auto.registry import resolve_strategy
 
-        profile = resolve_strategy('golden_scout_nine', 1)
+        profile = resolve_strategy('golden_scout_ten', 1)
         self.assertEqual(self.session.profile_path, ROOT / profile.profile_path)
         self.session.strategy_profile = profile
         self.session.lobby = lambda: None
@@ -900,6 +924,7 @@ class SessionTests(unittest.TestCase):
         self.state='match_ready'
         from unittest.mock import Mock
         gate=Mock();gate.bind.side_effect=[False,True];gate.zoom_step.return_value=-10
+        gate.fresh_south_nudge.return_value=False
         with patch('tds_auto.session.HudReader') as hud:
             hud.return_value.read.return_value=SimpleNamespace(tower_count=0)
             self.session.align_fresh_camera(gate)
@@ -916,6 +941,7 @@ class SessionTests(unittest.TestCase):
         self.state='match_ready'
         from unittest.mock import Mock
         gate=Mock();gate.bind.return_value=False;gate.zoom_step.return_value=-10
+        gate.fresh_south_nudge.return_value=False
         with patch('tds_auto.session.HudReader') as hud:
             hud.return_value.read.return_value=SimpleNamespace(tower_count=0)
             with self.assertRaises(StopRun):self.session.align_fresh_camera(gate)
@@ -1066,7 +1092,7 @@ class SessionTests(unittest.TestCase):
     def test_compact_grind_evidence_keeps_latest_and_result_without_step_images(self):
         frame=Image.new('RGB',(1920,991),'navy')
         try:
-            playback=Playback(ROOT/'calibrations/dead_ahead_vertical_nine_v4.json',self.driver,self.path/'compact',full_evidence=False,latest_path=self.path/'latest.png')
+            playback=Playback(self.session.profile_path,self.driver,self.path/'compact',full_evidence=False,latest_path=self.path/'latest.png')
         except TypeError as exc:self.fail(f'Compact evidence is unavailable: {exc}')
         with patch('tds_auto.run.capture',return_value=frame):
             playback.frame()
@@ -1386,6 +1412,25 @@ class SessionTests(unittest.TestCase):
             self.session.verify_result_replay('restart_match',receipt)
         self.assertEqual(self.platform.events,[])
 
+    def test_hardcore_return_lobby_checks_current_receipt_and_return_caption(self):
+        from tds_auto.hardcore_plan_v2 import PLAN_ID
+        from tds_auto.observer import Observer
+
+        frame = Image.new('RGB', (1920, 991))
+        with Image.open(ROOT / 'tests/fixtures/hardcore_result_wave15_roi.png') as panel:
+            frame.paste(panel, (625, 330))
+        self.session.strategy_id = PLAN_ID
+        self.session.observer = Observer()
+        self.session.frame = lambda: frame
+        receipt = {'outcome': 'defeat', 'result_wave': 15, 'match_seconds': 160, 'displayed_gems': 12}
+        self.session.verify_result_replay('return_lobby', receipt)
+        with self.assertRaisesRegex(StopRun, 'receipt changed'):
+            self.session.verify_result_replay('return_lobby', {**receipt, 'displayed_gems': 137})
+        frame.paste('black', (701, 735, 968, 802))
+        with self.assertRaises(StopRun):
+            self.session.verify_result_replay('return_lobby', receipt)
+        self.assertEqual(self.platform.events, [])
+
     def test_hardcore_prepare_reuses_one_hud_reader_for_all_polls(self):
         self.state='match_ready'
         self.session.strategy_id='hardcore_gem_grind_wretched_front'
@@ -1424,6 +1469,30 @@ class SessionTests(unittest.TestCase):
         session=Session(self.driver,output,now=self.platform.now,strategy_id=PLAN_ID,auto_equip=True)
         with self.assertRaisesRegex(StopRun,'Auto Equip unavailable'):
             session.preflight_hardcore()
+        self.assertEqual(self.platform.events,[])
+
+    def test_hardcore_v2_rejects_an_equipped_crook_without_regular_perk_proof(self):
+        from tds_auto.hardcore_plan_v2 import PLAN_ID, load_hardcore_plan_v2
+
+        self.session.strategy_id=PLAN_ID
+        self.session.hardcore_plan=load_hardcore_plan_v2()
+        selected=[]
+
+        def search(name):
+            selected.append(name)
+            return name,'unequip'
+
+        with patch.object(self.session,'lobby'), \
+             patch.object(self.session,'transition',return_value='inventory_list'), \
+             patch.object(self.session.navigator,'search_tower',side_effect=search), \
+             patch.object(self.session.navigator,'verify_regular_crook_boss',
+                          side_effect=StopRun('Perk is unreadable.',kind='setup')) as perk, \
+             patch('tds_auto.session.read_selected_tower',side_effect=lambda _: (selected[-1],'unequip')), \
+             patch.object(self.session,'enter_survival_menu') as play:
+            with self.assertRaisesRegex(StopRun,'Perk is unreadable'):
+                self.session.preflight_hardcore()
+        perk.assert_called_once_with()
+        play.assert_not_called()
         self.assertEqual(self.platform.events,[])
 
     def test_hardcore_wrong_hotbar_name_stops_before_ready_or_placement(self):

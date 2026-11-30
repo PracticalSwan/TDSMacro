@@ -9,6 +9,7 @@ Install the **complete** [v0.5.5 Windows ZIP](https://github.com/PracticalSwan/T
 | OS and game client | Windows 11 x64; **official Microsoft Store Roblox GDK** |
 | Client view | **1920×991 physical client pixels, 120 DPI** (typically 1920×1080 screen at 125% scaling), fully visible **windowed** |
 | Language/OCR | English Roblox/TDS; local English Windows OCR available |
+| Roblox graphics | **Graphics Mode Manual; Graphics Quality lowest (one bar)**. Automatic or higher quality is not qualified and can alter voting-floor/camera rendering. |
 | TDS settings | **UI Scale Large**, **Prefer vertical upgrades On**, fixed default keybinds, no changed HUD/camera during gameplay |
 | Gameplay | **Solo**, supported map and difficulty, normal **1×** speed |
 | Account | Own required towers, active Golden perk where selected, permitted map access including VIP for Golden Dead Ahead voting, available group/skill bonuses as applicable |
@@ -36,6 +37,8 @@ The previously native-tested owner setup uses:
 | Bullet trails / Low quality rings | Off |
 | UI Scale | **Large** |
 
+Keep Roblox graphics at Manual/lowest before starting, including after relaunch. Do not recalibrate to compensate for a changed graphics setting. The macro does not automatically read or change Roblox graphics settings.
+
 Different configurations are **not automatically validated**, particularly if Skills Enabled is Off. Golden Scout's active Golden perk and initial cash must be confirmed, and Hardcore Economy skills can determine whether the opening is affordable.
 
 ## Exact loadouts
@@ -43,7 +46,6 @@ Different configurations are **not automatically validated**, particularly if Sk
 | Strategy | Tower slots | Starting affordability |
 | --- | --- | --- |
 | Golden Scout — 10 Max | **1 Scout with Golden perk**, 2–5 empty | First placement currently **$250**; Easy baseline can cover it, later upgrades still depend on live income |
-| Golden Scout — 9 fallback | Same | Same first placement, separate 44-step calibration |
 | Hardcore Gem Grind — 3 Towers | **1 Boomerang; 2 regular Crook Boss; 3 Farm; 4–5 empty** | Four $300 Farms **before Ready**: need **≥$1,200 observed cash** |
 | Hardcore Gems + Tower XP — Slot 4 | Same 1–3; **4 supported verified XP tower** (Juggernaut proven); **5 empty** | Same $1,200 opening; optional X1 requires exact observed price $200–$10,000 and sufficient surplus after reserving the next verified core-upgrade quote |
 

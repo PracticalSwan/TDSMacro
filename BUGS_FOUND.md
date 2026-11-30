@@ -1,5 +1,119 @@
 # Bugs found — active TDS Macro defect register
 
+## November 30 evening ICT — Hardcore Crook Boss qualification
+
+### BUG-034 — slot 2 placement quote loses a digit
+
+The native Wretched Front Hardcore Gems 3 run reached wave 15 with 23 confirmed actions. It missed the wave-11 defense deadline while an available $2,250 Crook Boss remained unplaced. The full green price mask returned malformed `$2,20` even with $9,991 available by wave 12. The slot-2 fallback requires the original color crop and a tighter green mask to agree on a valid exact amount. The independent pre-click quote and paid-action postcondition still apply. A native quote fixture and conflicting-read control cover the failure.
+
+### BUG-035 — early Hardcore receipt clips the map and wave metadata
+
+The same result visibly showed Wretched Front, Hardcore, wave 15, 2m 40s and 12 Gems. Map clipping failed existing template consensus, and the value needed a higher, contrast-masked wave crop. The reader keeps the same template threshold and requires independent `Wave:` and matching numeric evidence for the reversed OCR order. The new receipt fixture rejects missing map or wave text. The original run remains uncredited. Two fresh readings and the guarded Return To Lobby control verified on the same native client.
+
+### OBS-025 update — Crook Boss catalog verification
+
+The owner-authorized supervised equipment change confirmed Boomerang, Crook Boss and Farm with exact `UNEQUIP` readback. The equipped Crook Boss showed a locked Golden card, and the first native preflight confirmed it before entry. On the next preflight the bottom of the Golden rarity text was clipped. The corrected crop distinguished eight selected locked-card frames from four Default-card frames and retains the exact catalog heading, card title, rarity, `CRATE` and `PREVIEW` requirements on two consecutive captures. This qualifies a positive perk signal for accounts with an unowned Golden Crook Boss. Accounts that own the Golden variant still need a positive disabled-perk readback.
+
+### OBS-031 update — Golden Scout 10 shared regression fixtures
+
+Migrated camera and action regressions to the current Golden Scout 10 profile and its exact E-key purchase path. The camera tests retain the two terrain areas from a native prepared frame, first upgrade and tenth placement. The tenth placement frame contains the range ring. The tests reject measured drift on both axes and rotation. The 19 camera tests and 33 match/efficiency tests passed locally. The retired profile and associated obsolete fixture cases remain available in Git history.
+
+## November 30 03:45 ICT — Desktop preview receipt and VIP failures
+### BUG-032 — duration OCR omitted seconds on the completed Golden receipt
+Installed b2626f1d preview session app_20261130_032739_092081 attempt_001/match_0001 completed 50/50 actions, ten L4 Scouts, 40 E upgrades, 34 selection clicks, but stopped result_obscured and was uncredited. Saved final/latest return exact victory, Dead Ahead, Easy, Survival, wave 20; normal duration views omit seconds (7m). Two bounded scaled crops independently read 7m 18s. read_duration now retains the original strict parser/consensus, rejects conflicts, and uses two exact matching enlarged reads only if original reads lack consensus and agree with any valid original value. Native saved frame now yields GameResult(victory,Dead Ahead,Easy,20,438,450); no retrospective ledger credit. Duration-only sanitized fixture and missing-seconds negative, red before green.
+### BUG-033 — VIP prompt search excludes native lower/right keycap
+Attempt_002 stopped after 12 D steps without E: original crop (900,340,1500,720) omitted full 55x51 keycaps at (1654,689) and (1445,691) on steps 07/08. Exact full match scores .94465/.99529 and literal Override Map caption. Minimal crop expansion to (900,340,1720,755) recovers both consecutive observations while step09 generic/obscured caption and step12 remain rejected. Same .93 threshold, two stable observations, literal caption and walking bound. Two sanitized prompt-only fixtures, missing-caption controls and red-before-green tests. Neither defect establishes a frozen-only regression; both are reproducible in source. Existing recovery closed/rejoined normally twice; attempt_003 reached gameplay. Existing stop-after-match marker armed for exact worker 54980 at 14/50, wave 6, to permit idle hotfix swap; no extra game input. Public release and Codex v1.0 scope unchanged. Verification update 03:53 ICT: both results/maps suites passed (59 tests), plus ten focused session/recovery controls (69 total); an initial 12 s boundary-test command timed out but the exact rerun completed successfully. All 27 prior full/compact result frames independently reconcile to original receipt values after reconstructing the documented compact crop at (630,350). The old preview's attempt_003 also completed all 50 actions and stopped result_obscured; the new reader returns the same complete 438-second/450-Coin victory. Both old failures remain uncredited. Fresh Windows frozen build and self-check passed; 105 asset/strategy/calibration hashes unchanged, 1,315 packaged files, no private captures or retired Golden 9 executable assets. Only maps.py and results.py differ from the previously verified 135-file runtime snapshot. Hotfix EXE SHA256 46acdcef2008ae08d29538eb5e5d5604562549c931fe44de2d7bf7d9b94f31cf promoted at idle after the requested match boundary at 03:52; old preview and all captures preserved at dist/TDSMacro-previous-desktop-preview-20261130_0350, previous known-good 94bc6be installation also retained. Existing Desktop shortcut launched six-tab GUI PID 30896; normal F1 created sole worker 54800, app_20261130_035230_393563, continuous Golden 10, auto-recovery true, tickets false. Expected abandoned Victory screen caused one bounded startup recovery, not a recurrence of BUG-032. At 03:54:12 ICT guarded relaunch verified a fresh lobby (Roblox PID 44456); by 03:54:30 the sole engine had completed the Scout inventory inspection and entered Play with one startup recovery. Exact hotfix live victory/replay and recurrence of the two precise conditions remain unverified; no public release or hosted CI on dirty integration. Existing Codex staged retirement changes preserved.
+
+## November 30 03:28 ICT — local Desktop GUI preview and overnight qualification
+The November 29 16:34 source session ended at 20:44 with 27 consecutive fully verified Golden 10 victories, 12,150 displayed Coins, no recoveries, and a user_stop at 3/50 in match 28; all 27 match result JSONs exactly match ledger entries and each has ten L4 Scouts. No new runtime failure demonstrated. All 135 runtime files in the trial match the current integration working tree, so owner-requested local GUI packaging used that unchanged source, not an untested later implementation. Fresh Windows build succeeded; frozen self-check confirmed 50 Golden actions, 14 Hardcore phases, English OCR, Tcl. All 105 packaged data hashes match, 1,315 files, no retired nine-Scout data or private capture directories. Six focused GUI/retirement/worker/navigation regressions passed; broader combined test command timed out at 60 s without a result. OBS-031 migration remains Codex-owned; no new exact-revision hosted CI or public release. New local preview EXE SHA256 b2626f1d882aac0b2c308b61b02498ebb8bb08f6bd9256caa40fa8af72eb3458 installed by guarded idle directory swap at dist/TDSMacro; previous exact v0.5.6 installation and captures preserved at dist/TDSMacro-previous-local-v0.5.6-20261130_0327 (EXE SHA256 2347324761c372aadf73bee3d5b6f3cfec1588c927765263a935f0dc52d93b52). Existing Desktop shortcut unchanged and launched new six-tab GUI PID 55712. Saved run preferences intact; normal F1 created sole engine PID 54980, session app_20261130_032739_092081, continuous Golden 10, recovery enabled, tickets off. Solo selected with zero recoveries as of 03:28. Exact frozen native victory/replay not yet established. Public stable v0.5.5 unchanged; this local preview still reports v0.5.6, not an accepted v1.0 release. Preserve blocked Hardcore/rotation/ticket feature gates, existing staged changes, and rollback.
+
+## November 29 16:20 ICT — foreground interruption after graphics restoration
+The isolated Golden 10 source trial `app_20261129_161210_362000`, attempt_002, reached 37/50 confirmed actions at wave 15: all ten Scouts placed, 27 verified E-key upgrades, 16 selection clicks. Original camera, inventory and vote checks passed. Match result recorded `focus_lost` (Roblox is not foreground; no further input sent). Recovery ledger confirms `awaiting_foreground` at 16:20:36 and `foreground_restored` at 16:20:42, then bounded close/launcher settling. F2/Stop cancelled recovery (`user_stop`, stop marker present); zero credits. Owner confirmed the foreground interruption was caused by the NVIDIA App Windows notification 'New rewards available'. Classify as an external desktop interruption, not a macro defect; suppress NVIDIA App notifications manually if desired. This supports BUG-017's guarded stop/restoration, not a demonstrated new defect. Preserve guards and never resume uncertain purchases. At 16:34:32 the idle GUI restarted once via F1 with Roblox foreground and no previous worker detected. New session `app_20261129_163432_905235`, worker 42736, Golden 10 automatic recovery enabled, tickets disabled; reached Solo selection without recovery. Subsequent native qualification (16:53 ICT): the same unchanged source snapshot passed two consecutive full 50-action Easy/Dead Ahead wave-20 victories (ten level-4 Scouts, 40 E inputs, 440 displayed seconds and 450 Coins each), with successful replay and no recoveries. Both match result JSONs agree exactly with the match ledger (900 Coins total), and all 135 snapshot file hashes match the manifest. Five focused simulated foreground/cancellation recovery tests passed on the current working tree. No new runtime defect established; no additional runtime change or release warranted by this notification.
+
+## November 29 — owner-confirmed graphics configuration change
+### OBS-030 — unsupported Automatic graphics; original camera baseline restored
+Owner confirmed the afternoon runs were performed after changing Roblox Graphics Mode from Manual/lowest to Automatic, and restored Manual/lowest before the 16:12 ICT restart. The previous hotfix trial exhausted its three relaunches after four fresh overhead-camera stops with zero paid actions. No evidence shows that Codex's performance optimizations caused those stops. After restoration, the same 135-file source snapshot (including existing optimizations and BUG-029, without alternate dark calibration) passed loadout, map vote, original fresh-camera bind, and live placements/upgrades. Independent saved-frame check of attempt_002/prepared.png returned match_ready and a valid terrain transform, max mapped drift 9.705 px under the original 10 px bound; mean ROI RGB (29.4,35.8,56.5), matching the previously accepted render rather than failed Automatic (about 20,25,43). This supports setup mismatch as the principal cause; complete native victory/replay remains the acceptance gate. Do not lower thresholds, add Automatic/high-quality variants, or change Roblox graphics programmatically. Graphics Mode Manual and Graphics Quality lowest (one bar) are explicit supported prerequisites.
+An unfinished alternate dark-scene profile, matcher fallback, packaging entry and dedicated test/fixtures were removed on owner instruction; exact source/profile restored from the verified pre-dark snapshot, with the original patch and evidence bytes retained privately in dist/v1-golden-hotfix-source-20261129_153303/cancelled-automatic-graphics-work. BUG-029 retained: independently native-verified, guarded outer-board navigation improvement, not a graphics calibration fallback. Golden 9 retirement changes untouched.
+### OBS-031 — unfinished Golden 9 retirement test migration
+A targeted calibration run on current dirty source: 22 tests, six passed, 16 FileNotFoundError referencing the intentionally retired nine-Scout profile. Efficiency suite: eight tests, six passed, two AttributeError from incomplete SimpleNamespace camera mocks (result-wait cursor park now follows the sole Golden 10 path). Both are test migration blockers, not observed native gameplay regressions. Migrate to current Golden 10 evidence and correct mocks without weakening assertions or restoring retired executable assets; run focused tests and final CI. Existing 117 session/44 map tests passed during prior BUG-029 review. Do not claim full branch acceptance.
+
+## November 29 afternoon — Golden 10 recovery investigation
+### BUG-029 — outer-board approach oscillates across voting walkway
+Both installed 94bc6be and staged 60ba065 failed at map voting after 13:58 ICT (no additional credited wins). Archived 60ba065 session app_20261129_151953_898560 attempt_001/approach_09.png: unique Dead Ahead board 1, box (104,219,534,270), width 430, center 319, both normal floor and extended strafe margin pass, Vote prompt absent. Old width>400 branch sent S before horizontal correction. Subsequent approaches 10/12/14 had only one supported foot; 11/13/15 again passed both floor checks with widths >400; the W/S oscillation ended in lost floor. Another attempt exhausted the 22-step bound. Focused correction in Session.approach_target: for Dead Ahead only, unique fully off-center wide header (right edge <820 or left edge >1100), no prompt, both normal and extended strafe floor checks, use existing bounded A/D correction instead of S; otherwise retain original behavior. Wretched Front, lost-floor stop, proximity, vote and identity gates unchanged. Exact saved geometry regression failed with S before correction; after correction both new tests pass, all 117 session and 44 map tests pass. Native source trial attempt_001 approach_07/08 show exact oversize boxes (97,219,529,270) and (221,219,631,270) with both margins and absent prompt, then centered and verified solo vote in 13 frames, no recovery before vote. Attempt_002 also passed board-1 vote. Native downstream camera still fails independently; no full victory on this hotfix yet.
+### OBS-030 — fresh Dead Ahead overhead terrain consensus fails in darker render
+Installed 94bc6be 13:58 attempt_001 and staged 60ba065 14:34 attempt_003, plus corrected source 15:35 attempt_001, stopped at match_ready before placements. All three saved latest.png frames return CameraGate.estimate=None. The two older failed frames yielded 68/73 good raw descriptor matches but only 15/21 RANSAC inliers (22.1%/28.8%), left/right 10/5 and 21/0, below original 60-inlier/50%/both-sides requirements. Successful 11:01 prepared.png had 374 good matches, 256 inliers (68.4%), left/right 119/137 and max mapped drift 6.04 px. Current failed ROI mean RGB approximately (20,25,43) vs accepted/reference (29,36,56). Diagnostic gain normalization, sqrt gamma and CLAHE do not pass strict terrain consensus. Rendering/pose cause unresolved; do not lower thresholds or assume a new camera template is correctly registered. Inspect native graphics/lighting and fresh zero-tower camera landmarks at an idle verified boundary; if evidence permits, qualify a minimal correction or explicitly supported calibrated variant with independent geometry, wrong-pose negative controls, full 50-action victory and replay. Public [v2.21.0 notes](https://tds.wiki/w/V2.21.0) confirm Nov 27 release but have incomplete changes; no causal attribution. No camera code change or calibration mutation.
+
+## November 29 — additional observed recovery and qualification findings
+### OBS-028 — login reward/lobby settle failure on staged 60ba065 restart
+At 11:19:10 ICT, the GUI-started continuous Golden 10 session app_20261129_111856_615165 stopped its first attempt before any match: "Lobby did not settle: the login reward action did not settle or its caption was unreadable." The archived result and recovery ledger confirm the ordinary client close and 60-second launcher settle. The final saved frame reads as unknown and does not establish a login caption. Recovery reached a fresh lobby. The second attempt correctly stopped when the exact Scout inventory details displayed `EQUIP`. A later guarded inventory read confirmed `UNEQUIP` and the Golden perk on two frames. No code change was made for either stop.
+### Native recovery evidence
+The installed 94bc6be session reached 72 verified credits and five guarded recoveries. Native exact DataStore 267 Leave confirmation and fresh lobby occurred November 29 06:36/06:37 ICT (BUG-020); idle foreground restoration occurred 07:59 ICT (BUG-017). Two missing-preview stops occurred after 3 and 15 confirmed actions; only the latter is attributed to BUG-026. The stopped finite Golden 10-to-9 trial is user_stop, not a defect; Golden 9 retirement is now mandatory. Existing OBS-025 and BUG-027 limitations remain open; do not treat source-only ticket policy or manual attestation as native qualification.
+
+## November 29 — v1.0 implementation observation
+
+### BUG-027 — a missing ticket reservation could still authorize input
+
+The isolated Time Scale policy accepted an otherwise valid final observation
+after its durable reservation file was removed. This could authorize a click
+without the record that prevents an uncertain retry. The final input check now
+requires the same recorded file signature and stops if it cannot read it. The
+regression reproduced the failure before the fix. The live ticket adapter
+remains disabled, so no native input was sent for this defect.
+
+### BUG-026 — placement prompt becomes unreadable in its normal OCR views
+
+The installed candidate stopped safely after 15 actions with five L2 Scouts.
+The last captured frame passed camera validation at the mapped sixth Scout
+point `(835, 564)`. The geometry showed a white footprint and zero red
+collision pixels. Both existing OCR views returned blank for the visible
+`Place` caption beside the mouse icon. Inverting that same bounded crop
+returned the exact caption. The source adds this fallback after the existing
+geometry and OCR checks. A sanitized two-crop fixture failed before the fix
+and passed afterward. A live recurrence on the revised binary remains open.
+An earlier preview stop's saved frame passes the existing normal OCR view,
+so the later failure's cause cannot be assigned to that occurrence.
+
+### OBS-025 — regular Crook Boss perk is not independently proven
+
+Static tracing of `Session.preflight_hardcore`, `Navigator.search_tower`,
+`read_selected_tower`, and `verify_hardcore_hotbar` found exact Crook Boss name,
+equipped-state and slot checks, but no separate positive check that its Golden
+perk is inactive. An archived searched-Crook inventory frame visibly shows the
+tower name and UNEQUIP but no explicit inactive-perk text. This does not show
+that the owner's equipped Crook Boss was Golden, or invalidate historical
+results; it means the documented regular-variant claim needs stronger proof.
+For v1.0, inspect the current native perk controls/readback and add a positive
+regular-variant gate before allowing that strategy; if unavailable, stop for
+manual correction rather than infer the perk from a portrait, empty region or
+name alone. The running Golden candidate is unaffected by this observation.
+
+A November 29 native search positively identified the Crook Boss details and
+the unequipped `Equip` state while Golden Scout was equipped. The panel still
+provided no explicit regular-perk readback. The native Loadouts picker had six
+add placeholders and no named presets across the complete scroll range. No
+preset or equipped tower was changed during the probe.
+
+After owner authorization for two new presets conditional on readback, two
+native inventory frames confirmed equipped Golden Scout. Hovering all five
+slots still produced no text identifying the slot contents or explicit empty
+slots. Neither preset was saved.
+
+A subsequent guarded lookup found the Crook Boss Skins catalog and its exact
+Golden card. The selected detail displayed `CRATE` and `PREVIEW`. This is
+positive catalog evidence that the Golden skin is not owned on the tested
+account. The [Golden Crate documentation](https://tds.wiki/w/Golden_Crate)
+connects that skin's unlock to the perk. A guarded programmatic readback of
+the regular perk on an equipped Crook Boss and complete ordered lobby-slot
+proof still need qualification. The probe returned to the lobby without
+equipping a tower or using any purchase or cosmetic control.
+
+On November 30, two live samples of the owned Golden Scout skin displayed
+`UNEQUIP` in the same catalog action area. The Crook Boss catalog reader now
+requires the exact Crook Boss heading, two exact Golden detail labels, and
+visible `CRATE` and `PREVIEW` controls. In the source v2 preflight it must pass
+on two frames between exact equipped Crook Boss reads before the survival
+menu can open. The catalog proof is separate from ordered lobby-slot evidence.
+
 ## November 28 evening — verified BUG-024 candidate installation
 Exact revision 94bc6be5a70e3143801bc276ac1b5cbfad1e1281 [Windows CI](https://github.com/PracticalSwan/TDSMacro/actions/runs/46162954210) passed 703 hosted tests in 38 suites and all 14 remaining local offline tests (717 across 41 modules). Both saved noisy board frames now return canonical Dead Ahead and unchanged board geometry; native occurrence of the same noise on new build not yet observed. Audit passed 438 files, 44 runtime DLLs, 36 relative doc links, privacy, pinned data, ZIP CRC/per-file hashes, frozen self-check. ZIP SHA-256 afbdea79ec70bb1295a040dd5bc6ebca9d9722a4aa18f1c2887a6f2f0a812a4f; installed EXE SHA-256 2347324761c372aadf73bee3d5b6f3cfec1588c927765263a935f0dc52d93b52. Prior e35076e candidate credited another two complete Golden 10 victories (900 displayed Coins, zero recoveries); 19 total credits / 8,550 Coins across inspected sessions since morning, all receipts independently reconciled. Stopped only after second credit; normal GUI close and verified same-version transactional promotion preserved prior installation/evidence. New GUI PID 51624 selected Golden 10 and started sole child 31724 at 23:08 ICT in continuous auto-recover mode. Abandoned map_vote triggered verified ordinary close, launcher settling, relaunch and verified lobby_ready at 23:09:50 ICT (Roblox PID 19868). Sole GUI worker reached read_four_boards by 23:10:47 ICT; no ticket consumed or skin switched. Public v0.5.5 remains stable pending exact-build native match/restart. OBS-023 root cause remains unproved; no new access violation observed. v1.0 is planning only.
 

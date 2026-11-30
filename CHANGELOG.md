@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased v0.5.6
+- Local integration preview: recover a small seconds glyph in result duration via two exact scaled OCR reads with conflict rejection (BUG-032); include the two observed lower/right VIP keycap positions while retaining literal caption and stable-read gates (BUG-033). Source regressions and local frozen build verified; no new public release.
 - Carry canonical verified map names into voting after unique four-board recognition; fix two unnecessary Golden replay relaunches caused by OCR noise.
 - Enable best-effort native fault traceback logging in the private engine stderr log; the observed access violation root cause remains unresolved, no automatic worker respawn.
 - Handle the observed ordinary-close screenshot race only after original HWND disappearance; wait for the original PID to exit and recheck client absence before launch. Preserve all protected stops and deadlines.

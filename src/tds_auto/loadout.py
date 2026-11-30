@@ -3,7 +3,7 @@ import re
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from .observer import Observer, ink
 from .resources import LocalOCR
@@ -40,6 +40,11 @@ OPTIONAL_EXP_TOWERS={
 INVENTORY_LIST_STATES=frozenset({'inventory_list','inventory_list_2192','inventory_search_2192','inventory_scout'})
 HARDCORE_HOTBAR_POINTS={1:(760,925),2:(865,925),3:(960,925),4:(1060,925),5:(1154,925)}
 
+CROOK_SKINS_HEADING=(319,228,590,290)
+CROOK_GOLDEN_CARD=(865,402,1005,466)
+CROOK_SKINS_BUTTON=(1310,650,1440,755)
+CROOK_SKINS_RETURN=(595,818,760,883)
+
 
 def _inventory_list_open(frame):
     return frame.size==(1920,991) and Observer().observe(frame).state in INVENTORY_LIST_STATES
@@ -47,6 +52,39 @@ def _inventory_list_open(frame):
 
 def _slot_name(text):
     return ' '.join(re.sub(r'[^a-z0-9 ]',' ',text.casefold()).split())
+
+
+def exact_caption_point(frame, area, label, ocr):
+    """Locate one literal caption within a calibrated action region."""
+    if frame.size != (1920,991):
+        return None
+    crop = frame.crop(area).convert('RGB')
+    centers = []
+    for view in (crop, ImageOps.invert(crop)):
+        matches = [box for text, box in ocr.read_lines(view) if text.strip().casefold() == label]
+        if len(matches) != 1:
+            return None
+        left, top, right, bottom = matches[0]
+        centers.append((area[0] + (left+right)//2, area[1] + (top+bottom)//2))
+    first, second = centers
+    return first if max(abs(a-b) for a,b in zip(first,second)) <= 5 else None
+
+
+def locked_crook_golden_catalog(frame, ocr):
+    """Read a visibly locked Golden skin on the exact Crook Boss catalog.
+
+    The game grants the Golden perk with the corresponding skin. An owned
+    skin or an unreadable catalog cannot establish that the perk is inactive.
+    """
+    if exact_caption_point(frame, CROOK_SKINS_HEADING, 'crook boss skins', ocr) is None:
+        return False
+    title = frame.crop((1080,166,1245,204))
+    # The lower line can shift down enough to clip the bottom of its glyphs.
+    rarity = frame.crop((1080,203,1205,247))
+    return (ocr.read(ink(title)).strip().casefold() == 'golden'
+            and ocr.read(rarity).strip().casefold() == 'golden'
+            and exact_caption_point(frame, (1215,630,1320,675), 'crate', ocr) is not None
+            and exact_caption_point(frame, (1340,630,1457,675), 'preview', ocr) is not None)
 
 
 def _search_field_lines(frame, ocr):
@@ -265,23 +303,18 @@ def verify_hardcore_loadout(slots, *, optional_tower=None, require_optional=None
     return None
 
 
-def verify_inventory(frame,*,text_only=False):
-    """Verify Scout/Golden/equipped/slot-1 UI; hotbar prices check empty slots.
+def verify_inventory(frame):
+    """Verify the equipped Scout and Golden perk from the inventory details.
 
     Tower portraits and model appearances are deliberately never inspected.
     """
     if Observer().observe(frame).state!='inventory_scout':
         return 'Expected the Scout inventory details.'
     ocr=LocalOCR()
-    if text_only and _slot_name(ocr.read(frame.crop(INVENTORY_TOWER_NAME_TIGHT)))!='scout':
+    if _slot_name(ocr.read(frame.crop(INVENTORY_TOWER_NAME_TIGHT)))!='scout':
         return 'The readable selected tower name is not Scout.'
     if ocr.read(frame.crop((1190,665,1320,701))).casefold()!='unequip':
         return 'The selected Scout is not confirmed equipped.'
     if ocr.read(frame.crop((1095,505,1174,545))).casefold()!='golden':
         return 'Golden Scout label is not confirmed.'
-    if not text_only:
-        # Historical v0.3.0 fallback only. v0.3.1 relies exclusively on text.
-        marker=list(frame.crop((1180,720,1208,754)).convert('RGB').get_flattened_data())
-        if sum(r>180 and g>130 and b<180 and r>=g for r,g,b in marker)<40:
-            return 'Golden marker on equipped slot 1 is missing.'
     return None

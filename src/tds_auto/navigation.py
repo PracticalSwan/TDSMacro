@@ -8,7 +8,9 @@ import time
 from pathlib import Path
 
 from .control import GuardedInput, StopRun, WindowsOS
-from .loadout import (INVENTORY_SEARCH_TOWERS,find_inventory_tower_card,
+from .loadout import (CROOK_GOLDEN_CARD, CROOK_SKINS_BUTTON, CROOK_SKINS_HEADING,
+                      CROOK_SKINS_RETURN, INVENTORY_LIST_STATES, INVENTORY_SEARCH_TOWERS,
+                      exact_caption_point, find_inventory_tower_card, locked_crook_golden_catalog,
                       inventory_search_point,read_inventory_search_query,
                       read_selected_tower)
 from .observer import Observer, StableState
@@ -42,12 +44,72 @@ class Navigator:
         self.now, self.sleep = now, sleep
         self.ocr=ocr
 
+    def verify_regular_crook_boss(self):
+        """Require a stable, visibly locked perk and unchanged equipped Crook Boss."""
+        ocr = self.ocr or LocalOCR()
+
+        def frame():
+            self.driver.check()
+            image = self.read_frame()
+            if self.observer.observe(image).state not in INVENTORY_LIST_STATES:
+                raise StopRun('Inventory changed while verifying Crook Boss.', kind='setup')
+            return image
+
+        def catalog(image):
+            return exact_caption_point(image, CROOK_SKINS_HEADING, 'crook boss skins', ocr) is not None
+
+        def click(area, caption, required, *, hover_tolerance=5):
+            def locate():
+                image = frame()
+                return exact_caption_point(image, area, caption, ocr) if required(image) else None
+
+            deadline = self.now() + 3
+            last = None
+            while self.now() < deadline:
+                point = locate()
+                if point is not None and last is not None and max(abs(a-b) for a,b in zip(point,last)) <= 5:
+                    break
+                last = point
+                self.sleep(.2)
+            else:
+                raise StopRun(f'The Crook Boss {caption} control did not verify twice.', kind='setup')
+            previous = self.driver.before_click
+
+            def guard():
+                if previous:
+                    previous()
+                current = locate()
+                if current is None or max(abs(a-b) for a,b in zip(point,current)) > hover_tolerance:
+                    raise StopRun(f'The Crook Boss {caption} control changed before input.', kind='setup')
+
+            self.driver.before_click = guard
+            try:
+                self.driver.click(*point)
+            finally:
+                self.driver.before_click = previous
+
+        equipped = ('crook boss', 'unequip')
+        click(CROOK_SKINS_BUTTON, 'skins', lambda image: read_selected_tower(image, ocr) == equipped)
+        # The exact card caption moves seven pixels when its native hover expands.
+        click(CROOK_GOLDEN_CARD, 'golden', catalog, hover_tolerance=9)
+        deadline = self.now() + 3
+        stable = 0
+        while self.now() < deadline and stable < 2:
+            stable = stable+1 if locked_crook_golden_catalog(frame(), ocr) else 0
+            if stable < 2:
+                self.sleep(.2)
+        click(CROOK_SKINS_RETURN, 'return', catalog)
+        if stable < 2:
+            raise StopRun('The Crook Boss Golden perk could not be verified inactive.', kind='setup')
+        if self.search_tower('crook boss') != equipped:
+            raise StopRun('Crook Boss is no longer verified equipped.', kind='setup')
+
     def search_tower(self,tower,timeout=8):
         """Search by exact tower name, then select its uniquely OCR-located card."""
         target=' '.join(str(tower).casefold().split())
         if target not in INVENTORY_SEARCH_TOWERS or not math.isfinite(timeout) or not 0<timeout<=30:
             raise StopRun('Unsupported tower name or unbounded inventory-search timeout.')
-        from .loadout import INVENTORY_CURSOR_CLEAR_POINT,INVENTORY_LIST_STATES
+        from .loadout import INVENTORY_CURSOR_CLEAR_POINT
         ocr=self.ocr or LocalOCR()
 
         def inventory_frame():
@@ -122,7 +184,31 @@ class Navigator:
         if selected_point is None:
             raise StopRun(f'Search did not produce one readable {target.title()} card; no card selected.',kind='setup')
 
-        self.driver.click(*selected_point)
+        if (target == 'farm' and 380 <= selected_point[0] <= 401
+                and 420 <= selected_point[1] <= 447):
+            # The searched Farm label can sit on the expanding card's lower
+            # edge. Move to the observed card body before rechecking identity.
+            body = (selected_point[0], selected_point[1]-44)
+            self.driver.move(*body)
+            self.sleep(.3)
+            previous = self.driver.before_click
+
+            def confirm_farm_card():
+                if previous:
+                    previous()
+                image = inventory_frame()
+                point = find_inventory_tower_card(image,target,ocr)
+                if (read_inventory_search_query(image,ocr) != target or point is None
+                        or not (380 <= point[0] <= 401 and 420 <= point[1] <= 465)):
+                    raise StopRun('The exact Farm card changed before selection.',kind='setup')
+
+            self.driver.before_click = confirm_farm_card
+            try:
+                self.driver.click(*body)
+            finally:
+                self.driver.before_click = previous
+        else:
+            self.driver.click(*selected_point)
         deadline=self.now()+timeout
         stable=0
         detail=None

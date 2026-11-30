@@ -11,7 +11,7 @@
 | Initial cash | **At least $1,200 in observed cash BEFORE Ready** | Four pre-Ready Farm placements at $300 each; the existing opening cannot proceed with less |
 | Economy skills | **No universally sufficient level combination established** | User/account accepted baseline used Bigger Budget 25/25, Stonks 20/20, Scavenger 9/20; other accounts remain unproven |
 | Skills toggled | Skill effects relied on for cash must be **enabled** in TDS Settings | Owning perk levels alone is insufficient |
-| Game settings | Normal **1x**, English UI, current pinned right/down/left Wretched Front route, calibrated final camera, 1920x991 @ 120 DPI | Terrain and three-landmark agreement required; do not switch versions/routes blindly |
+| Game settings | Roblox Manual/lowest graphics, normal **1x**, English UI, current pinned right/down/left Wretched Front route, calibrated final camera, 1920x991 @ 120 DPI | Terrain and three-landmark agreement required; do not switch versions/routes blindly |
 | Modifiers | None; no alternate player count or ability that changes cash/combat | Other configurations require native trials |
 
 ## Starting-cash calculation (screening only)

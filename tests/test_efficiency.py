@@ -51,7 +51,7 @@ class EfficiencyTests(unittest.TestCase):
         playback.frame=lambda:Image.new('RGB',(1920,991))
         playback.observer=SimpleNamespace(observe=lambda f:SimpleNamespace(state='in_match'))
         playback.hud=SimpleNamespace(read=lambda f:Hud(500,1,'Scout',0,150,20))
-        playback.camera=SimpleNamespace(bind=lambda f:True,map_point=lambda p:p)
+        playback.camera=SimpleNamespace(bind=lambda f:True,map_point=lambda p:p,check=lambda f:False)
         playback.pause=lambda read:None;playback.notify=lambda data:None
         calls=[]
         def read():
@@ -93,7 +93,7 @@ class EfficiencyTests(unittest.TestCase):
         playback.frame=lambda:Image.new('RGB',(1920,991))
         playback.observer=SimpleNamespace(observe=lambda f:SimpleNamespace(state='in_match'))
         playback.hud=SimpleNamespace(read=lambda f:Hud(500,1,'Scout',0,150,20))
-        playback.camera=SimpleNamespace(bind=lambda f:True,map_point=lambda p:p)
+        playback.camera=SimpleNamespace(bind=lambda f:True,map_point=lambda p:p,check=lambda f:True)
         playback.pause=lambda read:None;notifications=[];playback.notify=notifications.append
         def read():raise MatchFinished(GameResult('victory','Dead Ahead','Easy',20,464,450))
         playback.read=read

@@ -17,10 +17,6 @@ Golden Scout - 10 Max (Dead Ahead / Easy)
   Credit requires a verified full strategy, wave-20 Victory and
   readable Coin reward.
 
-Golden Scout - 9 legacy fallback (Dead Ahead / Easy)
-  Same loadout, 44 actions. Eight level-4 Scouts and one level-3 Scout.
-  Retains the older calibrated mouse-upgrade path.
-
 Hardcore Gem Grind (Wretched Front / Hardcore)
   Slots 1-3: Boomerang, regular Crook Boss, Farm. Slots 4-5: empty.
   Four pre-Ready Farms require at least $1,200 live starting cash.
@@ -40,7 +36,8 @@ OPERATION
 
 Equip the exact ordered loadout manually; Auto-Equip is disabled.
 Use Windows 11, the official Store Roblox GDK client, English TDS,
-1920x991 physical client pixels at 120 DPI, Large UI and vertical
+1920x991 physical client pixels at 120 DPI, Roblox Manual/lowest graphics,
+Large UI and vertical
 upgrades, normal 1x speed, supported camera and foreground window.
 
 Select the matching strategy in Run setup. Start / F1 starts the

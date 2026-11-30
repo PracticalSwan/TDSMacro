@@ -46,6 +46,19 @@ class ResultTests(unittest.TestCase):
         frame.paste('black',(1020,509,1135,541))
         self.assertIsNone(read_hardcore_result(frame,observer,ocr))
 
+    def test_native_hardcore_wave15_requires_the_clipped_map_and_high_wave_value(self):
+        from tds_auto.observer import Observer
+        from tds_auto.resources import LocalOCR
+        from tds_auto.results import HardcoreResult, read_hardcore_result
+
+        frame = self.v052_panel('hardcore_result_wave15_roi.png')
+        observer, ocr = Observer(), LocalOCR()
+        self.assertEqual(read_hardcore_result(frame, observer, ocr), HardcoreResult('defeat', 15, 160, 12))
+        for box in ((1138, 472, 1262, 507), (1230, 507, 1300, 525)):
+            obscured = frame.copy()
+            obscured.paste('black', box)
+            self.assertIsNone(read_hardcore_result(obscured, observer, ocr))
+
     def test_native_hardcore_defeat_with_farm_hover_blocks_input_and_reads_receipt(self):
         from tds_auto.observer import Observer
         from tds_auto.resources import LocalOCR
@@ -76,6 +89,16 @@ class ResultTests(unittest.TestCase):
         ImageDraw.Draw(frame).rectangle((1150,473,1265,499),fill='black')
         self.assertIsNone(ResultReader().read(frame))
         self.assertIsNone(ResultReader().read(Image.new('RGB',(1920,991))))
+
+    def test_native_duration_with_small_seconds_requires_two_exact_scaled_reads(self):
+        from tds_auto.results import read_duration
+        from tds_auto.resources import LocalOCR
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/golden_duration_7m18s_roi.png') as crop:
+            frame.paste(crop,(1150,430))
+        self.assertEqual(read_duration(frame,LocalOCR()),438)
+        frame.paste('black',(1230,430,1290,470))
+        self.assertIsNone(read_duration(frame,LocalOCR()))
 
     def test_duration_parser_requires_game_format_and_valid_seconds(self):
         self.assertIsNotNone(ResultReader)

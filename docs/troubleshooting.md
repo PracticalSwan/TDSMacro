@@ -6,9 +6,17 @@ Continuous play allows up to two direct replays with a positively verified resul
 
 Golden count-10 recognition, redundant selection, obscured results, camera and vote recognition have released corrections. Hardcore reversed wave rows now have guarded parsing. If an old symptom recurs, preserve evidence and use the normal controller; never bypass a guard, blindly repeat a paid action, or infer success.
 
-The v0.5.5 release waits 30 seconds after focus loss and may make one ordinary idle-desktop activation request. Native idle activation was demonstrated November 28; a later client-change guard correctly stopped. A denied request or active desktop stops safely. Do not synthesize input to force focus.
+The v0.5.5 release waits 30 seconds after focus loss and may make one ordinary idle-desktop activation request. Native idle activation was demonstrated November 28; a later client-change guard correctly stopped. A denied request or active desktop stops safely. Do not synthesize input to force focus. On November 29 the owner identified an NVIDIA App 'New rewards available' Windows notification as the cause of one foreground interruption; the existing guard stopped safely and verified foreground restoration before F2 cancelled recovery. To prevent this external interruption, manually disable NVIDIA App notifications in Windows Settings > System > Notifications if desired. Do not weaken focus protection, automatically change Windows settings, or add app-specific input bypasses.
 
 The v0.5.6 candidate recognizes the exact observed DataStore load failed, please rejoin the game (267) dialog with its sole centered Leave button. It does not treat arbitrary moderation kicks as recoverable. One verified Leave, then existing Home/close and original-process exit checks; no force kill. Native server rejoin remains unverified. See the current verification record.
+
+## Result receipt or VIP prompt failures (November 30 preview)
+
+A full 50-action match with a Victory banner can still be uncredited when duration OCR omits the seconds. BUG-032 adds two exact enlarged reads with unchanged duration parsing and conflict rejection. A failed VIP approach can likewise be caused by the complete keycap falling outside the prior search crop (BUG-033); the expanded crop still requires the exact Override Map caption and two stable observations within the existing walking budget. Do not infer rewards, send E on a generic keycap, lower any threshold, or repeat an unverified input. See the defect register and verification record for current build status.
+
+## Voting-floor or fresh-camera failures
+
+Before changing code or calibration, stop the worker and manually verify Roblox **Settings > Graphics Mode: Manual > Graphics Quality: lowest**. Automatic graphics was reported by the owner during the November 29 afternoon navigation/camera failures (BUG-029 / OBS-030); rendering differed from the accepted baseline. Restore the supported graphics mode, return to a verified lobby, and start once through the GUI. Do not relax terrain thresholds, create alternate graphics references, repeatedly reset exhausted recovery budgets, or assume a performance optimization is at fault without same-configuration evidence. The worker does not automatically modify graphics settings. If the issue persists on the supported baseline, retain private frames and diagnose the exact failing guard.
 
 ## Historical troubleshooting records (superseded where applicable)
 

@@ -62,7 +62,7 @@ class HardcorePlanTests(unittest.TestCase):
             ("map", "Dead Ahead", "map"),
             ("mode", "Easy", "mode"),
             ("squad_size", 2, "squad"),
-            ("profile_id", "dead_ahead_vertical_nine_v4", "profile ID"),
+            ("profile_id", "dead_ahead_vertical_ten_v031_v2202_trial", "profile ID"),
         ):
             with self.subTest(field=field):
                 plan = valid_plan()
@@ -253,10 +253,10 @@ class HardcorePlanTests(unittest.TestCase):
 
     def test_existing_golden_scout_profile_hash_is_preserved(self):
         profile = json.loads(
-            (ROOT / "calibrations/dead_ahead_vertical_nine_v4.json").read_text(encoding="utf-8")
+            (ROOT / "calibrations/dead_ahead_vertical_ten_v031_v2202_trial.json").read_text(encoding="utf-8")
         )
         strategy = ROOT / profile["strategy"]
-        expected = "59548c3cf386f63eb0ae9f820ec165747c600706bbb59c7ce6acbd4da133eafb"
+        expected = "cad8d6e2432d100e5c8ed250480bd511d941f6498374bea31c5f9a6cf814a0f9"
         self.assertEqual(profile["strategy_sha256"], expected)
         self.assertEqual(hashlib.sha256(strategy.read_bytes()).hexdigest(), expected)
 

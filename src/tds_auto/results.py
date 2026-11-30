@@ -23,7 +23,20 @@ def read_duration(frame,ocr):
         (1150,430,1270,470),(1178,430,1270,470),
         (1180,430,1265,467),(1190,430,1270,470))]
     valid=[value for value in values if value is not None]
-    return valid[0] if len(valid)>=2 and len(set(valid))==1 else None
+    if len(set(valid))>1:
+        return None
+    if len(valid)>=2:
+        return valid[0]
+    # Native 7m 18s receipt: small seconds disappear in normal crops.
+    # Require two exact scaled reads, without accepting a minute-only value.
+    scaled=[]
+    for box,scale in (((1195,430,1270,470),4),((1200,430,1270,470),2)):
+        crop=frame.crop(box)
+        scaled.append(parse_duration(ocr.read(crop.resize(
+            (crop.width*scale,crop.height*scale),Image.Resampling.LANCZOS))))
+    if scaled[0] is not None and scaled[0]==scaled[1] and (not valid or valid[0]==scaled[0]):
+        return scaled[0]
+    return None
 
 
 @dataclass(frozen=True)
@@ -88,7 +101,8 @@ HARDCORE_MAP_LABELS_OCR = frozenset({
 def hardcore_map_labels():
     directory = Path(__file__).resolve().parents[2] / 'assets/ui_2191'
     labels = []
-    for name in ('hardcore_result_wretched_label.png','hardcore_result_wretched_label_19.png'):
+    for name in ('hardcore_result_wretched_label.png', 'hardcore_result_wretched_label_19.png',
+                 'hardcore_result_wretched_label_15.png'):
         with Image.open(directory / name) as label:
             labels.append(ink(label))
     return tuple(labels)
@@ -122,7 +136,13 @@ def read_hardcore_result(frame, observer, ocr):
         elif match := re.fullmatch(r'([0-9]{1,2}) Wave:', row):
             # The OCR engine can order the right value before the left label.
             # Require both to independently read in their expected locations.
-            if text((1020, 510, 1135, 538)) == 'Wave:' and text((1200, 510, 1280, 538)) == match[1]:
+            regular = (text((1020, 510, 1135, 538)) == 'Wave:'
+                       and text((1200, 510, 1280, 538)) == match[1])
+            # A low-contrast, high wave value can disappear in regular OCR.
+            # Keep the label and value in distinct native positions.
+            high_value = (not regular and text((1020, 507, 1150, 541)) == 'Wave:'
+                          and ocr.read(ink(frame.crop((1230, 507, 1300, 543)))) == match[1])
+            if regular or high_value:
                 waves.add(int(match[1]))
     duration = read_duration(frame, ocr)
     if len(waves) != 1 or duration is None:

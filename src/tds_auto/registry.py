@@ -10,6 +10,10 @@ from types import MappingProxyType
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_ARTIFACT_BYTES = 200_000
+GOLDEN_SCOUT_PROFILE = 'calibrations/dead_ahead_vertical_ten_v031_v2202_trial.json'
+RETIRED_GOLDEN_SCOUT_KEY = 'golden_scout_nine'
+RETIRED_GOLDEN_SCOUT_PROFILE = 'dead_ahead_vertical_nine_v4.json'
+RETIRED_GOLDEN_SCOUT_MESSAGE = 'Golden Scout 9 was retired. Select a supported strategy explicitly.'
 
 
 @dataclass(frozen=True)
@@ -46,21 +50,12 @@ _HARDCORE_ARTIFACTS = (
 _STRATEGIES = (
     StrategyProfile(
         'golden_scout_ten', 1, 'Golden Scout — 10 Max / Dead Ahead / Easy',
-        'golden_scout', 'calibrations/dead_ahead_vertical_ten_v031_v2202_trial.json',
+        'golden_scout', GOLDEN_SCOUT_PROFILE,
         'Dead Ahead', 'Easy', 50, ('Golden Scout', '', '', '', ''),
-        (('calibrations/dead_ahead_vertical_ten_v031_v2202_trial.json',
+        ((GOLDEN_SCOUT_PROFILE,
           '9e8d275853b1aabbf71459b7b9c943dba3a370da60501b4844de18328345b4af'),
          ('strategies/GOLDIE SCOUTO.vertical-ten-slot1-v031-2202.strat',
           'cad8d6e2432d100e5c8ed250480bd511d941f6498374bea31c5f9a6cf814a0f9')),
-    ),
-    StrategyProfile(
-        'golden_scout_nine', 1, 'Golden Scout — 9 Scouts (legacy fallback)',
-        'golden_scout', 'calibrations/dead_ahead_vertical_nine_v4.json',
-        'Dead Ahead', 'Easy', 44, ('Golden Scout', '', '', '', ''),
-        (('calibrations/dead_ahead_vertical_nine_v4.json',
-          '5be0c99de86723ebb18174a3862aab6a59b5cb8a656f6654e3cbcb5308bc54e1'),
-         ('strategies/GOLDIE SCOUTO.vertical-nine-slot1.strat',
-          '59548c3cf386f63eb0ae9f820ec165747c600706bbb59c7ce6acbd4da133eafb')),
     ),
     StrategyProfile(
         'hardcore_gems_three', 1, 'Hardcore Gem Grind — 3 Towers / Solo',
@@ -115,6 +110,8 @@ def _check_artifact(root, relative, expected):
 
 def resolve_strategy(key, revision, root=ROOT):
     """Resolve an exact supported variant only after its artifacts match."""
+    if key == RETIRED_GOLDEN_SCOUT_KEY:
+        raise ValueError(RETIRED_GOLDEN_SCOUT_MESSAGE)
     profile = STRATEGY_PROFILES.get(key) if isinstance(key, str) else None
     if profile is None or type(revision) is not int or revision != profile.revision:
         raise ValueError('Unknown or stale strategy profile; select a supported variant.')
@@ -125,12 +122,10 @@ def resolve_strategy(key, revision, root=ROOT):
 
 def migrate_legacy_strategy(engine_id, profile_name=None):
     """Map old IDs only when they identify one exact current variant."""
+    if engine_id == RETIRED_GOLDEN_SCOUT_KEY or profile_name == RETIRED_GOLDEN_SCOUT_PROFILE:
+        raise ValueError(RETIRED_GOLDEN_SCOUT_MESSAGE)
     if engine_id == 'golden_scout':
-        mapping = {
-            'dead_ahead_vertical_nine_v4.json': 'golden_scout_nine',
-            'dead_ahead_vertical_ten_v031_v2202_trial.json': 'golden_scout_ten',
-        }
-        key = mapping.get(profile_name) if isinstance(profile_name, str) else None
+        key = 'golden_scout_ten' if profile_name == Path(GOLDEN_SCOUT_PROFILE).name else None
     elif profile_name in (None, 'wretched_front_hardcore_v2.json'):
         key = {
             'hardcore_gem_grind_wretched_front_v2': 'hardcore_gems_three',

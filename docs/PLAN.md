@@ -1,4 +1,20 @@
-# Current TDS Macro roadmap — November 28, 2026
+# Current TDS Macro roadmap — November 30, 2026
+
+## November 30 — local Desktop preview
+The unchanged integration runtime source recorded 27 full Golden 10 victories with zero recoveries before a normal stop. Owner-requested local frozen GUI preview installed at the usual Desktop target; prior installation retained for rollback. Qualify exact frozen native victory/replay; no public release until Codex completes its remaining v1.0 gates and full relevant Windows CI. Do not restore Golden 9 or duplicate existing implementation work.
+
+## November 29 — restored graphics baseline supersedes alternate calibration
+Owner identified Automatic graphics as unsupported setup used during afternoon stops and restored Manual/lowest. Alternate graphics fix cancelled; no new graphics profiles or auto settings control. Original camera and active gameplay pass on native restart; require full victory/replay before release. Fix incomplete Golden 9 retirement test migration (OBS-031) during existing v1.0 implementation, preserve verified BUG-029 and original camera/terrain guards.
+
+## November 29 afternoon — Golden 10 reliability blocker
+BUG-029 corrected and native voting confirmed on isolated source candidate; OBS-030 is now a reported unsupported Automatic graphics configuration, pending native verification after restoration to Manual/lowest. Cancel alternate graphics calibration work and preserve original geometry/identity gates. Only investigate a reproducible failure on the supported graphics baseline. Complete full 50-action victory and replay, then remaining authorized v1.0 goal. Golden 9 retirement remains mandatory; do not discard current dirty/staged retirement work. Preserve sole GUI-owned Golden 10 continuous worker and installed rollback; no claims of full working farming until credited result/replay.
+
+## November 29 — current owner direction
+Golden 9 retirement mandatory; remove it before more rotation work. Continue existing Codex goal from current v1-integration checkpoint. Prioritize OBS-025 verified lobby slot/perk proof, mixed rotation, remaining qualification, ticket integration and release gates; investigate OBS-028 from saved evidence. Staged GUI Golden 10 continuous restarted; preserve it until safe test boundary.
+
+## November 29 — authorized v1.0 implementation
+
+Follow the [integrated plan](plans/2026-11-28-v1.0-implementation.md) and linked feature plans. The registry, guarded single-Golden and Golden-only rotation configuration, receipt journal, and dashboard are integrated in source. The next gameplay gates are native Golden qualification on the new build and a verified lobby inspection for preset and perk evidence. Preserve the current Golden worker until a safe test boundary and retain the existing rollback. Resolve OBS-025 before enabling Hardcore in the new worker. Mecha Base stays deferred until ownership.
 
 ## November 28 evening — current maintenance
 BUG-024 canonical vote-target handoff corrected, exact 94bc6be Windows CI and 717 total tests passed; audited package installed at verified credited boundary and GUI Golden 10 continuous auto-recovery restarted. Native result/restart gate before publication. No v1.0 implementation.
@@ -58,7 +74,9 @@ The [receipt reliability plan](plans/2026-11-26-v0.5.3-receipt-reliability.md) r
 2. Remaining native gaps: exact narrow Golden camera correction, original oblique board-3 visual condition and fresh Dead Ahead board 3, combined tooltip/readable reward/Play Again. Historical match-ready/inventory timeouts and wave29 causality are unresolved observations; low-skill compatibility is not certified.
 3. Use focused saved-frame regressions, bounded representative native trials, explicit evidence levels and appropriate v0.x patch version (v0.5.3 or later). Do not loop rare conditions or relax safety thresholds.
 
-## Future milestone — v1.0 planning-only
+## Future milestone — v1.0 ready for implementation handoff
+
+Start with the [integrated implementation plan](plans/2026-11-28-v1.0-implementation.md). Substantial GUI redesign is mandatory: dashboard, strategy setup, rotation, verified loadouts, settings and diagnostics/update categories; context-sensitive tower/ticket controls, immutable active configuration and live rotation progress. Implementation is active. Golden 9 retirement is mandatory before additional rotation qualification; validate actual Golden/Hardcore transitions, not Golden 10-to-9.
 
 - [Skin compatibility, Golden-only 2x tickets and performance](plans/2026-11-28-v1.0-skin-speed-performance.md): qualify Intern/Golden skins, opt-in tickets OFF by default, forced 1x Hardcore, optimize OCR/images/input/tests with unchanged guards, stringent acceptance. Mecha Base deferred.
 
@@ -66,7 +84,7 @@ The [receipt reliability plan](plans/2026-11-26-v0.5.3-receipt-reliability.md) r
 
 - [Verified loadout switching](plans/2026-11-23-v1.0-loadout-switching.md): exact ordered slots, empty/perk evidence, safe lobby transition and manual fallback.
 - [Successful-run rotation](plans/2026-11-23-v1.0-successful-run-rotation.md): configured exact strategy and quota, e.g. five credited Golden victories then five credited Hardcore Gem cycles and repeat. Reuse released single-strategy credit/recovery primitives; no second controller.
-- [Legacy removal and consolidation](plans/2026-11-25-v1.0-legacy-consolidation.md): conditional Golden 9 and obsolete Hardcore v1 preparation retirement after dependency/migration and native parity evidence; retain shared primitives, private regression evidence and minimal transactional rollback. Establish supported profile set before rotation integration.
+- [Legacy removal and consolidation](plans/2026-11-25-v1.0-legacy-consolidation.md): mandatory Golden 9 retirement, and obsolete Hardcore v1 preparation retirement after dependency/migration evidence; retain shared primitives, private regression evidence and minimal transactional rollback. Establish supported profile set before rotation integration.
 - No implementation or active v1.0 goal without explicit authorization. Older plans remain in [archived roadmap](history/PLAN-legacy-2026-11-23.md).
 
 [AGENTS](../AGENTS.md) · [Requirements](requirements/strategies/README.md) · [Verification](verification.md)

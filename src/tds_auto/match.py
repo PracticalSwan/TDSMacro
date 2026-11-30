@@ -23,11 +23,10 @@ class Snapshot:
 
 class MatchRunner:
     def __init__(self, driver, read, now=time.monotonic, sleep=time.sleep, slot=1, hover_check=None,
-                 use_e_upgrades=False, selection_event=None):
+                 selection_event=None):
         self.driver, self.read, self.now, self.sleep = driver, read, now, sleep
         self.slot=slot
         self.hover_check=hover_check
-        self.use_e_upgrades=use_e_upgrades
         self.selected = None
         self.selection_event = selection_event or (lambda **event: None)
         self.selection_clicks = 0
@@ -99,34 +98,27 @@ class MatchRunner:
         affordable = 0
         identity = (tower_id, point, count)
         expected = ('Scout', expected_level, count)
-        reuse = self.use_e_upgrades and selected == identity and (
+        reuse = selected == identity and (
             initial.hud.tower_name, initial.hud.level, initial.hud.tower_count) == expected
-        if self.use_e_upgrades:
-            if tower_id is None:
-                raise StopRun('Golden E requires a verified strategy tower ID.')
-            if reuse:
-                self.selection_event(event='selection_reused', tower_id=tower_id)
-            else:
-                if selected is not None and selected[0] == tower_id:
-                    self.selection_event(event='selection_invalidated', tower_id=tower_id)
-                # A positively closed panel makes the next open panel causal,
-                # even if the previous Scout had exactly the same level.
-                if not self.empty_panel(initial):
-                    self.driver.click(1450, 500)
-                    self.selection_clicks += 1
-                    self.sleep(.2)
-                self.select_scout(point, count)
-                self.sleep(.2)
+        if tower_id is None:
+            raise StopRun('Golden E requires a verified strategy tower ID.')
+        if reuse:
+            self.selection_event(event='selection_reused', tower_id=tower_id)
         else:
-            # Published nine-Scout fallback retains both selection clicks.
-            self.driver.click(1450, 500)
-            self.driver.check()
-            self.driver.click(*point)
+            if selected is not None and selected[0] == tower_id:
+                self.selection_event(event='selection_invalidated', tower_id=tower_id)
+            # A positively closed panel makes the next open panel causal,
+            # even if the previous Scout had exactly the same level.
+            if not self.empty_panel(initial):
+                self.driver.click(1450, 500)
+                self.selection_clicks += 1
+                self.sleep(.2)
+            self.select_scout(point, count)
             self.sleep(.2)
         deadline = self.now() + timeout
         selection_until = self.now() + SELECTION_SECONDS
         reselected = False
-        switched = self.use_e_upgrades and not reuse
+        switched = not reuse
         cost, max_confirmed = None, 0
         while self.now() < deadline:
             shot = self.checked()
@@ -140,20 +132,15 @@ class MatchRunner:
                 # A tower can be hovered yet its panel stays closed after the
                 # first selection click. Only retry selection (never spending),
                 # once, after TWO independent tooltip confirmations.
-                empty = (self.empty_panel(shot) if self.use_e_upgrades
-                         else shot.hud.tower_name is None and shot.hud.level is None)
-                if (not reselected and shot.hud.tower_count == count and empty
+                if (not reselected and shot.hud.tower_count == count and self.empty_panel(shot)
                         and self.hover_check is not None and self.hover_check(point)):
                     self.sleep(0.15)
-                    fresh = self.checked() if self.use_e_upgrades else shot
+                    fresh = self.checked()
                     if (fresh.hud.tower_count == count
-                            and (not self.use_e_upgrades or self.empty_panel(fresh))
+                            and self.empty_panel(fresh)
                             and self.hover_check(point)):
-                        if self.use_e_upgrades:
-                            self.select_scout(point, count)
-                            self.selection_event(event='selection_fallback', tower_id=tower_id)
-                        else:
-                            self.driver.click(*point)
+                        self.select_scout(point, count)
+                        self.selection_event(event='selection_fallback', tower_id=tower_id)
                         reselected = True
                         selection_until = self.now() + SELECTION_SECONDS
                         continue
@@ -164,8 +151,7 @@ class MatchRunner:
             if expected_level==4:
                 max_confirmed=max_confirmed+1 if shot.hud.maxed else 0
                 if max_confirmed>=2:
-                    if self.use_e_upgrades:
-                        self.selected = identity
+                    self.selected = identity
                     return shot.hud
                 if not shot.hud.maxed and self.now()>=selection_until:
                     raise StopRun('Level 4 is missing the observed Fully Upgraded marker.')
@@ -186,25 +172,20 @@ class MatchRunner:
             self.sleep(0.25)
         else:
             raise StopRun("Timed out waiting for cash; upgrade was not sent.")
-        if self.use_e_upgrades:
-            # A fresh final read immediately before the single irreversible E.
-            # Never repeat the key if the postcondition is ambiguous.
-            last=self.checked()
-            if ((last.hud.tower_name,last.hud.level,last.hud.tower_count) != expected or
-                    last.hud.upgrade_cost != cost or
-                    last.hud.cash < cost or not last.hud.upgrade_affordable):
-                raise StopRun("Golden E precondition changed; no key sent.")
-            self.driver.key('E',0.10)
-            self.upgrade_keys += 1
-        else:
-            # Published nine-Scout fallback retains the previous control path.
-            self.driver.click(220, 578)
+        # A fresh final read immediately before the single irreversible E.
+        # Never repeat the key if the postcondition is ambiguous.
+        last=self.checked()
+        if ((last.hud.tower_name,last.hud.level,last.hud.tower_count) != expected or
+                last.hud.upgrade_cost != cost or
+                last.hud.cash < cost or not last.hud.upgrade_affordable):
+            raise StopRun("Golden E precondition changed; no key sent.")
+        self.driver.key('E',0.10)
+        self.upgrade_keys += 1
         confirm_until = self.now() + ACTION_CONFIRM_SECONDS
         while self.now() < confirm_until:
             shot = self.checked()
             if shot.hud.tower_name == "Scout" and shot.hud.level == expected_level + 1 and shot.hud.tower_count == count:
-                if self.use_e_upgrades:
-                    self.selected = identity
+                self.selected = identity
                 return shot.hud
             self.sleep(0.2)
         raise StopRun("Could not confirm upgrade; no retry sent.")
@@ -243,47 +224,44 @@ class MatchRunner:
         if not preview.preview_ok:
             self.driver.key("Q")
             raise StopRun("Invalid or missing placement preview; no click sent.")
-        if self.use_e_upgrades and (preview.hud.tower_count != count or not preview.hotbar_ok
-                                    or preview.placement_cost != cost or preview.hud.cash < cost):
+        if (preview.hud.tower_count != count or not preview.hotbar_ok
+                or preview.placement_cost != cost or preview.hud.cash < cost):
             raise StopRun('Golden placement quote or cash changed; no placement click sent.')
         cleared = False
-        if self.use_e_upgrades:
-            previous=self.driver.before_click
-            def guard():
-                nonlocal cleared
-                if previous:
-                    previous()
+        previous=self.driver.before_click
+        def guard():
+            nonlocal cleared
+            if previous:
+                previous()
+            fresh=self.checked()
+            # The preview was verified before pointer movement. Allow one
+            # passive reread only if every other purchase predicate still
+            # agrees; never retry the slot key, pointer move or paid click.
+            if (not fresh.preview_ok and fresh.hotbar_ok and fresh.placement_cost==cost
+                    and fresh.hud.cash>=cost and fresh.hud.tower_count==count):
+                self.sleep(.15)
                 fresh=self.checked()
-                # The preview was verified before pointer movement. Allow one
-                # passive reread only if every other purchase predicate still
-                # agrees; never retry the slot key, pointer move or paid click.
-                if (not fresh.preview_ok and fresh.hotbar_ok and fresh.placement_cost==cost
+                if (fresh.preview_ok and fresh.hotbar_ok and fresh.placement_cost==cost
                         and fresh.hud.cash>=cost and fresh.hud.tower_count==count):
-                    self.sleep(.15)
-                    fresh=self.checked()
-                    if (fresh.preview_ok and fresh.hotbar_ok and fresh.placement_cost==cost
-                            and fresh.hud.cash>=cost and fresh.hud.tower_count==count):
-                        self.selection_event(event='placement_preview_reobserved',point=point,tower_id=tower_id)
-                if (not fresh.preview_ok or not fresh.hotbar_ok or fresh.placement_cost!=cost
-                        or fresh.hud.cash<cost or fresh.hud.tower_count!=count):
-                    self.selection_event(event='placement_guard_rejected',point=point,tower_id=tower_id,
-                        expected_count=count,observed_count=fresh.hud.tower_count,
-                        expected_price=cost,observed_price=fresh.placement_cost,cash=fresh.hud.cash,
-                        preview_ok=fresh.preview_ok,hotbar_ok=fresh.hotbar_ok)
-                    raise StopRun('Golden placement precondition changed before click.')
-                cleared=self.empty_panel(fresh)
-            self.driver.before_click=guard
-            try:
-                self.driver.click(*point)
-            finally:
-                self.driver.before_click=previous
-        else:
+                    self.selection_event(event='placement_preview_reobserved',point=point,tower_id=tower_id)
+            if (not fresh.preview_ok or not fresh.hotbar_ok or fresh.placement_cost!=cost
+                    or fresh.hud.cash<cost or fresh.hud.tower_count!=count):
+                self.selection_event(event='placement_guard_rejected',point=point,tower_id=tower_id,
+                    expected_count=count,observed_count=fresh.hud.tower_count,
+                    expected_price=cost,observed_price=fresh.placement_cost,cash=fresh.hud.cash,
+                    preview_ok=fresh.preview_ok,hotbar_ok=fresh.hotbar_ok)
+                raise StopRun('Golden placement precondition changed before click.')
+            cleared=self.empty_panel(fresh)
+        self.driver.before_click=guard
+        try:
             self.driver.click(*point)
+        finally:
+            self.driver.before_click=previous
         confirm_until = self.now() + ACTION_CONFIRM_SECONDS
         while self.now() < confirm_until:
             shot = self.checked()
             if (shot.hud.tower_count, shot.hud.tower_name, shot.hud.level) == (count + 1, "Scout", 0):
-                if self.use_e_upgrades and tower_id is not None and cleared:
+                if tower_id is not None and cleared:
                     self.selected = (tower_id, point, count + 1)
                 return shot.hud
             self.sleep(0.2)

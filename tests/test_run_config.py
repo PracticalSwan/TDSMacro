@@ -100,8 +100,13 @@ class RunConfigTests(unittest.TestCase):
         cls = self.config_type()
         old = {'strategy_id': 'golden_scout',
                'profile_name': 'dead_ahead_vertical_nine_v4.json', 'auto_recover': False}
+        with self.assertRaisesRegex(ValueError, 'retired.*Select a supported strategy'):
+            cls.from_legacy(old, root=ROOT)
+        with self.assertRaisesRegex(ValueError, 'retired.*Select a supported strategy'):
+            self.parse({'version': 1, 'legs': [golden(strategy_key='golden_scout_nine')]})
+        old['profile_name'] = 'dead_ahead_vertical_ten_v031_v2202_trial.json'
         migrated = cls.from_legacy(old, root=ROOT)
-        self.assertEqual(migrated.legs[0].strategy_key, 'golden_scout_nine')
+        self.assertEqual(migrated.legs[0].strategy_key, 'golden_scout_ten')
         self.assertFalse(migrated.auto_recover)
         with self.assertRaises(ValueError):
             cls.from_legacy({'strategy_id': 'golden_scout'}, root=ROOT)

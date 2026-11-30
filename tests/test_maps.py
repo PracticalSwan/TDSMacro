@@ -68,6 +68,15 @@ class MapTests(unittest.TestCase):
         with Image.open(ROOT/'tests/fixtures/vote_prompt.png') as frame:
             self.assertFalse(maps.vip_prompt(frame))
 
+    def test_native_low_right_vip_prompt_requires_complete_keycap_and_caption(self):
+        from tds_auto.maps import vip_prompt
+        for step,x,y in ((7,1654,689),(8,1445,691)):
+            with self.subTest(step=step),Image.open(ROOT/'tests/fixtures'/f'vip_override_low_{step:02}_roi.png') as source:
+                frame=source.copy()
+                self.assertTrue(vip_prompt(frame))
+                frame.paste('black',(x-80,y+55,x+180,y+105))
+                self.assertFalse(vip_prompt(frame))
+
     def test_recorded_vip_failure_roi_keeps_both_exact_prompt_cues_required(self):
         from tds_auto.maps import vip_prompt
         with Image.open(ROOT/'tests/fixtures/vip_override_b_roi.png') as source:

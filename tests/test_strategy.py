@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from tds_auto.strategy import StrategyError, parse_strategy, preflight, read_strategy
 
 ROOT = Path(__file__).resolve().parents[1]
-FILE = ROOT / "strategies" / "GOLDIE SCOUTO.vertical-nine-slot1.strat"
+FILE = ROOT / "strategies" / "GOLDIE SCOUTO.vertical-ten-slot1-v031-2202.strat"
 
 GOOD = """[Info]
 title=Fixture
@@ -34,11 +34,11 @@ class StrategyTests(unittest.TestCase):
         summary = preflight(strat, 1920, 991)
         self.assertEqual((strat.map_name, strat.difficulty), ("Dead Ahead", "Easy"))
         self.assertEqual(strat.required_towers, ("Scout",))
-        self.assertEqual(summary["spawn_count"], 9)
-        self.assertEqual(summary["upgrade_count"], 35)
-        self.assertEqual(summary["steps"], 44)
+        self.assertEqual(summary["spawn_count"], 10)
+        self.assertEqual(summary["upgrade_count"], 40)
+        self.assertEqual(summary["steps"], 50)
         self.assertEqual(summary["slots_used"], [1])
-        self.assertEqual(summary["max_tower_id"], 9)
+        self.assertEqual(summary["max_tower_id"], 10)
         self.assertFalse(summary["ready_for_automatic_execution"])
         self.assertFalse(any(x.startswith("GEOMETRY_MISMATCH") for x in summary["warnings"]))
 

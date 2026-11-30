@@ -7,15 +7,17 @@ Each selectable strategy has a separate requirement sheet:
 | GUI selection | Requirements | Verified success target |
 | --- | --- | --- |
 | Golden Scout — 10 Max / Dead Ahead / Easy | [golden-scout-10.md](golden-scout-10.md) | Easy Solo Dead Ahead, wave-20 Victory, 10 Scouts at level 4; 50 actions |
-| Golden Scout — 9 Scouts (legacy fallback) | [golden-scout-9.md](golden-scout-9.md) | Same game result; 9 Scouts, first 8 at level 4, ninth at level 3; 44 actions |
 | Hardcore Gem Grind — 3 Towers / Solo | [hardcore-gems-3.md](hardcore-gems-3.md) | Hardcore Solo Wretched Front, wave-30 natural Defeat, 137 Gems displayed; 75 core actions |
 | Hardcore Gems + Tower XP — Slot 4 / Solo | [hardcore-gems-xp-4.md](hardcore-gems-xp-4.md) | Same Gem result plus a separately verified eligible XP tower placement; 75 core + 1 optional action when placed |
+
+[Golden Scout 9](golden-scout-9.md) is historical v0.x evidence. Existing v1.0 preferences for it require an explicit new selection.
 
 **New strategies MUST begin with a copy of [_TEMPLATE.md](_TEMPLATE.md)**, stored in this directory with an unambiguous strategy ID. A future strategy is not eligible for automatic rotation until its requirements, failure conditions, preflight checks, success predicate, and native acceptance tests exist.
 
 ## Common non-negotiable execution conditions
 
 - Windows 11 x64 and supported Microsoft Store Roblox GDK client; **1920 x 991 physical client pixels at 120 DPI** (125% display scaling in tested configuration). Other geometry requires separate calibration.
+- Roblox graphics must use **Manual / lowest quality (one bar)** for the calibrated baseline. Automatic and higher settings are unsupported; check manually before Start. Do not add alternate graphics profiles or modify graphics settings from the worker.
 - Roblox stays the verified foreground window with default supported English UI, unmodified HUD and input bindings, stable camera, correct game speed, and exactly one macro worker/input controller.
 - Strategy, map, difficulty, Solo player count, and equipment **order** are explicitly verified. An inventory icon, portrait, color, or unexplained empty-looking tile does not prove slot identity.
 - Mode access, map selection (including VIP when the calibrated flow requires it), and required towers/perks must exist on the account. Skills can be disabled in TDS Settings; owning a skill level does not prove it is active.
@@ -38,6 +40,6 @@ Each selectable strategy has a separate requirement sheet:
 - [v1.0 loadout switching plan](../../plans/2026-11-23-v1.0-loadout-switching.md) and [v1.0 successful-run rotation plan](../../plans/2026-11-23-v1.0-successful-run-rotation.md).
 - External rules (must be rechecked after TDS changes): https://tds.wiki/w/Waves ; https://tds.wiki/w/Skills ; https://tds.wiki/w/Golden_Scout ; https://tds.wiki/w/V1.89.0 .
 
-**v1.0 planning:** [Legacy consolidation](../../plans/2026-11-25-v1.0-legacy-consolidation.md) evaluates conditional retirement of Golden 9 and older preparation-only profiles; no current requirement or strategy removed.
+**v1.0 planning:** [Legacy consolidation](../../plans/2026-11-25-v1.0-legacy-consolidation.md) requires Golden 9 removal from all v1.0 executable paths; older preparation-only profiles are subject to dependency audit. Existing v0.x releases remain historical.
 
 Future [skin and speed compatibility](../../plans/2026-11-28-v1.0-skin-speed-performance.md): Golden-only 2x tickets explicit opt-in, Hardcore forced 1x. Current release remains 1x. Mecha Base deferred.

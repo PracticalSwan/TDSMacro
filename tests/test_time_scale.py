@@ -78,7 +78,7 @@ class TimeScaleTests(unittest.TestCase):
 
     def test_ambiguous_postcondition_is_terminal_and_never_retries(self):
         gate, observation = self.api()
-        transaction = gate('golden_scout_nine', 'match1', requested=True, evidence_dir=self.directory)
+        transaction = gate('golden_scout_ten', 'match1', requested=True, evidence_dir=self.directory)
         self.assertEqual(transaction.assess(*self.samples()), 'ready')
         transaction.reserve_input()
         fresh = observation(match_id='match1', sample_id=3, speed='1x', balance=5,

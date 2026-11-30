@@ -1,8 +1,10 @@
 # TDS Macro Windows application
 
-**Published stable:** [v0.5.5](https://github.com/PracticalSwan/TDSMacro/releases/tag/v0.5.5). The maintainer has an unpublished v0.5.6 candidate installed at `dist/TDSMacro/TDSMacro.exe` with one `TDS Macro.lnk` shortcut. For a timestamped live observation, see [project status](STATUS.md); never infer the worker is still running from this page alone.
+**Published stable:** [v0.5.5](https://github.com/PracticalSwan/TDSMacro/releases/tag/v0.5.5). The maintainer's Desktop shortcut now launches the locally packaged November 30 six-tab integration preview with BUG-032/033 receipt/VIP corrections at `dist/TDSMacro/TDSMacro.exe` (still reports v0.5.6). The previous v0.5.6 installation is preserved separately for rollback. This is a local Golden 10-qualified source preview, not an accepted v1.0 release. For a timestamped live observation, see [project status](STATUS.md); never infer the worker is still running from this page alone.
 
 ## GUI
+
+**Local November 30 preview:** Dashboard, Single Strategy, Rotation, Loadouts, Settings and Diagnostics / Updates. The saved single-strategy Golden 10 configuration, automatic recovery and normal F1/F2 controls remain intact. Golden Scout 9 is retired in the preview. Unqualified Hardcore/rotation/ticket features remain subject to existing gates; the preview is not full v1.0 acceptance. The description below refers to the released dashboard.
 
 The main **Strategy dashboard** has **Run setup** (strategy, loadout summary, recovery checkbox, Start) and **Live session** (status, confirmed actions/wave, Gems/Coins and recovery count). **Diagnostics** and **Updates** are separate header windows. The dashboard reports the worker's stop reason or exit code, rather than showing an idle/ready state after a failed launch.
 
@@ -11,7 +13,6 @@ The released dashboard reports an uncredited result and the two direct replay at
 | Strategy | Verified loadout | Expected result |
 | --- | --- | --- |
 | Golden Scout — 10 Max | Golden Scout slot 1; slots 2–5 empty | 10 level-4 Scouts, 50 actions, Easy Solo Dead Ahead wave-20 Victory and displayed Coins |
-| Golden Scout — 9 fallback | Same slots/perk | Nine Scouts, 44 actions, Easy Solo Dead Ahead Victory |
 | Hardcore Gem Grind — 3 Towers | Boomerang / **regular** Crook Boss / Farm / empty / empty | 75 core actions, wave-30 natural Defeat, 137 Gems displayed |
 | Hardcore Gems + Tower XP — Slot 4 | Same three + verified eligible XP tower in slot 4; slot 5 empty | Natural wave30 Gem result; optional slot-4 placement counted separately from actual XP |
 
@@ -24,7 +25,7 @@ For Hardcore Gems + Tower XP only, the future read-only dropdown will choose an 
 ## Start, stop, recovery
 
 1. Launch Roblox Tower Defense Simulator in the supported Store GDK client, with English UI and the [required screen/game settings](setup.md). Return to the lobby and equip the exact required slot order.
-2. Select the strategy in Run setup. The GUI performs setup/foreground preflight and starts the single guarded worker with **Start / F1**.
+2. Confirm Roblox Graphics Mode Manual and Graphics Quality lowest (one bar); select the strategy in Run setup. The GUI performs setup/foreground preflight and starts the single guarded worker with **Start / F1**.
 3. Keep Roblox foreground, visible, at the calibrated geometry. **Stop safely / F2** requests a stop; **F8 / Escape** is the emergency stop. App close also requests stop. Do not send competing game input while a worker is active.
 4. With **Recover game failures** selected, the worker can close/relaunch only its verified original client and restart from a confirmed lobby under the **maximum three guarded relaunches without a credited success** policy. Continuous mode may first use up to two positively verified direct replays; only a credited result resets both budgets. Since v0.5.5, for a foreground interruption, the supervisor waits 30 seconds; if the same verified client remains backgrounded on an unattended desktop, it may request foreground once and require two matching samples before fresh-session recovery. Active desktop, denied activation, uncertain purchase, process change or invalid UI remains a safe stop. The v0.5.6 candidate adds exact DataStore error 267 Leave-only confirmation; original-client exit is still required before relaunch.
 

@@ -238,6 +238,29 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(self.platform.events.count(('left_down',)),0)
         self.assertFalse(any(event[0].startswith('key_') for event in self.platform.events))
 
+    def test_farm_search_selects_the_verified_card_body_after_hover(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        for hovered_caption in ((388,450), None):
+            with self.subTest(hovered_caption=hovered_caption):
+                self.platform.events.clear()
+                frame=Image.new('RGB',(1,1))
+                nav=Navigator(self.observer,GuardedInput(self.platform.window,self.platform),
+                    lambda:frame,now=self.clock.now,sleep=self.clock.sleep,ocr=object())
+                with patch.object(nav.observer,'observe',return_value=SimpleNamespace(state='inventory_list')), \
+                     patch('tds_auto.navigation.read_inventory_search_query',return_value='farm'), \
+                     patch('tds_auto.navigation.inventory_search_point',return_value=(489,190)), \
+                     patch('tds_auto.navigation.find_inventory_tower_card',side_effect=[(391,434),(391,434),hovered_caption]), \
+                     patch('tds_auto.navigation.read_selected_tower',side_effect=[None,None,('farm','unequip'),('farm','unequip')]):
+                    if hovered_caption is None:
+                        with self.assertRaisesRegex(StopRun,'Farm card changed'):
+                            nav.search_tower('farm')
+                    else:
+                        self.assertEqual(nav.search_tower('farm'),('farm','unequip'))
+                self.assertIn(('move',391,419),self.platform.events)
+                self.assertEqual(self.platform.events.count(('left_down',)),int(hovered_caption is not None))
+
     def test_blank_capture_during_teleport_is_observed_without_another_click(self):
         from tds_auto.phase1 import BlankCapture
         nav=self.nav(['squad_easy','squad_easy','map_vote','map_vote'])

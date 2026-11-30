@@ -7,7 +7,7 @@ import time
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-from .calibration import CameraGate, load_profile, valid_preview, golden_ten_enabled
+from .calibration import CameraGate, load_golden_profile, valid_preview
 from .control import GuardedInput, StopRun, WindowsOS
 from .hotbar import read_hotbar
 from .match import MatchRunner, Snapshot
@@ -16,6 +16,7 @@ from .phase1 import capture, locate_roblox
 from .resources import HudReader, hovered_scout_at
 from .results import ResultReader
 from .recording import LatestFrame,append_jsonl,write_json
+from .registry import GOLDEN_SCOUT_PROFILE, RETIRED_GOLDEN_SCOUT_MESSAGE, RETIRED_GOLDEN_SCOUT_PROFILE
 from .timing import READ_SECONDS, MATCH_START_SECONDS, RESULT_CONFIRM_SECONDS
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -116,7 +117,7 @@ class Playback:
     """One prepared match. Navigation and repeat policy belong to session.py."""
     def __init__(self,profile_path,driver,output,notify=None,pause=None,full_evidence=True,latest_path=None):
         self.profile_path=Path(profile_path)
-        self.profile,self.strategy=load_profile(profile_path)
+        self.profile,self.strategy=load_golden_profile(profile_path)
         self.driver,self.window=driver,driver.expected
         self.output=Path(output)
         self.output.mkdir(parents=True,exist_ok=False)
@@ -252,9 +253,7 @@ class Playback:
             if self.finish_if_result(frame) not in {'match_ready','in_match'} or not self.camera.check(frame):
                 return False
             return hovered_scout_at(frame,point,self.hud.ocr)
-        golden_ten = golden_ten_enabled(self.profile,self.strategy)
         runner=MatchRunner(self.driver,self.read,slot=1,hover_check=hover_selection,
-                           use_e_upgrades=golden_ten,
                            selection_event=lambda **event: append_jsonl(self.output/'selection.jsonl',event))
         old_gate=self.driver.before_click
         self.driver.before_click=self.click_gate
@@ -290,10 +289,9 @@ class Playback:
             if wait_result and progress.next_step==len(self.strategy.steps):
                 if not 0<result_timeout<=1200:
                     raise StopRun('Invalid result deadline.')
-                if golden_ten:
-                    park_frame=self.frame()
-                    if self.finish_if_result(park_frame)=='in_match' and self.camera.check(park_frame):
-                        self.driver.move(1450,500)
+                park_frame=self.frame()
+                if self.finish_if_result(park_frame)=='in_match' and self.camera.check(park_frame):
+                    self.driver.move(1450,500)
                 deadline=time.monotonic()+result_timeout
                 while time.monotonic()<deadline:
                     self.pause(self.read)
@@ -318,8 +316,7 @@ class Playback:
             result['diagnostic_error']=diagnostic_error
             result['diagnostic_error_kind']=diagnostic_error_kind or 'storage'
         result['progress']=asdict(progress)
-        if golden_ten:
-            result.update(selection_clicks=runner.selection_clicks, upgrade_keys=runner.upgrade_keys)
+        result.update(selection_clicks=runner.selection_clicks, upgrade_keys=runner.upgrade_keys)
         result['strategy_sha256']=self.profile['strategy_sha256']
         result['modifier_scope']='Observed current account only; active modifiers may change income and win timing.'
         write_json(self.output/'result.json',result)
@@ -329,7 +326,7 @@ class Playback:
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--profile',type=Path,default=ROOT/'calibrations/dead_ahead_vertical_nine_v4.json')
+    parser.add_argument('--profile',type=Path,default=ROOT/GOLDEN_SCOUT_PROFILE)
     parser.add_argument('--confirm-start',action='store_true')
     parser.add_argument('--calibration-trial',action='store_true')
     parser.add_argument('--start-waves',action='store_true')
@@ -338,6 +335,8 @@ def main(argv=None):
     parser.add_argument('--resume',type=Path)
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args(argv)
+    if args.profile.name.casefold()==RETIRED_GOLDEN_SCOUT_PROFILE:
+        parser.error(RETIRED_GOLDEN_SCOUT_MESSAGE)
     if not args.confirm_start or not args.calibration_trial or not 1<=args.operations<=224:
         parser.error('Require --confirm-start --calibration-trial and 1..224 operations; F8/Escape stops.')
     platform=None

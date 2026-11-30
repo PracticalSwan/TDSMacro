@@ -12,7 +12,7 @@
 | Four-Farm opening | At least **$1,200 observed cash before Ready** | See [3-tower cash eligibility](hardcore-gems-3.md); all three Economy-skill issues carry over |
 | Optional cost | Actual slot-4 base price within **$200–$10,000** inclusive, read and unchanged immediately before placement; sufficient live surplus after the next verified core quote | Juggernaut observed at **$10,000**; no hardcoded generic XP-tower price |
 | Optional placement | Only after required critical core levels / at least ~70 core actions and a live valid preview | X1 path-side coordinate **(976,580)**, zero-level placement only, no optional upgrades |
-| Game settings | 1920x991 @120 DPI, compatible English HUD/OCR, 1x speed, foreground Roblox, no conflicting controller | Uncertain cash/tower/level/preview = no paid action |
+| Game settings | Roblox Manual/lowest graphics, 1920x991 @120 DPI, compatible English HUD/OCR, 1x speed, foreground Roblox, no conflicting controller | Uncertain cash/tower/level/preview = no paid action |
 
 ## Outcomes: distinguish Gem success from XP success
 

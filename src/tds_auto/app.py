@@ -339,7 +339,7 @@ def status_text(data, running, stopping=False, start_error=None, *,
         return f"{recovery} · {stages.get(data.get('stage'),'restarting TDS')} · F2 cancels."
     progress = data.get('progress', {})
     if phase == 'playing' and 'confirmed_step' in progress:
-        return f"Match {data.get('match', 1)} · {progress.get('count', 0)} Scouts · {progress['confirmed_step']}/{progress.get('total_actions', 44)} actions"
+        return f"Match {data.get('match', 1)} · {progress.get('count', 0)} Scouts · {progress['confirmed_step']}/{progress.get('total_actions', 50)} actions"
     if phase == 'hardcore_purchase_phase':
         return f"Hardcore phase {data.get('step', 1)}/14"
     if phase == 'hardcore_action':
@@ -464,8 +464,15 @@ class App:
         self._label(footer, 'F8 / Esc  Emergency stop · keep Roblox in the foreground',
                     size=9, color=self.MUTED).pack(side='right')
         self.root.protocol('WM_DELETE_WINDOW', self.close)
+        self._restore_saved_run_preferences(
+            lambda: load_run_preferences(self.run_preference_path))
+        self._strategy_changed()
+        self.root.after(100, self.tick)
+
+    def _restore_saved_run_preferences(self, load_preferences):
+        """Restore a compatible saved run or require an explicit fresh choice."""
         try:
-            preferences = load_run_preferences(self.run_preference_path)
+            preferences = load_preferences()
             if preferences is not None:
                 saved = resolve_worker_profile(preferences)
                 self.run_mode.set(preferences.mode)
@@ -479,8 +486,6 @@ class App:
         except (OSError,ValueError) as exc:
             self.strategy.set('')
             self.start_error = f'Saved run settings require a fresh strategy selection: {exc}'
-        self._strategy_changed()
-        self.root.after(100, self.tick)
 
     def _label(self, parent, text='', *, size=10, bold=False, color=None, **options):
         import tkinter as tk
@@ -1108,10 +1113,9 @@ def self_check(path):
     from PIL import Image
     for registered in STRATEGY_PROFILES.values():
         resolve_strategy(registered.key, registered.revision, ROOT)
-    profile, strategy = load_profile(ROOT/STRATEGY_PROFILES['golden_scout_nine'].profile_path)
-    candidate, expanded = load_profile(ROOT/STRATEGY_PROFILES['golden_scout_ten'].profile_path)
-    if (len(expanded.steps)!=50 or candidate['strategy_sha256'] != GOLDEN_V031_ACCEPTED_SHA
-            or candidate['setup'].get('post_alignment_moves')!=[['S',750],['D',100]]):
+    profile, strategy = load_profile(ROOT/STRATEGY_PROFILES['golden_scout_ten'].profile_path)
+    if (len(strategy.steps)!=50 or profile['strategy_sha256'] != GOLDEN_V031_ACCEPTED_SHA
+            or profile['setup'].get('post_alignment_moves')!=[['S',750],['D',100]]):
         raise ValueError('The calibrated ten-Scout profile is not the verified candidate.')
     hardcore = load_hardcore_plan_v2()
     WretchedCamera(hardcore)
@@ -1122,7 +1126,7 @@ def self_check(path):
         text = ocr.read(label)
     # Validate Tcl without creating a window or changing Roblox foreground.
     tcl_version = tk.Tcl().eval('info patchlevel')
-    result = {'root': str(ROOT), 'frozen': bool(getattr(sys, 'frozen', False)), 'operations': len(strategy.steps), 'golden_candidate_actions': len(expanded.steps),
+    result = {'root': str(ROOT), 'frozen': bool(getattr(sys, 'frozen', False)), 'operations': len(strategy.steps), 'golden_actions': len(strategy.steps),
               'observer_states': len(observer.anchors), 'ocr_text': text, 'tcl': tcl_version, 'strategy_sha256': profile['strategy_sha256'],
               'hardcore_phases': len(hardcore.phases), 'hardcore_plan_sha256': PLAN_SHA256, 'version': CURRENT_VERSION}
     Path(path).write_text(json.dumps(result, indent=2), encoding='utf-8')

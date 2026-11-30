@@ -1,4 +1,4 @@
-"""Isolated v0.3.1 Golden Scout candidate; published v0.2.4 stays unchanged."""
+"""Pinned Golden Scout 10 strategy and guarded E-key action tests."""
 import sys
 import unittest
 from pathlib import Path
@@ -14,18 +14,18 @@ from test_navigation import Clock
 
 
 class GoldenTenV031Tests(unittest.TestCase):
-    def test_candidate_is_ten_vertical_scouts_and_fifty_level_actions(self):
-        profile,strategy=load_profile(ROOT/'calibrations/dead_ahead_vertical_ten_v5_candidate.json')
-        old,original=load_profile(ROOT/'calibrations/dead_ahead_vertical_nine_v4.json')
-        self.assertEqual(old['status'],'calibrated_current_setup')
-        self.assertEqual(len(original.steps),44)
+    def test_pinned_strategy_is_ten_vertical_scouts_and_fifty_actions(self):
+        profile,strategy=load_profile(ROOT/'calibrations/dead_ahead_vertical_ten_v031_v2202_trial.json')
         self.assertEqual((len(strategy.steps),profile['slot']),(50,1))
         self.assertEqual((strategy.map_name,strategy.difficulty),('Dead Ahead','Easy'))
         positions=[s.args for s in strategy.steps if s.operation=='SpawnTower']
         self.assertEqual(len(positions),10)
         self.assertEqual(len(set(x[:2] for x in positions)),10)
-        self.assertEqual(positions[:9],[s.args for s in original.steps if s.operation=='SpawnTower'])
-        self.assertEqual(positions[9],(1020,465,1,10))
+        self.assertEqual(positions, [
+            (862,323,1,1), (862,369,1,2), (862,416,1,3), (862,462,1,4),
+            (862,509,1,5), (831,555,1,6), (1032,323,1,7), (1032,369,1,8),
+            (1032,416,1,9), (1032,462,1,10),
+        ])
         levels={}
         for step in strategy.steps:
             if step.operation=='SpawnTower':
@@ -33,7 +33,6 @@ class GoldenTenV031Tests(unittest.TestCase):
             else:
                 levels[step.args[0]]+=1
         self.assertEqual(levels,{idx:4 for idx in range(1,11)})
-        self.assertIn('pending_native',profile['status'])
 
     def test_native_v2202_profile_uses_fifty_actions_and_original_camera_safety(self):
         profile,strategy=load_profile(ROOT/'calibrations/dead_ahead_vertical_ten_v031_v2202_trial.json')
@@ -50,13 +49,14 @@ class GoldenTenV031Tests(unittest.TestCase):
 
     def test_descriptive_status_does_not_control_golden_e_or_inventory_mode(self):
         from tds_auto.calibration import golden_ten_enabled, GOLDEN_V031_ACCEPTED_SHA
+        from types import SimpleNamespace
         profile, strategy=load_profile(ROOT/'calibrations/dead_ahead_vertical_ten_v031_v2202_trial.json')
         self.assertEqual(profile['strategy_sha256'],GOLDEN_V031_ACCEPTED_SHA)
         self.assertTrue(golden_ten_enabled(profile,strategy))
         self.assertTrue(golden_ten_enabled({**profile,'status':'renamed by owner'},strategy))
         self.assertFalse(golden_ten_enabled({**profile,'strategy_sha256':'0'*64},strategy))
-        legacy, old=load_profile(ROOT/'calibrations/dead_ahead_vertical_nine_v4.json')
-        self.assertFalse(golden_ten_enabled(legacy,old))
+        self.assertFalse(golden_ten_enabled({**profile,'strategy_sha256':'f'*64},
+                                            SimpleNamespace(steps=strategy.steps[:44])))
 
     def test_placement_and_two_same_tower_upgrades_need_no_selection_click(self):
         from types import SimpleNamespace
@@ -74,7 +74,7 @@ class GoldenTenV031Tests(unittest.TestCase):
             return Snapshot('in_match', hud, True, True, True, 250)
 
         runner = MatchRunner(GuardedInput(platform.window, platform), read, clock.now, clock.sleep,
-                             hover_check=lambda point: True, use_e_upgrades=True)
+                             hover_check=lambda point: True)
         strategy = SimpleNamespace(steps=(Step('SpawnTower', (1020, 465, 1, 5)),
                                           Step('UpgradeTower', (5,)), Step('UpgradeTower', (5,))))
         progress = run_sequence(strategy, runner, Progress(), lambda point: point, 3)
@@ -91,7 +91,7 @@ class GoldenTenV031Tests(unittest.TestCase):
                 return Snapshot('in_match',Hud(20000,10,wave=20),True)
             return level4 if ('key_down','E') in platform.events else level3
         runner=MatchRunner(GuardedInput(platform.window,platform),read,
-                           clock.now,clock.sleep,slot=1,use_e_upgrades=True,hover_check=lambda point: True)
+                           clock.now,clock.sleep,slot=1,hover_check=lambda point: True)
         result=runner.upgrade((1020,465),3,10,timeout=2,tower_id=5)
         self.assertEqual(result.level,4)
         self.assertEqual(platform.events.count(('key_down','E')),1)
@@ -107,7 +107,7 @@ class GoldenTenV031Tests(unittest.TestCase):
                 return Snapshot('in_match',Hud(20000,10,wave=19),True)
             return changed if clicks>=2 else first
         runner=MatchRunner(GuardedInput(platform.window,platform),read,
-                           clock.now,clock.sleep,slot=1,use_e_upgrades=True,hover_check=lambda point: True)
+                           clock.now,clock.sleep,slot=1,hover_check=lambda point: True)
         from tds_auto.control import StopRun
         with self.assertRaises(StopRun):
             runner.upgrade((1020,465),2,10,timeout=2,tower_id=5)
@@ -119,7 +119,7 @@ class GoldenTenV031Tests(unittest.TestCase):
         platform,clock=FakeOS(),Clock()
         old_panel=Snapshot('in_match',Hud(5000,2,'Scout',2,150,8,True),True)
         runner=MatchRunner(GuardedInput(platform.window,platform),lambda:old_panel,
-                           clock.now,clock.sleep,hover_check=lambda point:True,use_e_upgrades=True)
+                           clock.now,clock.sleep,hover_check=lambda point:True)
         runner.selected=(1,(855,330),2)
         with self.assertRaisesRegex(StopRun,'cleared panel'):
             runner.upgrade((1020,330),2,2,tower_id=2)
@@ -136,7 +136,7 @@ class GoldenTenV031Tests(unittest.TestCase):
         changed=Snapshot('in_match',Hud(500,1,'Scout',2,600,6,False),True)
         snapshots=iter([affordable,affordable,affordable,changed])
         runner=MatchRunner(GuardedInput(platform.window,platform),lambda:next(snapshots),
-                           clock.now,clock.sleep,use_e_upgrades=True)
+                           clock.now,clock.sleep)
         runner.selected=(1,point,1)
         with self.assertRaisesRegex(StopRun,'precondition changed'):
             runner.upgrade(point,2,1,tower_id=1)

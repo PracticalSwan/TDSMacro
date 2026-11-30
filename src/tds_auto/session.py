@@ -13,7 +13,7 @@ import shutil
 from dataclasses import asdict
 from pathlib import Path
 from PIL import ImageStat
-from .calibration import CameraGate,load_profile,golden_ten_enabled
+from .calibration import CameraGate,load_golden_profile,golden_ten_enabled
 from .control import GuardedInput,StopRun,WindowsOS
 from .hotbar import read_hotbar
 from .loadout import (HARDCORE_HOTBAR_POINTS,INVENTORY_EQUIP_BUTTON,INVENTORY_LIST_STATES,
@@ -30,6 +30,8 @@ from .phase1 import capture,locate_roblox,BlankCapture,Window
 from .resources import LocalOCR,HudReader,parse_cash
 from .run import Playback,ROOT
 from .recording import append_jsonl,write_json
+from .registry import (GOLDEN_SCOUT_PROFILE, RETIRED_GOLDEN_SCOUT_KEY,
+                       RETIRED_GOLDEN_SCOUT_MESSAGE, RETIRED_GOLDEN_SCOUT_PROFILE)
 from .results import ResultReader,read_hardcore_result
 
 from .timing import READ_SECONDS, TELEPORT_SECONDS
@@ -103,8 +105,8 @@ class Session:
         self._rotation_preflight=False
         self.check_strategy_profile(profile_path)
         if strategy_id=='golden_scout':
-            self.profile_path=Path(profile_path or ROOT/'calibrations/dead_ahead_vertical_nine_v4.json')
-            self.profile,self.strategy=load_profile(self.profile_path)
+            self.profile_path=Path(profile_path or ROOT/GOLDEN_SCOUT_PROFILE)
+            self.profile,self.strategy=load_golden_profile(self.profile_path)
             self.hardcore_plan=None
         elif strategy_id==PLAN_ID:
             self.profile_path=None
@@ -174,7 +176,7 @@ class Session:
         self.strategy_profile=profile
         self.profile_path=ROOT/profile.profile_path
         self.check_strategy_profile(self.profile_path)
-        self.profile,self.strategy=load_profile(self.profile_path)
+        self.profile,self.strategy=load_golden_profile(self.profile_path)
         self.board_index=None
         self.preflight()
         self.choose_map()
@@ -318,7 +320,7 @@ class Session:
     def verify_result_replay(self,name,result):
         frame=self.frame()
         location=self.observer.result_location(frame)
-        if name=='restart_match':
+        if name == 'restart_match' or (name == 'return_lobby' and is_hardcore_v2(self.strategy_id)):
             receipt=read_hardcore_result(frame,self.observer,self.ocr)
             fields=('outcome','result_wave','match_seconds','displayed_gems')
             matches=receipt is not None and (
@@ -529,12 +531,11 @@ class Session:
         inventory=self.transition('open_inventory')
         if inventory in INVENTORY_LIST_STATES:
             self.transition('scout_details')
-        text_only = self.strategy_profile is not None or golden_ten_enabled(self.profile, self.strategy)
         deadline=self.now()+5
         stable=0
         while self.now()<deadline:
             frame=self.frame()
-            stable=stable+1 if verify_inventory(frame,text_only=text_only) is None else 0
+            stable=stable+1 if verify_inventory(frame) is None else 0
             if stable>=2:
                 self.save_frame(frame,'loadout_identity.png')
                 break
@@ -580,6 +581,9 @@ class Session:
                     raise StopRun(f'Equipped {tower} name changed; no input sent.',kind='setup')
                 if attempt==0:
                     self.driver.wait(.15)
+            if target=='crook boss' and is_hardcore_v2(self.strategy_id):
+                self.navigator.verify_regular_crook_boss()
+                self.status('hardcore_regular_crook_verified', evidence='locked_golden_catalog')
             observed.append(target)
         self.save_frame(frame,'hardcore_loadout_identity.png')
         self.status('hardcore_inventory_verified',equipped_names=observed,
@@ -1234,7 +1238,16 @@ class Session:
                     return frame,current
                 width=current.box[2]-current.box[0]
                 if width>400:
-                    self.driver.key('S',.12)
+                    # A distant-in-x outer board can become wide before both
+                    # feet reach the walkway. Backing off then oscillates over
+                    # its edge. Use the existing guarded lateral step first
+                    # only for a fully off-center Dead Ahead header.
+                    if (name=='Dead Ahead' and not prompt
+                            and (current.box[2]<820 or current.box[0]>1100)
+                            and voting_floor(frame,for_strafe=True,map_name=name)):
+                        self.driver.key('A' if error<0 else 'D',min(.20,max(.06,abs(error)/950)))
+                    else:
+                        self.driver.key('S',.12)
                 elif abs(error)>90:
                     if not voting_floor(frame,for_strafe=True,map_name=name):
                         self.driver.key('W',.10)
@@ -1519,7 +1532,8 @@ def main(argv=None):
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--confirm-start',action='store_true')
     parser.add_argument('--profile',type=Path)
-    parser.add_argument('--strategy',choices=('golden_scout',PLAN_ID,PLAN_V2_ID,PLAN_V2_XP_ID))
+    strategies=('golden_scout',PLAN_ID,PLAN_V2_ID,PLAN_V2_XP_ID)
+    parser.add_argument('--strategy',metavar='{'+','.join(strategies)+'}')
     parser.add_argument('--run-config-sha256',help=argparse.SUPPRESS)
     parser.add_argument('--expected-window',help=argparse.SUPPRESS)
     parser.add_argument('--matches',type=int,default=1)
@@ -1531,6 +1545,11 @@ def main(argv=None):
     parser.add_argument('--startup-delay',type=int,default=0,choices=range(0,11),help='Seconds before the guarded worker checks Roblox; no focus activation')
     parser.add_argument('--idle-lobby-seconds',type=int,default=0,help='One-time, no-input AFK lobby observation (1200..1800 seconds); requires --continuous --auto-recover')
     args=parser.parse_args(argv)
+    if (args.strategy==RETIRED_GOLDEN_SCOUT_KEY or
+            (args.profile is not None and args.profile.name.casefold()==RETIRED_GOLDEN_SCOUT_PROFILE)):
+        parser.error(RETIRED_GOLDEN_SCOUT_MESSAGE)
+    if args.strategy is not None and args.strategy not in strategies:
+        parser.error('Choose a supported --strategy from '+', '.join(strategies)+'.')
     try:
         expected_window=_parse_expected_window(args.expected_window)
     except ValueError as exc:
@@ -1569,7 +1588,7 @@ def main(argv=None):
     if args.strategy is None:
         args.strategy='golden_scout'
     if args.profile is None:
-        args.profile=ROOT/'calibrations/dead_ahead_vertical_nine_v4.json'
+        args.profile=ROOT/GOLDEN_SCOUT_PROFILE
     if not args.confirm_start or not 1<=args.matches<=10 or (args.continuous and (args.matches!=1 or args.prepare_only)):
         parser.error('Start requires --confirm-start and either 1..10 matches or --continuous; F8/Escape stops.')
     if args.auto_recover and not args.continuous:

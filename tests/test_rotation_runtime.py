@@ -23,7 +23,7 @@ class RotationRuntimeTests(unittest.TestCase):
             output=Path(temp)
             config=RunConfig.from_dict({'version':1,'mode':'rotation','legs':[
                 {'strategy_key':'golden_scout_ten','strategy_revision':1},
-                {'strategy_key':'golden_scout_nine','strategy_revision':1},
+                {'strategy_key':'golden_scout_ten','strategy_revision':1},
             ]})
             journal=RotationJournal(output/'rotation.jsonl','rotation_test',config)
             first=resolve_strategy('golden_scout_ten',1)
@@ -44,10 +44,8 @@ class RotationRuntimeTests(unittest.TestCase):
             def playback(path,driver,folder,**kwargs):
                 actions=len(session.strategy.steps)
                 digest=session.profile['strategy_sha256']
-                count=10 if actions==50 else 9
+                count=10
                 levels={str(i):4 for i in range(1,count+1)}
-                if count==9:
-                    levels['9']=3
                 folder.mkdir()
                 receipt={'status':'victory','coins':450,'difficulty':'Easy','map_name':'Dead Ahead',
                          'duration_seconds':600,'wave':20,'full_strategy_verified':True,
@@ -65,7 +63,7 @@ class RotationRuntimeTests(unittest.TestCase):
             self.assertEqual(result['wins'],2)
             self.assertEqual(result['coins_total'],900)
             self.assertEqual(events,[('preflight','golden_scout_ten'),('map','golden_scout_ten'),
-                                    ('play',50),('return_victory',1),('preflight','golden_scout_nine'),
-                                    ('map','golden_scout_nine'),('play',44)])
+                                    ('play',50),('return_victory',1),('preflight','golden_scout_ten'),
+                                    ('map','golden_scout_ten'),('play',50)])
             records=[json.loads(row) for row in (output/'rotation.jsonl').read_text(encoding='utf-8').splitlines()]
-            self.assertEqual([entry['strategy_key'] for entry in records],['golden_scout_ten','golden_scout_nine'])
+            self.assertEqual([entry['strategy_key'] for entry in records],['golden_scout_ten'] * 2)

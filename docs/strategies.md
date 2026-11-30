@@ -42,7 +42,7 @@ The first match performs the exact-name loadout, Solo/Wretched Front map vote, a
 
 **Current in-development Hardcore v2 (2026-11-19):** Ten Farms to L3, three Boomerangs to L4, five regular Crook Bosses to L3, four Farms before Ready, optional owned slot-4 tower when verified and calibrated. Acquire eligible upgrades promptly using live prices, choose cheaper Farm purchases when possible, and reserve critical defense cash based on *upper-deadline* trial milestones (not unlock waves). The cluster must keep C2 tightly beside C1, all Crooks left and three Boomerangs tight on B1's right; the latest fresh-camera B2 point previewed **red** near a rock, so its calibration is not universally accepted. A normal-speed wave-19 run showed 37 gems but no independent credit; wave-30/137 gems, complete 18-tower coexistence and replay are pending. See the [current v2 plan](plans/2026-11-19-v0.3.0-hardcore-10-farm-revision.md); earlier v1 strategy material is historical, and the downloadable v0.2.4 app still contains Golden Scout only.
 
-The release selects `GOLDIE SCOUTO.vertical-nine-slot1.strat`, bound to `dead_ahead_vertical_nine_v4.json`.
+Golden Scout 10 is the supported v1.0 profile. See its [strategy requirements](requirements/strategies/golden-scout-10.md). The historical v0.x nine-Scout release selected `GOLDIE SCOUTO.vertical-nine-slot1.strat`, bound to `dead_ahead_vertical_nine_v4.json`. Those historical files remain available from earlier releases and repository history.
 
 Modifier configuration is deferred pending challenge unlocks. Version 0.2.3 retains this same strategy/profile and does not apply modifier toggles. The future Committed + Limitation + Hidden Enemies + Glass target has no accepted full-combination win or reward measurements.
 

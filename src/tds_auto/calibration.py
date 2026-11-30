@@ -11,6 +11,7 @@ import numpy as np
 
 from .strategy import read_strategy
 from .observer import ink
+from .registry import RETIRED_GOLDEN_SCOUT_MESSAGE, RETIRED_GOLDEN_SCOUT_PROFILE
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -42,6 +43,16 @@ def load_profile(path):
         raise ValueError("Only the observed Scout loadout is supported.")
     if any(step.args[2] != profile["slot"] for step in strategy.steps if step.operation == "SpawnTower"):
         raise ValueError("Strategy slot differs from calibrated slot.")
+    return profile, strategy
+
+
+def load_golden_profile(path):
+    """Load the one supported Golden Scout strategy for live playback."""
+    if Path(path).name.casefold() == RETIRED_GOLDEN_SCOUT_PROFILE:
+        raise ValueError(RETIRED_GOLDEN_SCOUT_MESSAGE)
+    profile, strategy = load_profile(path)
+    if not golden_ten_enabled(profile, strategy):
+        raise ValueError('Live playback requires the calibrated 50-action Golden Scout 10 strategy.')
     return profile, strategy
 
 
@@ -90,9 +101,11 @@ class CameraGate:
         self.keypoints, self.descriptors = self.features(Image.fromarray(self.reference))
 
     def features(self, frame):
-        current = np.where(self.mask != 0, np.asarray(frame.convert('L')), 0).astype(np.uint8)
         left,top,right,bottom=self.feature_box
-        points,descriptors=self.detector.detectAndCompute(current[top:bottom,left:right],self.mask[top:bottom,left:right])
+        mask=self.mask[top:bottom,left:right]
+        crop=np.asarray(frame.crop(self.feature_box).convert('L'))
+        current=np.where(mask!=0,crop,np.uint8(0))
+        points,descriptors=self.detector.detectAndCompute(current,mask)
         for point in points:
             point.pt=(point.pt[0]+left,point.pt[1]+top)
         return points,descriptors

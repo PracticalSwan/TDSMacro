@@ -23,6 +23,21 @@ class LoadoutTests(unittest.TestCase):
         self.assertNotIn('random tower', INVENTORY_SEARCH_TOWERS)
         self.assertFalse(read_textually_empty_hotbar(self.frame()))
 
+    def test_regular_crook_catalog_requires_explicit_locked_controls_and_exact_tower(self):
+        from tds_auto.loadout import locked_crook_golden_catalog
+        from tds_auto.resources import LocalOCR
+
+        with Image.open(ROOT/'tests/fixtures/crook_golden_locked_roi.png') as image:
+            locked=image.copy()
+        ocr=LocalOCR()
+        self.assertTrue(locked_crook_golden_catalog(locked, ocr))
+        for area in [(319,228,590,290), (1080,166,1245,204), (1080,203,1205,247), (1215,630,1320,675),
+                     (1340,630,1457,675)]:
+            with self.subTest(missing=area):
+                incomplete=locked.copy()
+                ImageDraw.Draw(incomplete).rectangle(area, fill='black')
+                self.assertFalse(locked_crook_golden_catalog(incomplete, ocr))
+
     def test_live_golden_scout_only_slot1_is_accepted(self):
         self.assertIsNotNone(verify_inventory,'read-only Golden Scout baseline check is missing')
         self.assertIsNone(verify_inventory(self.frame()))
@@ -37,14 +52,9 @@ class LoadoutTests(unittest.TestCase):
     def test_v031_golden_perk_requires_text_not_colored_marker(self):
         f=self.frame()
         ImageDraw.Draw(f).rectangle((1180,720,1208,754),fill='black')
-        self.assertIsNone(verify_inventory(f,text_only=True))
+        self.assertIsNone(verify_inventory(f))
         ImageDraw.Draw(f).rectangle((1095,505,1174,545),fill='black')
-        self.assertIsNotNone(verify_inventory(f,text_only=True))
-
-    def test_missing_golden_marker_is_rejected(self):
-        self.assertIsNotNone(verify_inventory)
-        frame=self.frame();ImageDraw.Draw(frame).rectangle((1180,720,1208,754),fill='black')
-        self.assertIn('Golden',verify_inventory(frame))
+        self.assertIsNotNone(verify_inventory(f))
 
     def test_blank_or_wrong_state_is_rejected(self):
         self.assertIsNotNone(verify_inventory)

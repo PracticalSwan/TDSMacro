@@ -13,7 +13,8 @@ from pathlib import Path
 import re
 import tempfile
 
-from .registry import (ROOT, STRATEGY_PROFILES, migrate_legacy_strategy,
+from .registry import (RETIRED_GOLDEN_SCOUT_KEY, RETIRED_GOLDEN_SCOUT_MESSAGE, ROOT,
+                       STRATEGY_PROFILES, migrate_legacy_strategy,
                        resolve_optional_tower, resolve_strategy)
 
 MAX_CONFIG_BYTES = 65_536
@@ -44,6 +45,8 @@ class LegConfig:
     use_time_scale_tickets: bool = False
 
     def __post_init__(self):
+        if self.strategy_key == RETIRED_GOLDEN_SCOUT_KEY:
+            raise ValueError(RETIRED_GOLDEN_SCOUT_MESSAGE)
         profile = STRATEGY_PROFILES.get(self.strategy_key) if isinstance(self.strategy_key, str) else None
         if (profile is None or type(self.strategy_revision) is not int
                 or self.strategy_revision != profile.revision):
@@ -76,7 +79,7 @@ class LegConfig:
                    'objective', 'use_time_scale_tickets'}
         _object(data, allowed=allowed, required={'strategy_key', 'strategy_revision'}, label='Leg')
         key = data['strategy_key']
-        default_objective = 'victory' if key in ('golden_scout_ten', 'golden_scout_nine') else 'gems'
+        default_objective = 'victory' if key == 'golden_scout_ten' else 'gems'
         return cls(**{**data, 'objective': data.get('objective', default_objective)})
 
 
@@ -232,7 +235,7 @@ def resolve_worker_profile(config, *, root=ROOT):
         if leg.use_time_scale_tickets:
             raise ValueError('Time Scale ticket controls have not been natively qualified.')
         if leg.preset_name is not None:
-            raise ValueError('Preset switching has not been natively qualified.')
+            raise ValueError('Preset switching requires positive lobby verification of all five ordered slots and required perks.')
         if config.mode == 'single' and leg.successful_runs != 1:
             raise ValueError('A single-strategy quota is not supported by this worker.')
         if leg.strategy_key.startswith('hardcore_'):

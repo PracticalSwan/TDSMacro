@@ -221,9 +221,8 @@ class AppTests(unittest.TestCase):
         from tds_auto.run_config import load_worker_config, worker_config_path
 
         ten = STRATEGY_PROFILES['golden_scout_ten']
-        nine = STRATEGY_PROFILES['golden_scout_nine']
         config = RunConfig('rotation', (LegConfig(ten.key, ten.revision, successful_runs=2),
-                                        LegConfig(nine.key, nine.revision)), repeat=True)
+                                        LegConfig(ten.key, ten.revision)), repeat=True)
         preferences = self.root / 'run-preferences.json'
         self.assertTrue(self.controller.start_configuration(config, preference_path=preferences))
         self.assertFalse(self.controller.start_configuration(config, preference_path=preferences))
@@ -233,6 +232,73 @@ class AppTests(unittest.TestCase):
         actual, profile = load_worker_config(worker_config_path(self.controller.output), digest)
         self.assertEqual((actual, profile), (config, ten))
         self.assertEqual(load_run_preferences(preferences), config)
+
+    def test_retired_golden_nine_is_not_runnable_or_restored(self):
+        from tds_auto.app import GOLDEN_LABELS
+        from tds_auto.registry import STRATEGY_PROFILES
+        from tds_auto.run_config import LegConfig, RunConfig
+
+        ten = STRATEGY_PROFILES['golden_scout_ten']
+        self.assertNotIn('golden_scout_nine', STRATEGY_PROFILES)
+        self.assertNotIn('golden_scout_nine', STRATEGIES.values())
+        self.assertNotIn('Golden Scout — 9 Scouts (legacy fallback)', STRATEGIES)
+        self.assertEqual(GOLDEN_LABELS, (ten.label,))
+        preferences = self.root / 'run-preferences.json'
+        with self.assertRaisesRegex(ValueError, 'Golden Scout 9 was retired'):
+            self.controller.start_configuration(RunConfig('rotation', (
+                LegConfig(ten.key, ten.revision),
+                LegConfig('golden_scout_nine', 1),
+            )), preference_path=preferences)
+        self.assertEqual(self.events, [])
+        self.assertFalse(preferences.exists())
+
+    def test_saved_retired_preferences_require_an_explicit_selection(self):
+        from tds_auto.app import App
+        from tds_auto.registry import STRATEGY_PROFILES
+        from tds_auto.run_config import LegConfig, RunConfig, load_run_preferences
+
+        class SettingVar:
+            def __init__(self, value):
+                self.value = value
+
+            def set(self, value):
+                self.value = value
+
+        panel = App.__new__(App)
+        panel.run_mode = SettingVar('single')
+        panel.rotation_legs = []
+        panel.repeat_rotation = SettingVar(False)
+        panel.auto_recover = SettingVar(False)
+        panel.strategy = SettingVar(STRATEGY_PROFILES['golden_scout_ten'].label)
+        rendered = []
+        panel._render_rotation = lambda: rendered.append(True)
+        ten = STRATEGY_PROFILES['golden_scout_ten']
+        valid = RunConfig('rotation', (
+            LegConfig(ten.key, ten.revision, successful_runs=2),
+            LegConfig(ten.key, ten.revision),
+        ), repeat=True, auto_recover=True)
+        panel._restore_saved_run_preferences(lambda: valid)
+        self.assertEqual(panel.run_mode.value, 'rotation')
+        self.assertEqual(panel.rotation_legs, list(valid.legs))
+        self.assertEqual(panel.repeat_rotation.value, True)
+        self.assertEqual(panel.auto_recover.value, True)
+        self.assertEqual(rendered, [True])
+
+        panel.start_error = None
+        preferences = self.root / 'run-preferences.json'
+        preferences.write_text(json.dumps({
+            'version': 1,
+            'mode': 'rotation',
+            'repeat': True,
+            'auto_recover': True,
+            'legs': [{'strategy_key': 'golden_scout_nine',
+                      'strategy_revision': 1}],
+        }), encoding='utf-8')
+        panel._restore_saved_run_preferences(
+            lambda: load_run_preferences(preferences))
+        self.assertEqual(panel.strategy.value, '')
+        self.assertIn('Golden Scout 9 was retired', panel.start_error)
+        self.assertIn('fresh strategy selection', panel.start_error)
 
     def test_auto_equip_unavailable_stops_before_new_worker(self):
         label=next(iter(STRATEGIES))

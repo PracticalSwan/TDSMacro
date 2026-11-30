@@ -330,6 +330,13 @@ def wretched_price(frame, slot, ocr):
     # green-only mask can misread the digit 1 as 7. Never infer a price.
     text = ocr.read(region if slot == 4 else green_ink(region))
     price = parse_cash(text) if text.startswith('$') else None
+    if slot == 2 and price is None:
+        # The native Crook Boss quote can lose a digit in the full green mask.
+        # Require agreement between the original color crop and the tighter mask.
+        color = ocr.read(region)
+        masked = ocr.read(green_ink(frame.crop((828, 946, 899, 974))))
+        if color == masked and color.startswith('$'):
+            price = parse_cash(color)
     if slot == 4 and (price is None or not OPTIONAL_SLOT_PRICE_RANGE[0] <= price <= OPTIONAL_SLOT_PRICE_RANGE[1]):
         # Native late-wave $10,000 text sometimes OCRs as $10,099 while
         # the old wide crop drops a zero. Read two separately bounded green

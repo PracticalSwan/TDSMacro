@@ -235,7 +235,7 @@ def _vip_prompt_evidence(frame):
     with Image.open(Path(__file__).resolve().parents[2]/'assets/ui_2191/interaction_e.png') as source:
         template=np.asarray(source.convert('L'))
     # The native E keycap sits just below y=700 at the last safe VIP step.
-    crop=frame.crop((900,340,1500,720))
+    crop=frame.crop((900,340,1720,755))
     scores=cv2.matchTemplate(np.asarray(crop.convert('L')),template,cv2.TM_CCOEFF_NORMED)
     _,score,_,(x,y)=cv2.minMaxLoc(scores)
     score=round(float(score),5)

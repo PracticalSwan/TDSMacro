@@ -94,10 +94,8 @@ def verified_success(leg, result, proof, *, root=ROOT):
             or result.get('stop_kind') is not None):
         return False
     if profile.mode == 'Easy':
-        count = 10 if leg.strategy_key == 'golden_scout_ten' else 9
+        count = 10
         levels = {str(number): 4 for number in range(1, count + 1)}
-        if count == 9:
-            levels['9'] = 3
         progress = result.get('progress')
         strategy_sha = next(digest for path, digest in profile.artifacts if path.endswith('.strat'))
         return (result.get('status') == 'victory' and result.get('map_name') == 'Dead Ahead'
