@@ -13,7 +13,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 from ctypes import wintypes
-from .hardcore_plan_v2 import PLAN_ID as PLAN_V2_ID, XP_PLAN_ID as PLAN_V2_XP_ID, is_hardcore_v2
+from .hardcore_plan_v2 import XP_PLAN_ID as PLAN_V2_XP_ID, is_hardcore_v2
 from .calibration import GOLDEN_V031_ACCEPTED_SHA
 from .registry import STRATEGY_PROFILES
 from .run_config import (LegConfig, RunConfig, load_run_preferences, resolve_worker_profile,

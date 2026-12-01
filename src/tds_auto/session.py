@@ -22,7 +22,6 @@ from .loadout import (HARDCORE_HOTBAR_POINTS,INVENTORY_EQUIP_BUTTON,INVENTORY_LI
                       verify_hardcore_loadout,verify_inventory)
 from .maps import Board,read_boards,find_target,read_headers,visible_target,vip_target_matches,vote_prompt,map_vote_screen,badge_is_one,spawn_board_row,voting_floor,_vip_prompt_evidence,vote_players
 from .navigation import Navigator,MENU_ROUTE,HARDCORE_MENU_ROUTE
-from .hardcore_plan import PLAN_ID,load_hardcore_plan
 from .hardcore_plan_v2 import PLAN_ID as PLAN_V2_ID,XP_PLAN_ID as PLAN_V2_XP_ID,is_hardcore_v2,load_hardcore_plan_v2
 from .hardcore_vision import wretched_match_ready,wretched_price
 from .observer import Observer,ink
@@ -108,10 +107,6 @@ class Session:
             self.profile_path=Path(profile_path or ROOT/GOLDEN_SCOUT_PROFILE)
             self.profile,self.strategy=load_golden_profile(self.profile_path)
             self.hardcore_plan=None
-        elif strategy_id==PLAN_ID:
-            self.profile_path=None
-            self.profile=self.strategy=None
-            self.hardcore_plan=load_hardcore_plan()
         elif is_hardcore_v2(strategy_id):
             self.profile_path=Path(profile_path) if strategy_profile is not None else None
             self.profile=self.strategy=None
@@ -1471,14 +1466,6 @@ class Session:
             self.active_session=session
 
     def run_profile(self,matches,repeat_route,prepare_only,continuous):
-        if self.strategy_id==PLAN_ID:
-            if not prepare_only or continuous:
-                raise StopRun('Hardcore currently requires its prepare-only gate before wave execution.',kind='setup')
-            self.preflight_hardcore()
-            self.choose_map(self.hardcore_plan.map_name)
-            prepared=self.prepare_hardcore_match()
-            self.verify_hardcore_hotbar()
-            return prepared
         if is_hardcore_v2(self.strategy_id):
             return self.play_hardcore_v2(matches,prepare_only=prepare_only,continuous=continuous)
         self.preflight()
@@ -1623,7 +1610,7 @@ def main(argv=None):
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--confirm-start',action='store_true')
     parser.add_argument('--profile',type=Path)
-    strategies=('golden_scout',PLAN_ID,PLAN_V2_ID,PLAN_V2_XP_ID)
+    strategies=('golden_scout',PLAN_V2_ID,PLAN_V2_XP_ID)
     parser.add_argument('--strategy',metavar='{'+','.join(strategies)+'}')
     parser.add_argument('--run-config-sha256',help=argparse.SUPPRESS)
     parser.add_argument('--expected-window',help=argparse.SUPPRESS)
@@ -1686,10 +1673,6 @@ def main(argv=None):
         parser.error('--auto-recover requires an explicitly started continuous run.')
     if args.idle_lobby_seconds and (not 1200<=args.idle_lobby_seconds<=1800 or not args.auto_recover or not args.continuous):
         parser.error('--idle-lobby-seconds requires 1200..1800 seconds with --continuous --auto-recover.')
-    if args.strategy==PLAN_ID and not args.prepare_only:
-        parser.error('Hardcore wave execution is locked until LIVE-00 calibration is complete; use --prepare-only.')
-    if args.strategy==PLAN_ID and (args.auto_recover or args.continuous or args.idle_lobby_seconds):
-        parser.error('Hardcore prepare-only does not allow continuous play or recovery automation.')
     if is_hardcore_v2(args.strategy) and args.idle_lobby_seconds:
         parser.error('The one-time idle lobby trial is only supported for Golden Scout.')
     session=None

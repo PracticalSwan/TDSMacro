@@ -89,6 +89,17 @@ class WorkerConfigTests(unittest.TestCase):
                 platform.assert_not_called()
                 self.assertFalse(self.path.exists())
 
+    def test_retired_hardcore_prepare_only_route_is_rejected_before_native_hooks(self):
+        from tds_auto.hardcore_plan import PLAN_ID
+        from tds_auto.session import main
+
+        errors = StringIO()
+        with patch('tds_auto.session.WindowsOS') as platform, redirect_stderr(errors), self.assertRaises(SystemExit):
+            main(['start', '--strategy', PLAN_ID, '--prepare-only', '--confirm-start', '--output', str(self.path)])
+        self.assertIn('Choose a supported --strategy', errors.getvalue())
+        platform.assert_not_called()
+        self.assertFalse(self.path.exists())
+
     def test_missing_or_oversized_configuration_is_rejected(self):
         load = getattr(run_config, 'load_worker_config', None)
         self.assertTrue(callable(load), 'worker-boundary configuration validation is required')

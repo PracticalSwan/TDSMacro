@@ -1202,33 +1202,33 @@ class SessionTests(unittest.TestCase):
 
     def test_hardcore_prepare_only_routes_to_map_without_wave_execution(self):
         from unittest.mock import Mock
-        from tds_auto.hardcore_plan import PLAN_ID
+        from tds_auto.hardcore_plan_v2 import PLAN_ID
         output=self.path/'hardcore_prepare'
+        output.mkdir()
         session=Session(self.driver,output,read_frame=self.session.capture,now=self.platform.now,
                         strategy_id=PLAN_ID)
         session.preflight_hardcore=Mock()
         session.choose_map=Mock()
         session.prepare_hardcore_match=Mock(return_value={'status':'hardcore_map_loaded'})
         session.verify_hardcore_hotbar=Mock()
-        with patch('tds_auto.session.shutil.disk_usage',return_value=SimpleNamespace(free=3*1024**3)):
+        with patch('tds_auto.session.shutil.disk_usage',return_value=SimpleNamespace(free=3*1024**3)), \
+                patch('tds_auto.hardcore_match.HardcoreMatchV2') as engine:
             result=session.run(prepare_only=True)
-        self.assertEqual(result,{'status':'hardcore_map_loaded'})
+        self.assertEqual(result,{'status':'hardcore_map_loaded','camera_calibrated':True,
+                                 'terrain_plan_validated':True})
+        engine.return_value.align_camera.assert_called_once_with()
+        engine.return_value.run.assert_not_called()
         session.preflight_hardcore.assert_called_once_with()
         session.choose_map.assert_called_once_with('Wretched Front')
         session.prepare_hardcore_match.assert_called_once_with()
         session.verify_hardcore_hotbar.assert_called_once_with()
         self.assertEqual(self.platform.events,[])
 
-    def test_hardcore_wave_execution_is_locked_until_prepare_only_gate(self):
-        from unittest.mock import Mock
+    def test_retired_hardcore_prepare_only_strategy_cannot_construct_a_session(self):
         from tds_auto.hardcore_plan import PLAN_ID
-        session=Session(self.driver,self.path/'hardcore_locked',read_frame=self.session.capture,
-                        now=self.platform.now,strategy_id=PLAN_ID)
-        session.preflight_hardcore=Mock()
-        with patch('tds_auto.session.shutil.disk_usage',return_value=SimpleNamespace(free=3*1024**3)):
-            with self.assertRaisesRegex(StopRun,'prepare-only gate'):
-                session.run()
-        session.preflight_hardcore.assert_not_called()
+        with self.assertRaisesRegex(ValueError, 'Unsupported built-in strategy'):
+            Session(self.driver,self.path/'hardcore_locked',read_frame=self.session.capture,
+                    now=self.platform.now,strategy_id=PLAN_ID)
         self.assertEqual(self.platform.events,[])
 
     def test_hardcore_restarts_same_match_without_lobby_or_wallet_checks(self):
@@ -1453,10 +1453,12 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.platform.events, [])
 
     def test_hardcore_prepare_reuses_one_hud_reader_for_all_polls(self):
+        from tds_auto.hardcore_plan_v2 import PLAN_ID
         self.state='match_ready'
-        self.session.strategy_id='hardcore_gem_grind_wretched_front'
+        self.session.strategy_id=PLAN_ID
         self.session.hardcore_plan=SimpleNamespace(map_name='Wretched Front',mode='Hardcore',squad_size=1)
-        with patch('tds_auto.session.HudReader') as hud_reader:
+        with patch('tds_auto.session.HudReader') as hud_reader, \
+                patch('tds_auto.session.wretched_match_ready', return_value=True):
             hud_reader.return_value.read.return_value=SimpleNamespace(tower_count=0)
             result=self.session.prepare_hardcore_match()
         self.assertEqual(result['tower_count'],0)
