@@ -9,6 +9,7 @@
 - Send frozen engine output to the existing private run log even when inherited console streams are non-null and unusable (BUG-043).
 
 - Keep exact owned-Scout hover recognition when the native tooltip border creates an extra OCR word; require both narrower contrast views to read the full owner/name before selection (BUG-044).
+- Record verified 2× speed separately from a later exact ticket-balance debit, with durable evidence and no duplicate ticket input. Native adapter and GUI qualification remain pending.
 
 ## Unreleased v0.5.6
 - Local integration preview: recover a small seconds glyph in result duration via two exact scaled OCR reads with conflict rejection (BUG-032); include the two observed lower/right VIP keycap positions while retaining literal caption and stable-read gates (BUG-033). Source regressions and local frozen build verified; no new public release.

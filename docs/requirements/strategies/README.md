@@ -1,6 +1,6 @@
 # Strategy execution requirements
 
-**Status:** planning scope reviewed against released v0.5.5 on 2026-11-27 (Thailand). These requirements document existing guards; automatic loadout switching, strategy rotation and [explicit slot-4 tower selection](../../plans/2026-11-25-v1.0-slot4-tower-selection.md) are not implemented. The live profiles remain the executable source of truth. Planned slot-4 targets: Juggernaut, Golden Scout, Operator, Enforcer, Kingpin and Military Base, subject to individual native qualification.
+**Status:** current v1-integration source `0d82c91` (December 2, 2026, Thailand) implements the six-tab GUI, immutable configuration, exact-once receipt ledger, and opt-in **manual** Golden 10 ↔ Hardcore Gems 3 rotation fallback with local test coverage. Automatic preset switching remains unavailable pending positive ordered five-slot and perk lobby readback. Native mixed rotation acceptance is open. Slot-4 targets are not native-qualified, the ticket GUI is unavailable, Mecha Base remains deferred until owned, and public stable remains v0.5.5. The live profiles remain the executable source of truth.
 
 Each selectable strategy has a separate requirement sheet:
 
@@ -10,7 +10,7 @@ Each selectable strategy has a separate requirement sheet:
 | Hardcore Gem Grind — 3 Towers / Solo | [hardcore-gems-3.md](hardcore-gems-3.md) | Hardcore Solo Wretched Front, wave-30 natural Defeat, 137 Gems displayed; 75 core actions |
 | Hardcore Gems + Tower XP — Slot 4 / Solo | [hardcore-gems-xp-4.md](hardcore-gems-xp-4.md) | Same Gem result plus a separately verified eligible XP tower placement; 75 core + 1 optional action when placed |
 
-[Golden Scout 9](golden-scout-9.md) is historical v0.x evidence. Existing v1.0 preferences for it require an explicit new selection.
+[Golden Scout 9](golden-scout-9.md) is retired from executable v1.0 selection; its sheet remains historical evidence. Saved preferences for it require an explicit new selection.
 
 **New strategies MUST begin with a copy of [_TEMPLATE.md](_TEMPLATE.md)**, stored in this directory with an unambiguous strategy ID. A future strategy is not eligible for automatic rotation until its requirements, failure conditions, preflight checks, success predicate, and native acceptance tests exist.
 

@@ -1,5 +1,7 @@
 """A ticket is spent at most once and only after fresh matching evidence."""
+import json
 from pathlib import Path
+import json
 import sys
 import tempfile
 import unittest
@@ -86,6 +88,43 @@ class TimeScaleTests(unittest.TestCase):
                   'control_verified': True, 'cost': 1}
         values.update(changes)
         return observation(sample_id=1, **values), observation(sample_id=2, **values)
+
+    def speed_observation(self, sample_id, **changes):
+        _, observation = self.api()
+        values = {'match_id': 'match1', 'speed': '2x', 'balance': None,
+                  'available': None, 'control_verified': True, 'cost': None}
+        values.update(changes)
+        return observation(sample_id=sample_id, **values)
+
+    def balance_observation(self, sample_id, **changes):
+        observation = getattr(time_scale, 'BalanceObservation', None)
+        self.assertTrue(callable(observation), 'a balance observation is required')
+        values = {'context_id': 'context1', 'balance': 4,
+                  'source': 'lobby_inventory', 'control_verified': True}
+        values.update(changes)
+        return observation(sample_id=sample_id, **values)
+
+    def armed_transaction(self):
+        gate, observation = self.api()
+        case = Path(tempfile.mkdtemp(dir=self.directory))
+        self.journal_path = case / 'ticket_match1.jsonl'
+        transaction = gate('golden_scout_ten', 'match1', requested=True, evidence_dir=case)
+        self.assertEqual(transaction.assess(*self.samples()), 'ready')
+        transaction.reserve_input()
+        fresh = observation(match_id='match1', sample_id=3, speed='1x', balance=5,
+                            available=True, control_verified=True, cost=1)
+        self.assertTrue(transaction.authorize_input(fresh))
+        return transaction
+
+    def pending_balance_transaction(self):
+        transaction = self.armed_transaction()
+        self.assertEqual(transaction.confirm_speed(self.speed_observation(4),
+                                                   self.speed_observation(5)), 'pending_balance')
+        return transaction
+
+    def journal_lines(self):
+        return [json.loads(line)
+                for line in self.journal_path.read_text().splitlines()]
 
     def test_native_golden_normal_speed_requires_the_whole_label_at_expected_position(self):
         frame = Image.new('RGB', (1920, 991))
@@ -234,6 +273,130 @@ class TimeScaleTests(unittest.TestCase):
                      control_verified=True, cost=1)
         self.assertEqual(transaction.confirm(observation(sample_id=3, **after),
                                              observation(sample_id=4, **after)), 'stopped')
+
+    def test_split_confirmation_records_truthful_journal_and_accepts_other_context(self):
+        transaction = self.armed_transaction()
+        self.assertEqual(transaction.confirm_speed(self.speed_observation(4),
+                                                   self.speed_observation(5)), 'pending_balance')
+        first = self.balance_observation(6, context_id='other-context')
+        second = self.balance_observation(7, context_id='other-context')
+        self.assertEqual(transaction.settle_balance(first, second), 'confirmed')
+        lines = self.journal_lines()
+        self.assertEqual([line['event'] for line in lines],
+                         ['before_input', 'speed_verified', 'balance_settled'])
+        self.assertEqual(lines[1], {'event': 'speed_verified', 'match_id': 'match1',
+                                    'speed': '2x', 'first_sample_id': 4,
+                                    'last_sample_id': 5})
+        self.assertEqual(lines[2], {'event': 'balance_settled', 'match_id': 'match1',
+                                    'context_id': 'other-context',
+                                    'source': 'lobby_inventory', 'balance': 4,
+                                    'first_sample_id': 6, 'last_sample_id': 7})
+        for method, arguments in (
+                ('reserve_input', ()),
+                ('confirm', (first, second)),
+                ('confirm_speed', (self.speed_observation(8), self.speed_observation(9))),
+                ('settle_balance', (first, second))):
+            with self.subTest(duplicate=method), self.assertRaises(ValueError):
+                getattr(transaction, method)(*arguments)
+
+    def test_confirm_speed_rejects_invalid_speed_evidence(self):
+        transaction = self.armed_transaction()
+        invalid = [
+            (self.speed_observation(4, speed=None), self.speed_observation(5, speed=None)),
+            (self.speed_observation(4, speed='1x'), self.speed_observation(5, speed='1x')),
+            (self.speed_observation(4, balance=4), self.speed_observation(5, balance=4)),
+            (self.speed_observation(4, control_verified=False),
+             self.speed_observation(5, control_verified=False)),
+            (self.speed_observation(3), self.speed_observation(4)),
+            (self.speed_observation(5), self.speed_observation(4)),
+            (self.speed_observation(4, match_id='match2'),
+             self.speed_observation(5, match_id='match2')),
+            (object(), object()),
+        ]
+        for first, second in invalid:
+            with self.subTest(first=first, second=second):
+                transaction = self.armed_transaction()
+                self.assertEqual(transaction.confirm_speed(first, second), 'stopped')
+                with self.assertRaises(ValueError):
+                    transaction.confirm_speed(self.speed_observation(6),
+                                              self.speed_observation(7))
+
+    def test_settle_balance_rejects_invalid_context_source_balance_or_samples(self):
+        transaction = self.pending_balance_transaction()
+        invalid = [
+            (self.balance_observation(6, context_id='context1'),
+             self.balance_observation(7, context_id='context2')),
+            (self.balance_observation(6, context_id='bad context'),
+             self.balance_observation(7, context_id='bad context')),
+            (self.balance_observation(6, source='other'),
+             self.balance_observation(7, source='other')),
+            (self.balance_observation(6, source='locked_prompt'),
+             self.balance_observation(7, source='lobby_inventory')),
+            (self.balance_observation(5), self.balance_observation(6)),
+            (self.balance_observation(7), self.balance_observation(6)),
+            (self.balance_observation(6, balance=5),
+             self.balance_observation(7, balance=5)),
+            (self.balance_observation(6, balance=True),
+             self.balance_observation(7, balance=True)),
+            (self.balance_observation(6, control_verified=False),
+             self.balance_observation(7, control_verified=False)),
+            (object(), object()),
+        ]
+        for first, second in invalid:
+            with self.subTest(first=first, second=second):
+                transaction = self.pending_balance_transaction()
+                self.assertEqual(transaction.settle_balance(first, second), 'stopped')
+                with self.assertRaises(ValueError):
+                    transaction.settle_balance(self.balance_observation(8),
+                                               self.balance_observation(9))
+
+    def test_split_confirmation_fails_closed_when_durable_append_fails(self):
+        speed_directory = self.directory / 'speed-failure'
+        speed_directory.mkdir()
+        gate, observation = self.api()
+        transaction = gate('golden_scout_ten', 'match1', requested=True,
+                           evidence_dir=speed_directory)
+        self.assertEqual(transaction.assess(*self.samples()), 'ready')
+        transaction.reserve_input()
+        fresh = observation(match_id='match1', sample_id=3, speed='1x', balance=5,
+                            available=True, control_verified=True, cost=1)
+        self.assertTrue(transaction.authorize_input(fresh))
+        with patch('tds_auto.time_scale.os.fsync', side_effect=OSError('disk error')):
+            self.assertEqual(transaction.confirm_speed(self.speed_observation(4),
+                                                       self.speed_observation(5)), 'stopped')
+        with self.assertRaises(ValueError):
+            transaction.settle_balance(self.balance_observation(6),
+                                       self.balance_observation(7))
+
+        settled = self.pending_balance_transaction()
+        with patch('tds_auto.time_scale.os.fsync', side_effect=OSError('disk error')):
+            self.assertEqual(settled.settle_balance(self.balance_observation(6),
+                                                    self.balance_observation(7)), 'stopped')
+        with self.assertRaises(ValueError):
+            settled.settle_balance(self.balance_observation(8),
+                                   self.balance_observation(9))
+
+    def test_each_split_append_rejects_a_missing_or_changed_journal(self):
+        for stage in ('speed', 'balance'):
+            for mutation in ('missing', 'changed'):
+                with self.subTest(stage=stage, mutation=mutation):
+                    transaction = (self.armed_transaction() if stage == 'speed'
+                                   else self.pending_balance_transaction())
+                    if mutation == 'missing':
+                        self.journal_path.unlink()
+                    else:
+                        with self.journal_path.open('a', encoding='utf-8') as stream:
+                            stream.write('{}\n')
+                    method, samples = ((transaction.confirm_speed,
+                                        (self.speed_observation(4), self.speed_observation(5)))
+                                       if stage == 'speed' else
+                                       (transaction.settle_balance,
+                                        (self.balance_observation(6), self.balance_observation(7))))
+                    self.assertEqual(method(*samples), 'stopped')
+                    with self.assertRaises(ValueError):
+                        transaction.reserve_input()
+                    with self.assertRaises(ValueError):
+                        transaction.authorize_input(self.speed_observation(8))
 
 
 if __name__ == '__main__':

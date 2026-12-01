@@ -15,6 +15,8 @@ from .observer import ink
 from .registry import ROOT, STRATEGY_PROFILES
 
 _MATCH_ID = re.compile(r'[A-Za-z0-9_-]{1,128}\Z', re.ASCII)
+_CONTEXT_ID = re.compile(r'[A-Za-z0-9_-]{1,128}\Z', re.ASCII)
+_BALANCE_SOURCES = frozenset({'locked_prompt', 'lobby_inventory'})
 GOLDEN_SPEED_BOX = (559, 956, 586, 977)
 HARDCORE_SPEED_BOX = (644, 956, 671, 977)
 
@@ -100,6 +102,15 @@ class SpeedObservation:
     cost: int | None
 
 
+@dataclass(frozen=True)
+class BalanceObservation:
+    context_id: str
+    sample_id: int
+    balance: int | None
+    source: str | None
+    control_verified: bool
+
+
 class TicketGate:
     """Fail closed around one ticket use, including an uncertain interruption."""
     def __init__(self, strategy_key, match_id, *, requested, evidence_dir=None):
@@ -116,6 +127,8 @@ class TicketGate:
         self._before = None
         self._signature = None
         self._authorized_sample = None
+        self._speed_sample = None
+        self._expected_balance = None
 
     def _matching(self, first, second, *, after=False):
         if (type(first) is not SpeedObservation or type(second) is not SpeedObservation
@@ -219,6 +232,12 @@ class TicketGate:
             return self.state
         entry = {'event': 'confirmed', 'match_id': self.match_id, 'speed': '2x',
                  'balance': first.balance, 'last_sample_id': second.sample_id}
+        if not self._append_entry(entry):
+            return self.state
+        self.state = 'confirmed'
+        return self.state
+
+    def _append_entry(self, entry):
         raw = (json.dumps(entry, sort_keys=True, separators=(',', ':')) + '\n').encode('utf-8')
         try:
             with self.path.open('r+b') as stream:
@@ -227,16 +246,74 @@ class TicketGate:
                     raise OSError('Ticket evidence changed')
                 stream.seek(0, os.SEEK_END)
                 if stream.write(raw) != len(raw):
-                    raise OSError('Incomplete ticket confirmation')
+                    raise OSError('Incomplete ticket evidence')
                 stream.flush()
                 os.fsync(stream.fileno())
                 written = os.fstat(stream.fileno())
+                if ((written.st_dev, written.st_ino) != (before.st_dev, before.st_ino)
+                        or written.st_size != before.st_size + len(raw)):
+                    raise OSError('Ticket evidence changed')
             after = self.path.stat()
-            if ((after.st_dev, after.st_ino) != (written.st_dev, written.st_ino)
-                    or after.st_size != before.st_size + len(raw)):
+            if ((after.st_dev, after.st_ino, after.st_size)
+                    != (written.st_dev, written.st_ino, written.st_size)
+                    or after.st_mtime_ns != written.st_mtime_ns):
                 raise OSError('Ticket evidence changed')
+            self._signature = self._file_signature(after)
         except OSError:
             self.state = 'stopped'
+            return False
+        return True
+
+    def confirm_speed(self, first, second):
+        """Record two same-match 2x controls without inventing a visible balance."""
+        if self.state != 'pending_confirmation':
+            raise ValueError('There is no pending ticket speed to confirm.')
+        if (not self._matching(first, second, after=True)
+                or first.sample_id <= self._authorized_sample
+                or first.speed != '2x'
+                or first.control_verified is not True
+                or second.control_verified is not True
+                or first.balance is not None
+                or second.balance is not None):
+            self.state = 'stopped'
+            return self.state
+        entry = {'event': 'speed_verified', 'match_id': self.match_id,
+                 'speed': '2x', 'first_sample_id': first.sample_id,
+                 'last_sample_id': second.sample_id}
+        if not self._append_entry(entry):
+            return self.state
+        self._speed_sample = second.sample_id
+        self._expected_balance = self._before.balance - 1
+        self.state = 'pending_balance'
+        return self.state
+
+    def settle_balance(self, first, second):
+        """Settle N-1 from a later verified context using session-ordered sample IDs."""
+        if self.state != 'pending_balance':
+            raise ValueError('There is no pending ticket balance to settle.')
+        if (type(first) is not BalanceObservation or type(second) is not BalanceObservation
+                or type(first.context_id) is not str or type(second.context_id) is not str
+                or first.context_id != second.context_id
+                or not _CONTEXT_ID.fullmatch(first.context_id)
+                or type(first.source) is not str or type(second.source) is not str
+                or first.source not in _BALANCE_SOURCES
+                or second.source not in _BALANCE_SOURCES
+                or first.source != second.source
+                or type(first.sample_id) is not int or type(second.sample_id) is not int
+                or first.sample_id <= self._speed_sample
+                or second.sample_id <= first.sample_id
+                or type(first.balance) is not int or type(second.balance) is not int
+                or first.balance != self._expected_balance
+                or second.balance != self._expected_balance
+                or first.control_verified is not True
+                or second.control_verified is not True):
+            self.state = 'stopped'
+            return self.state
+        entry = {'event': 'balance_settled', 'match_id': self.match_id,
+                 'context_id': first.context_id, 'source': first.source,
+                 'balance': first.balance, 'first_sample_id': first.sample_id,
+                 'last_sample_id': second.sample_id}
+        if not self._append_entry(entry):
             return self.state
         self.state = 'confirmed'
         return self.state
