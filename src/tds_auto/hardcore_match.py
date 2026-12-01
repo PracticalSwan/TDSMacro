@@ -12,6 +12,7 @@ from .hardcore_vision import (
 )
 from .maps import vote_players
 from .recording import append_jsonl
+from .registry import OptionalTowerProfile
 from .results import read_hardcore_result
 from .resources import HudReader, read_hardcore_wave
 from .time_scale import HARDCORE_SPEED_BOX, read_normal_speed
@@ -384,7 +385,10 @@ class HardcoreMatch:
         count = len(self.levels)
         frame, hud = self.read({count}, stage)
         price = wretched_price(frame, tower.slot, self.ocr)
-        if price is None or hud.cash < price + reserve:
+        profile = getattr(self.session, 'optional_tower_profile', None) if tower.tower_id == 'X1' else None
+        if (isinstance(profile, OptionalTowerProfile)
+                and (tower.tower_type, price) != (profile.name, profile.reference_price)
+                or price is None or hud.cash < price + reserve):
             if tower.tower_id not in self.recorded_wait:
                 self.recorded_wait.add(tower.tower_id)
                 self.session.save_frame(frame, f'hardcore_{tower.tower_id}_waiting_to_place.png')
@@ -721,7 +725,9 @@ class HardcoreMatchV2(HardcoreMatch):
         xp_mode = getattr(getattr(self,'session',None),'strategy_id',None) == XP_PLAN_ID
         if xp_mode and not self.xp_critical_defense_verified():
             return False
-        price = price_for(self.plan_actions['X1', 0], None)
+        profile = getattr(getattr(self, 'session', None), 'optional_tower_profile', None)
+        price = (profile.reference_price if isinstance(profile, OptionalTowerProfile) else
+                 price_for(self.plan_actions['X1', 0], None))
         # The next verified core quote is protected even in XP mode.
         # Both native wave-29 losses spent $10,000 on X1 and finished wave 28
         # with less than $5,000 available for the $14,000 Crook upgrade.

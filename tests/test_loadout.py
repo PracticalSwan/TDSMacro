@@ -38,6 +38,18 @@ class LoadoutTests(unittest.TestCase):
                 ImageDraw.Draw(incomplete).rectangle(area, fill='black')
                 self.assertFalse(locked_crook_golden_catalog(incomplete, ocr))
 
+    def test_shadowed_crook_catalog_requires_the_complete_exact_heading(self):
+        from tds_auto.loadout import CROOK_SKINS_HEADING, crook_catalog_heading
+        from tds_auto.resources import LocalOCR
+
+        frame = Image.new('RGB', (1920, 991))
+        with Image.open(ROOT/'tests/fixtures/crook_shadowed_catalog_heading_roi.png') as heading:
+            frame.paste(heading, CROOK_SKINS_HEADING[:2])
+        ocr = LocalOCR()
+        self.assertTrue(crook_catalog_heading(frame, ocr))
+        frame.paste('black', (400, 228, 492, 290))
+        self.assertFalse(crook_catalog_heading(frame, ocr))
+
     def test_live_golden_scout_only_slot1_is_accepted(self):
         self.assertIsNotNone(verify_inventory,'read-only Golden Scout baseline check is missing')
         self.assertIsNone(verify_inventory(self.frame()))

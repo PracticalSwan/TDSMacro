@@ -174,6 +174,7 @@ class AppTests(unittest.TestCase):
 
     def test_hardcore_single_strategy_start_button_matches_worker_availability(self):
         import tkinter as tk
+        from dataclasses import replace
         from unittest.mock import Mock
         from tds_auto.app import App
 
@@ -198,6 +199,15 @@ class AppTests(unittest.TestCase):
                 panel.strategy.set(label)
                 panel.tick()
                 self.assertEqual(str(panel.start_button.cget('state')), expected)
+        from tds_auto.registry import OPTIONAL_TOWERS
+        admitted = replace(OPTIONAL_TOWERS['golden_scout'], qualified=True)
+        with patch('tds_auto.app.SLOT4_BY_LABEL', {'Golden Scout': admitted}):
+            panel.slot4.set('Golden Scout')
+            panel._strategy_changed()
+            panel.tick()
+            self.assertEqual(panel.slot4_row.winfo_manager(), 'pack')
+            self.assertIn('Golden Scout (base quote $250)', panel.loadout_summary.get())
+            self.assertEqual(str(panel.start_button.cget('state')), 'normal')
         self.assertEqual(self.events, [])
 
     def test_stop_after_match_writes_marker_only_for_current_running_worker(self):

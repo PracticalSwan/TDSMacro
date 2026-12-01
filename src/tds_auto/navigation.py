@@ -8,9 +8,9 @@ import time
 from pathlib import Path
 
 from .control import GuardedInput, StopRun, WindowsOS
-from .loadout import (CROOK_GOLDEN_CARD, CROOK_SKINS_BUTTON, CROOK_SKINS_HEADING,
+from .loadout import (CROOK_GOLDEN_CARD, CROOK_SKINS_BUTTON,
                       CROOK_SKINS_RETURN, INVENTORY_LIST_STATES, INVENTORY_SEARCH_TOWERS,
-                      exact_caption_point, find_inventory_tower_card, locked_crook_golden_catalog,
+                      crook_catalog_heading, exact_caption_point, find_inventory_tower_card, locked_crook_golden_catalog,
                       inventory_search_point,read_inventory_search_query,
                       read_selected_tower)
 from .observer import Observer, StableState
@@ -56,7 +56,7 @@ class Navigator:
             return image
 
         def catalog(image):
-            return exact_caption_point(image, CROOK_SKINS_HEADING, 'crook boss skins', ocr) is not None
+            return crook_catalog_heading(image, ocr)
 
         def click(area, caption, required, *, hover_tolerance=5):
             def locate():

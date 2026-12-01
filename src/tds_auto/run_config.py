@@ -249,8 +249,10 @@ def resolve_worker_profile(config, *, root=ROOT):
         if (config.mode == 'rotation' and leg.strategy_key.startswith('hardcore_')
                 and not config.manual_loadout_changes):
             raise ValueError('Hardcore rotation requires verified lobby switching or explicit manual loadout changes.')
-        if leg.strategy_key == 'hardcore_gems_xp':
-            raise ValueError('Configured slot-4 tower placement has not passed native qualification.')
+        if config.mode == 'rotation' and leg.strategy_key == 'hardcore_gems_xp':
+            raise ValueError('Slot-4 rotation requires native qualification of its loadout handoff.')
+        if leg.objective == 'gems_and_tower_xp':
+            raise ValueError('Tower XP accounting requires a verified tower-specific reward.')
     config.validate(root=root)
     leg = config.legs[0]
     return STRATEGY_PROFILES[leg.strategy_key]

@@ -26,8 +26,6 @@ INVENTORY_XP_LABEL=(1080,545,1195,590)
 HARDCORE_LOADOUT=('boomerang','crook boss','farm','','')
 HARDCORE_TOWERS=frozenset(HARDCORE_LOADOUT[:3])
 LOADOUT_SEARCH_TOWERS=HARDCORE_TOWERS|{'scout'}
-# Manual, exact-text inventory selection may inspect a verified slot-4 Minigunner.
-INVENTORY_SEARCH_TOWERS=LOADOUT_SEARCH_TOWERS|{'minigunner'}
 # Evolution sources and evolved towers documented in current Tower Evolution.
 # A free-form OCR caption is never sufficient to authorize optional placement.
 OPTIONAL_EXP_TOWERS={
@@ -36,6 +34,7 @@ OPTIONAL_EXP_TOWERS={
     'operator':'Operator','juggernaut':'Juggernaut',
     'kingpin':'Kingpin','enforcer':'Enforcer',
 }
+INVENTORY_SEARCH_TOWERS=LOADOUT_SEARCH_TOWERS|OPTIONAL_EXP_TOWERS.keys()|{'military base'}
 
 INVENTORY_LIST_STATES=frozenset({'inventory_list','inventory_list_2192','inventory_search_2192','inventory_scout'})
 HARDCORE_HOTBAR_POINTS={1:(760,925),2:(865,925),3:(960,925),4:(1060,925),5:(1154,925)}
@@ -70,13 +69,19 @@ def exact_caption_point(frame, area, label, ocr):
     return first if max(abs(a-b) for a,b in zip(first,second)) <= 5 else None
 
 
+def crook_catalog_heading(frame, ocr):
+    """Verify the literal catalog title despite the heading's native shadow."""
+    return any(exact_caption_point(frame, box, 'crook boss skins', ocr) is not None
+               for box in (CROOK_SKINS_HEADING, (324, 239, 583, 279)))
+
+
 def locked_crook_golden_catalog(frame, ocr):
     """Read a visibly locked Golden skin on the exact Crook Boss catalog.
 
     The game grants the Golden perk with the corresponding skin. An owned
     skin or an unreadable catalog cannot establish that the perk is inactive.
     """
-    if exact_caption_point(frame, CROOK_SKINS_HEADING, 'crook boss skins', ocr) is None:
+    if not crook_catalog_heading(frame, ocr):
         return False
     title = frame.crop((1080,166,1245,204))
     # The lower line can shift down enough to clip the bottom of its glyphs.
@@ -274,7 +279,7 @@ def read_selected_tower(frame,ocr=None):
     return name,action
 
 
-def read_hardcore_hotbar_name(frame,slot,ocr=None,*,optional=False):
+def read_hardcore_hotbar_name(frame,slot,ocr=None,*,optional=False,expected=None):
     """Read the native tooltip title from an already-hovered match hotbar slot."""
     if frame.size!=(1920,991) or slot not in HARDCORE_HOTBAR_POINTS:
         return None
@@ -287,7 +292,7 @@ def read_hardcore_hotbar_name(frame,slot,ocr=None,*,optional=False):
         title=frame.crop(box)
         for sample in (title,ink(title)):
             name=_slot_name(reader.read(sample))
-            if name in (OPTIONAL_EXP_TOWERS if optional else LOADOUT_SEARCH_TOWERS):
+            if name == expected or name in (OPTIONAL_EXP_TOWERS if optional else LOADOUT_SEARCH_TOWERS):
                 return name
     return None
 
@@ -295,7 +300,8 @@ def read_hardcore_hotbar_name(frame,slot,ocr=None,*,optional=False):
 def verify_hardcore_loadout(slots, *, optional_tower=None, require_optional=None):
     if not isinstance(slots,tuple) or len(slots)!=5:
         return 'All five equipped slots must be readable.'
-    if (require_optional is not None and require_optional != bool(optional_tower)) or (optional_tower and optional_tower not in OPTIONAL_EXP_TOWERS):
+    if ((require_optional is not None and require_optional != bool(optional_tower))
+            or (optional_tower and optional_tower not in OPTIONAL_EXP_TOWERS and optional_tower != 'military base')):
         return 'XP strategy requires a known tower in slot 4; three-tower strategy requires slot 4 empty.'
     expected=(HARDCORE_LOADOUT[:3]+(optional_tower,'')) if optional_tower else HARDCORE_LOADOUT
     if slots!=expected:

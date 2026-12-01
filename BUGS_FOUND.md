@@ -2,6 +2,10 @@
 
 ## December 1 ICT — native quote and placement follow-up
 
+### BUG-040 — an inventory shadow can obscure the Crook Boss Skins heading
+
+The first supervised slot-4 Scout trial stopped in the lobby. The exact `Return` caption still verified. The wider Crook catalog heading crop read `Crook Ross Skins` in both views. A bounded crop of the same heading restored exact `Crook Boss Skins` in both views. The shared catalog check now accepts that exact reading while retaining the separate locked controls, known title, two-frame requirements and pre-click verification. The heading-only regression rejects missing text. A native guarded return from the affected catalog reached a verified lobby.
+
 ### BUG-039 — Hardcore late Crook Boss selection can leave its panel closed
 
 The frozen three-tower run confirmed 69 actions and stopped at wave 24 before the C2 level-3 upgrade. C2 level 2 was already confirmed at wave 15. The stop frame shows 18 towers, no open panel and a readable owned Crook Boss hover at the pinned C2 point. The log contains no selection-retry event. The existing single non-spending retry now allows up to six observations to obtain two consecutive closed-panel and exact owned-hover reads. The first different or readable panel still stops the action, and purchases still require the full quote and postcondition guards. The later wave-28 receipt showed 127 Gems and earned no credit. Fresh native verification of the selection correction is pending.

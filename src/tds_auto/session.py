@@ -30,7 +30,8 @@ from .resources import LocalOCR,HudReader,parse_cash
 from .run import Playback,ROOT
 from .recording import append_jsonl,write_json
 from .registry import (GOLDEN_SCOUT_PROFILE, RETIRED_GOLDEN_SCOUT_KEY,
-                       RETIRED_GOLDEN_SCOUT_MESSAGE, RETIRED_GOLDEN_SCOUT_PROFILE)
+                       RETIRED_GOLDEN_SCOUT_MESSAGE, RETIRED_GOLDEN_SCOUT_PROFILE,
+                       resolve_optional_tower)
 from .results import ResultReader,read_hardcore_result
 
 from .timing import READ_SECONDS, TELEPORT_SECONDS
@@ -91,7 +92,8 @@ class Session:
     LOGIN_CLAIM_POINT=(1045,787)
 
     def __init__(self,driver,output,profile_path=None,read_frame=None,now=time.monotonic,control=None,totals=None,
-                 strategy_id='golden_scout',auto_equip=False,strategy_profile=None,rotation=None):
+                 strategy_id='golden_scout',auto_equip=False,strategy_profile=None,rotation=None,
+                 optional_tower_profile=None):
         self.auto_equip=bool(auto_equip)
         self.driver=driver
         self.output=Path(output)
@@ -100,6 +102,7 @@ class Session:
         self.driver.external_stop=self.input_stop_requested
         self.strategy_id=strategy_id
         self.strategy_profile=strategy_profile
+        self.optional_tower_profile=optional_tower_profile
         self.rotation=rotation
         self._rotation_preflight=False
         self.check_strategy_profile(profile_path)
@@ -135,6 +138,12 @@ class Session:
             if (pinned!=profile or self.strategy_id!=pinned.engine_id or
                     profile_path is None or Path(profile_path).resolve()!=(ROOT/pinned.profile_path).resolve()):
                 raise ValueError('The worker strategy does not match the selected profile.')
+            tower=self.optional_tower_profile
+            if profile.key=='hardcore_gems_xp':
+                if tower is None or resolve_optional_tower(tower.key,tower.revision)!=tower:
+                    raise ValueError('Select an exact qualified slot-4 tower profile.')
+            elif tower is not None:
+                raise ValueError('The selected strategy does not accept an optional tower.')
         except (ValueError,OSError) as exc:
             raise StopRun(str(exc),kind='strategy') from exc
 
@@ -614,7 +623,11 @@ class Session:
             raise StopRun(f'Hardcore inventory did not open: {inventory}.',kind='setup')
         self.allowed=set(INVENTORY_LIST_STATES)
         observed=[]
-        for slot,tower in self.hardcore_plan.required_loadout:
+        optional=getattr(self,'optional_tower_profile',None)
+        required=tuple(self.hardcore_plan.required_loadout)
+        if optional is not None:
+            required+=((4,optional.name),)
+        for slot,tower in required:
             target=tower.casefold()
             self.status('hardcore_tower_search',tower=tower,slot=slot)
             detail=self.navigator.search_tower(target)
@@ -624,6 +637,8 @@ class Session:
                 frame=self.frame()
                 if read_selected_tower(frame)!=(target,'unequip'):
                     raise StopRun(f'Equipped {tower} name changed; no input sent.',kind='setup')
+                if slot==4 and optional.perk=='Golden' and verify_inventory(frame) is not None:
+                    raise StopRun('The configured slot-4 Scout requires a verified Golden perk.',kind='setup')
                 if attempt==0:
                     self.driver.wait(.15)
             if target=='crook boss' and is_hardcore_v2(self.strategy_id):
@@ -679,6 +694,7 @@ class Session:
                 raise StopRun(f'Native name tooltip at slot {slot} did not verify twice.',kind='setup')
 
         optional=None
+        selected_profile=getattr(self,'optional_tower_profile',None)
         xp_mode=self.strategy_id==PLAN_V2_XP_ID
         # Neither an image-edge occupancy classifier nor a blank inventory
         # tile can claim a fourth tower. Detect only exact in-match name text.
@@ -697,14 +713,24 @@ class Session:
                     empty_reads=0
                     self.driver.wait(.15)
                     continue
-                name=read_hardcore_hotbar_name(frame,slot,self.ocr,optional=True)
+                if selected_profile is not None:
+                    name=read_hardcore_hotbar_name(frame,slot,self.ocr,optional=True,
+                                                  expected=selected_profile.name.casefold())
+                else:
+                    name=read_hardcore_hotbar_name(frame,slot,self.ocr,optional=True)
                 price=wretched_price(frame,slot,self.ocr)
                 if slot==5 and name is not None:
                     raise StopRun('Slot 5 has a tower tooltip; leave slot 5 empty.',kind='setup')
                 if slot==4 and name is not None and not xp_mode:
                     raise StopRun('Slot 4 contains a tower; select the separate Hardcore + XP strategy.',kind='setup')
-                if slot==4 and name is not None and name==prior and price is not None:
-                    optional=OPTIONAL_EXP_TOWERS[name]
+                reading=(name,price) if selected_profile is not None else name
+                if slot==4 and name is not None and reading==prior and price is not None:
+                    if selected_profile is None:
+                        optional=OPTIONAL_EXP_TOWERS[name]
+                    elif (name,price)==(selected_profile.name.casefold(),selected_profile.reference_price):
+                        optional=selected_profile.name
+                    else:
+                        raise StopRun('Slot 4 tower or live quote differs from the configured profile.',kind='setup')
                     found[3]=name
                     self.save_frame(frame,'hardcore_hotbar_slot_4.png')
                     break
@@ -714,7 +740,7 @@ class Session:
                         break
                 else:
                     empty_reads=0
-                prior=name
+                prior=reading
                 self.driver.wait(.15)
             else:
                 self.save_frame(self.frame(),f'hardcore_hotbar_slot_{slot}_unverified.png')
@@ -1650,6 +1676,7 @@ def main(argv=None):
             (args.output/args.action).write_text('requested',encoding='utf-8')
         return 0
     strategy_profile=None
+    optional_tower_profile=None
     config=None
     if args.run_config_sha256 is not None:
         if (args.profile is not None or args.strategy is not None or args.auto_recover or args.auto_equip
@@ -1658,6 +1685,9 @@ def main(argv=None):
         from .run_config import load_worker_config,worker_config_path
         try:
             config,strategy_profile=load_worker_config(worker_config_path(args.output),args.run_config_sha256,root=ROOT)
+            leg=config.legs[0]
+            if leg.optional_tower_key is not None:
+                optional_tower_profile=resolve_optional_tower(leg.optional_tower_key,leg.optional_tower_revision)
         except ValueError as exc:
             parser.error(str(exc))
         args.strategy=strategy_profile.engine_id
@@ -1698,14 +1728,16 @@ def main(argv=None):
             from .recovery import supervise
             result=supervise(args.output,platform,args.profile,idle_lobby_seconds=args.idle_lobby_seconds,
                              initial_expected=expected_window,strategy_id=args.strategy,auto_equip=args.auto_equip,
-                             strategy_profile=strategy_profile,rotation=rotation)
+                             strategy_profile=strategy_profile,rotation=rotation,
+                             optional_tower_profile=optional_tower_profile)
             return 0 if result['status'] in {'victory','prepared','result_verified','rotation_complete'} else 2
         driver=GuardedInput(expected_window or locate_roblox(),platform)
         driver.check()
         if (driver.expected.width,driver.expected.height,driver.expected.dpi)!=(1920,991,120):
             raise StopRun(f'Roblox client is {driver.expected.width}x{driver.expected.height} at {driver.expected.dpi} DPI; this profile requires 1920x991 at 120 DPI (125% scaling), windowed mode.')
         session=Session(driver,args.output,args.profile,strategy_id=args.strategy,auto_equip=args.auto_equip,
-                        strategy_profile=strategy_profile,rotation=rotation)
+                        strategy_profile=strategy_profile,rotation=rotation,
+                        optional_tower_profile=optional_tower_profile)
         _write_session_pointer(args.output)
         result=session.run(args.matches,args.repeat_route,args.prepare_only,args.continuous,args.idle_lobby_seconds)
         getattr(session,'active_session',session).status(result['status'],result=result)

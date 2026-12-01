@@ -10,6 +10,8 @@
 
 **Manual rotation:** Set quotas for Golden Scout 10 and Hardcore Gems 3 in Rotation and enable **Pause for manual loadout changes**. At a cross-strategy boundary, the worker records the verified result, returns to the lobby and displays the required five-slot lineup. Equip the lineup manually, return to the lobby and press **F1 in Roblox**. The same worker checks the lobby twice before starting the new strategy's preflight. F2 and F8 still stop the worker. Native mixed-rotation acceptance is pending. Saved-preset switching, slot-4 choices and 2× ticket activation remain disabled.
 
+The slot-4 selector is wired to the registry and appears only when it has a native-qualified tower to offer. Its immutable choice is checked again at worker startup, during equipped tower verification, and against the live slot-4 quote before placement. A confirmed optional placement remains separate from actual Tower XP.
+
 The main **Strategy dashboard** has **Run setup** (strategy, loadout summary, recovery checkbox, Start) and **Live session** (status, confirmed actions/wave, Gems/Coins and recovery count). **Diagnostics** and **Updates** are separate header windows. The dashboard reports the worker's stop reason or exit code, rather than showing an idle/ready state after a failed launch.
 
 The released dashboard reports an uncredited result and the two direct replay attempts separately from credited wins and Gems. Automatic recovery still requires its checkbox. See [verification](verification.md) for released evidence and residual limits.

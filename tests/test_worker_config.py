@@ -53,6 +53,25 @@ class WorkerConfigTests(unittest.TestCase):
         self.assertEqual(profile.loadout, ('Boomerang', 'regular Crook Boss', 'Farm', '', ''))
         self.assertEqual(profile.profile_path, 'calibrations/wretched_front_hardcore_v2.json')
 
+    def test_single_xp_worker_preserves_an_admitted_exact_slot4_profile(self):
+        from tds_auto.registry import OPTIONAL_TOWERS
+        from tds_auto.session import main
+
+        tower = replace(OPTIONAL_TOWERS['golden_scout'], qualified=True)
+        output = self.path.parent/'run'
+        with patch('tds_auto.registry.OPTIONAL_TOWERS', {tower.key: tower}):
+            config = self.config('hardcore_gems_xp', optional_tower_key=tower.key,
+                                 optional_tower_revision=tower.revision)
+            output.with_suffix('.run.json').write_text(config.to_json(), encoding='utf-8')
+            with patch('tds_auto.session.WindowsOS'), patch('tds_auto.session._write_session_pointer'), \
+                    patch('tds_auto.recovery.supervise', return_value={'status': 'result_verified'}) as supervise:
+                self.assertEqual(main(['start', '--confirm-start', '--continuous', '--output', str(output),
+                                       '--run-config-sha256', config.config_hash]), 0)
+            self.assertIs(supervise.call_args.kwargs['optional_tower_profile'], tower)
+            xp_leg = replace(config.legs[0], objective='gems_and_tower_xp')
+            with self.assertRaisesRegex(ValueError, 'tower-specific reward'):
+                self.load(replace(config, legs=(xp_leg,)))
+
     def test_worker_accepts_golden_rotation_and_rejects_unqualified_loadout_change(self):
         legs=[{'strategy_key':'golden_scout_ten','strategy_revision':1,'successful_runs':2},
               {'strategy_key':'golden_scout_ten','strategy_revision':1}]

@@ -15,7 +15,7 @@ from pathlib import Path
 from ctypes import wintypes
 from .hardcore_plan_v2 import XP_PLAN_ID as PLAN_V2_XP_ID, is_hardcore_v2
 from .calibration import GOLDEN_V031_ACCEPTED_SHA
-from .registry import STRATEGY_PROFILES
+from .registry import OPTIONAL_TOWERS, STRATEGY_PROFILES
 from .run_config import (LegConfig, RunConfig, load_run_preferences, resolve_worker_profile,
                          save_run_preferences, worker_config_path)
 from .updates import CURRENT_VERSION, UpdateError, UpdateService
@@ -26,6 +26,8 @@ XP_STRATEGY_LABEL = STRATEGY_PROFILES['hardcore_gems_xp'].label
 DEFAULT_STRATEGY_LABEL = STRATEGY_PROFILES['golden_scout_ten'].label
 ROTATION_LABELS = tuple(profile.label for profile in STRATEGY_PROFILES.values()
                         if profile.engine_id != PLAN_V2_XP_ID)
+SLOT4_BY_LABEL = {f'{tower.perk} {tower.name}' if tower.perk else tower.name: tower
+                  for tower in OPTIONAL_TOWERS.values() if tower.qualified}
 STRATEGIES = {
     profile.label: (Path(profile.profile_path).name if profile.mode == 'Easy' else profile.engine_id)
     for profile in STRATEGY_PROFILES.values()
@@ -501,6 +503,10 @@ class App:
                     self._render_rotation()
                 else:
                     self.strategy.set(saved.label)
+                    leg = preferences.legs[0]
+                    if leg.optional_tower_key is not None:
+                        self.slot4.set(next(label for label,tower in SLOT4_BY_LABEL.items()
+                                            if tower.key==leg.optional_tower_key))
                 self.auto_recover.set(preferences.auto_recover)
         except (OSError,ValueError) as exc:
             self.strategy.set('')
@@ -606,10 +612,18 @@ class App:
                                      font=('Segoe UI', 10), takefocus=True)
         self.selector.pack(fill='x')
         self.selector.bind('<<ComboboxSelected>>', self._strategy_changed)
+        self.slot4_row = tk.Frame(card, bg=self.PANEL)
+        self._label(self.slot4_row, 'Slot 4 tower', color=self.MUTED).pack(side='left', padx=(0, 10))
+        self.slot4 = tk.StringVar()
+        self.slot4_selector = ttk.Combobox(self.slot4_row, textvariable=self.slot4,
+                                            values=list(SLOT4_BY_LABEL), state='readonly',
+                                            style='Dashboard.TCombobox')
+        self.slot4_selector.pack(side='left', fill='x', expand=True)
+        self.slot4_selector.bind('<<ComboboxSelected>>', self._strategy_changed)
         self.loadout_summary = tk.StringVar()
-        self._label(card, textvariable=self.loadout_summary, bg=self.SUBTLE,
-                    justify='left', anchor='w', padx=12, pady=9,
-                    wraplength=760).pack(fill='x', pady=(12, 8))
+        self.loadout_summary_label = self._label(card, textvariable=self.loadout_summary, bg=self.SUBTLE,
+                                                justify='left', anchor='w', padx=12, pady=9, wraplength=760)
+        self.loadout_summary_label.pack(fill='x', pady=(12, 8))
         self.strategy_warning = self._label(
             card, 'Equip towers manually. Every supported profile is verified before gameplay input.',
             color=self.MUTED, size=9, wraplength=760, justify='left')
@@ -910,15 +924,25 @@ class App:
         selection = STRATEGIES.get(self.strategy.get())
         hardcore = is_hardcore_v2(selection)
         optional = selection == PLAN_V2_XP_ID
+        tower = SLOT4_BY_LABEL.get(self.slot4.get()) if optional and SLOT4_BY_LABEL else None
+        if hasattr(self, 'slot4_row'):
+            if optional and SLOT4_BY_LABEL:
+                self.slot4_row.pack(fill='x', pady=(8, 0), before=self.loadout_summary_label)
+            else:
+                self.slot4_row.pack_forget()
         if selection is None:
             self.loadout_summary.set('Choose a strategy to see its required loadout.')
         elif hardcore:
+            slots = 'Slots 4–5 must be empty for the 3-tower run.'
+            if tower:
+                slots = f'4 {self.slot4.get()} (base quote ${tower.reference_price:,}) · 5 Empty'
+            elif optional:
+                slots = ('Choose a qualified slot-4 tower. Slot 5 must be empty.' if SLOT4_BY_LABEL
+                         else '4 slot-4 tower selection requires native qualification.')
             self.loadout_summary.set(
                 'WRETCHED FRONT  /  HARDCORE SOLO\n'
                 '1 Boomerang   ·   2 Crook Boss   ·   3 Farm\n'
-                + ('4 slot-4 tower selection — unavailable\n'
-                 'Optional placement and qualification are not integrated.' if optional
-                 else 'Slots 4–5 must be empty for the 3-tower run.'))
+                + slots)
         else:
             self.loadout_summary.set(
                 'DEAD AHEAD  /  EASY SOLO\n'
@@ -926,7 +950,8 @@ class App:
                 'The loadout is verified before gameplay.')
         if hardcore:
             self.strategy_warning.configure(
-                text=('Slot 4 profiles require native tower qualification.' if optional
+                text=('Optional placement requires surplus after the next verified core purchase.' if tower
+                      else 'Slot 4 profiles require native tower qualification.' if optional and not SLOT4_BY_LABEL
                       else 'Equip manually. The worker must verify regular Crook Boss before entering Hardcore.'),
                 fg=self.ROSE)
         else:
@@ -1001,6 +1026,16 @@ class App:
                 config=RunConfig('rotation',tuple(self.rotation_legs),repeat=self.repeat_rotation.get(),
                                  auto_recover=self.auto_recover.get(),
                                  manual_loadout_changes=self.manual_rotation.get())
+                started=self.controller.start_configuration(config,cancelled=cancelled,
+                                                            preference_path=self.run_preference_path)
+            elif self.strategy.get()==XP_STRATEGY_LABEL and SLOT4_BY_LABEL:
+                tower=SLOT4_BY_LABEL.get(self.slot4.get())
+                if tower is None:
+                    raise ValueError('Choose a qualified slot-4 tower.')
+                profile=PROFILES_BY_LABEL[XP_STRATEGY_LABEL]
+                leg=LegConfig(profile.key,profile.revision,optional_tower_key=tower.key,
+                              optional_tower_revision=tower.revision,objective='gems')
+                config=RunConfig('single',(leg,),auto_recover=self.auto_recover.get())
                 started=self.controller.start_configuration(config,cancelled=cancelled,
                                                             preference_path=self.run_preference_path)
             else:
@@ -1111,8 +1146,12 @@ class App:
         states = run_control_states(
             running, stopping=self.controller.stop_requested,
             finish_requested=finish_requested)
-        can_start = (bool(self.rotation_legs) if selected_rotation else
-                     STRATEGIES.get(selected_label) not in (None, PLAN_V2_XP_ID))
+        if selected_rotation:
+            can_start = bool(self.rotation_legs)
+        elif selected_label == XP_STRATEGY_LABEL:
+            can_start = self.slot4.get() in SLOT4_BY_LABEL
+        else:
+            can_start = selected_label in PROFILES_BY_LABEL
         if waiting_loadout and not finish_requested:
             self.start_button.configure(text='Continue in Roblox  ·  F1')
             self._set_button(self.start_button, 'disabled', primary=True)
@@ -1122,6 +1161,7 @@ class App:
         self._set_button(self.stop_button, states.stop)
         self._set_button(self.stop_after_button, states.stop_after_match)
         self.selector.configure(state=states.strategy)
+        self.slot4_selector.configure(state=states.strategy)
         self.recover_toggle.configure(state=states.recovery)
         self.single_mode_button.configure(state=states.recovery)
         for control,idle_state in self.rotation_edit_controls:

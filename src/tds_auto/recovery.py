@@ -424,7 +424,7 @@ def restart_client(control,platform,report,*,locate=locate_client,close=close_cl
 
 def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_client,max_recoveries=3,
               idle_lobby_seconds=0,initial_expected=None,strategy_id='golden_scout',auto_equip=False,
-              strategy_profile=None,rotation=None):
+              strategy_profile=None,rotation=None,optional_tower_profile=None):
     from .hardcore_plan_v2 import is_hardcore_v2
 
     hardcore=is_hardcore_v2(strategy_id)
@@ -456,7 +456,7 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
         active_strategy=active_profile.engine_id if rotation is not None else strategy_id
         session=Session(driver,path,active_path,control=control,totals=totals,
                         strategy_id=active_strategy,auto_equip=auto_equip,strategy_profile=active_profile,
-                        rotation=rotation)
+                        rotation=rotation,optional_tower_profile=optional_tower_profile)
         idle_pending=(idle_lobby_seconds and not context.get('idle_lobby_monitor_completed')
                       and not context.get('idle_lobby_disconnect_confirmed'))
         return session.run(continuous=True,idle_lobby_seconds=idle_lobby_seconds if idle_pending else 0)
