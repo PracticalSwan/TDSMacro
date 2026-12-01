@@ -1,5 +1,19 @@
 # Bugs found — active TDS Macro defect register
 
+## December 1 ICT — native Time Scale follow-up
+
+### BUG-043 — direct frozen engine launch can inherit unusable console streams
+
+A direct PowerShell launch of the windowed frozen executable stopped during preparation with `OSError(22)` and an unhandled-exception window. The durable stopped status existed, but no final result file was written. The same executable and engine arguments completed preparation with explicit stdout/stderr redirection. The frozen engine now always uses its existing private per-run log path. This keeps GUI-owned worker logging in the same file and avoids relying on non-null inherited console objects. A regression with broken non-null streams failed before the correction and passes afterward. Exact frozen native verification of this correction remains pending.
+
+### BUG-042 — exact-minute result duration reads the zero as a letter
+
+The early-2× trial visibly won at wave 20 with 450 Coins and `4m 0s`, but every normal and scaled OCR view read `4m Os`. The duration parser still rejects that text. A separate complete native `0s` lettering template plus two exact minute-only reads now verifies 240 seconds. Missing zero, seconds suffix or minute text remains rejected. The native duration fixture failed before the correction. The complete saved receipt now reads as Golden Victory, wave 20, 240 seconds and 450 Coins. The trial confirmed only 41/50 actions and remains uncredited.
+
+### BUG-041 — the unhovered 2× button background defeats raw speed matching
+
+The first combined ticket/gameplay trial confirmed one ticket input and observed 2× twice, then stopped safely after three strategy actions because speed became unreadable. Its saved frame still shows the complete ×2 label. The raw grayscale match scored 0.9662 against the hovered reference, below the existing 0.97 threshold. Matching bright neutral lettering instead scores 0.9906 on that frame, retains the threshold and distinguishes the decimal in 1.5×. A sanitized native label fixture failed before the correction and passes afterward. Missing digits, changed speed and missing prompt controls remain rejected. Full 2× native strategy qualification remains open.
+
 ## December 1 ICT — native quote and placement follow-up
 
 ### BUG-040 — an inventory shadow can obscure the Crook Boss Skins heading
@@ -8,7 +22,7 @@ The first supervised slot-4 Scout trial stopped in the lobby. The exact `Return`
 
 ### BUG-039 — Hardcore late Crook Boss selection can leave its panel closed
 
-The frozen three-tower run confirmed 69 actions and stopped at wave 24 before the C2 level-3 upgrade. C2 level 2 was already confirmed at wave 15. The stop frame shows 18 towers, no open panel and a readable owned Crook Boss hover at the pinned C2 point. The log contains no selection-retry event. The existing single non-spending retry now allows up to six observations to obtain two consecutive closed-panel and exact owned-hover reads. The first different or readable panel still stops the action, and purchases still require the full quote and postcondition guards. The later wave-28 receipt showed 127 Gems and earned no credit. Fresh native verification of the selection correction is pending.
+The frozen three-tower run confirmed 69 actions and stopped at wave 24 before the C2 level-3 upgrade. C2 level 2 was already confirmed at wave 15. The stop frame shows 18 towers, no open panel and a readable owned Crook Boss hover at the pinned C2 point. The log contains no selection-retry event. The existing single non-spending retry now allows up to six observations to obtain two consecutive closed-panel and exact owned-hover reads. The first different or readable panel still stops the action, and purchases still require the full quote and postcondition guards. The later wave-28 receipt showed 127 Gems and earned no credit. The exact `1af07db` frozen follow-up completed the C2 level-3 upgrade at wave 24 for $14,000, all 75 actions and a wave-30 receipt with 137 displayed Gems. Replay qualification remains open.
 
 ### BUG-038 — Start button disabled for the supported three-tower Hardcore profile
 

@@ -1143,6 +1143,7 @@ class SessionTests(unittest.TestCase):
 
     def test_camera_change_during_pointer_motion_prevents_the_click(self):
         playback=object.__new__(Playback)
+        playback.expected_speed=None
         playback.driver=self.driver
         playback.frame=self.session.frame
         playback.observer=SimpleNamespace(observe=lambda frame:SimpleNamespace(state='in_match'))
@@ -1153,6 +1154,7 @@ class SessionTests(unittest.TestCase):
 
     def test_transient_unknown_before_a_click_is_reobserved_without_a_retry(self):
         playback=object.__new__(Playback)
+        playback.expected_speed=None
         playback.driver=self.driver
         playback.observer=SimpleNamespace(observe=lambda frame:SimpleNamespace(state=frame.info['state']))
         playback.camera=SimpleNamespace(check=lambda frame:True)
@@ -1625,6 +1627,7 @@ class SessionTests(unittest.TestCase):
 
     def test_camera_confidence_can_recover_before_one_click_without_repeating_it(self):
         playback=object.__new__(Playback);playback.driver=self.driver;playback.frame=self.session.frame
+        playback.expected_speed=None
         playback.observer=SimpleNamespace(observe=lambda frame:SimpleNamespace(state='in_match'))
         readings=iter([None,True]);playback.camera=SimpleNamespace(check=lambda frame:next(readings,True))
         self.driver.before_click=playback.click_gate
@@ -1823,6 +1826,8 @@ class SessionTests(unittest.TestCase):
         from tds_auto.run import Progress
         from tds_auto.strategy import Step
         playback=object.__new__(Playback)
+        playback.speed_activation=None
+        playback.expected_speed=None
         playback.driver=self.driver;playback.window=self.driver.expected
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
         playback.strategy=SimpleNamespace(steps=())

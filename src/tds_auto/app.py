@@ -1238,7 +1238,7 @@ def main(argv=None):
                     pass
             return 2
     if args and args[0] == '--engine':
-        if sys.stdout is None and '--output' in args:
+        if (getattr(sys,'frozen',False) or sys.stdout is None) and '--output' in args:
             output = Path(args[args.index('--output')+1])
             output.parent.mkdir(parents=True, exist_ok=True)
             sys.stdout = sys.stderr = (output.parent/f'{output.name}.log').open('a', encoding='utf-8')

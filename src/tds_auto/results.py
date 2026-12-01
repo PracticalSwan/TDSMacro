@@ -15,6 +15,12 @@ def parse_duration(text):
     return int(match[1] or 0)*60+int(match[2])
 
 
+@lru_cache(maxsize=1)
+def _zero_seconds_marker():
+    with Image.open(Path(__file__).resolve().parents[2]/'assets/ui_2191/result_zero_seconds.png') as image:
+        return ink(image)
+
+
 def read_duration(frame,ocr):
     # Right-aligned values change width. The wider crop can include the tail
     # of "Completed:"; tighter crops can lose glyph context. Require agreement
@@ -36,6 +42,15 @@ def read_duration(frame,ocr):
             (crop.width*scale,crop.height*scale),Image.Resampling.LANCZOS))))
     if scaled[0] is not None and scaled[0]==scaled[1] and (not valid or valid[0]==scaled[0]):
         return scaled[0]
+    # Native exact-minute receipt: OCR calls the zero an O in every scaled
+    # view. Independently require the complete native 0s glyphs, then two
+    # exact minute-only reads. Never substitute letters in arbitrary text.
+    if overlap(ink(frame.crop((1234,441,1257,460))),_zero_seconds_marker())>=.97:
+        minutes=[ocr.read(frame.crop(box)) for box in ((1203,438,1234,464),(1200,440,1234,463))]
+        if minutes[0]==minutes[1] and re.fullmatch(r'[0-9]{1,2}m',minutes[0],re.ASCII):
+            seconds=int(minutes[0][:-1])*60
+            if not valid or valid[0]==seconds:
+                return seconds
     return None
 
 

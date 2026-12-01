@@ -1,10 +1,10 @@
 # Development
 
-## Current maintainer storage policy (November 25)
+## Current maintainer storage policy
 
-Use a fresh isolated build destination, then retire verified obsolete frozen payloads after checking processes, references, Git status, unique files and every reparse point, including ignored .venv links. Unlink a junction itself before worktree removal; never recursively delete its target. Keep current install, last-good rollback, official artifact, private evidence and source history. Old dist evidence moved under ignored captures/maintenance/20261125/dist; consult private ledger. The released builder packages Golden 9, Golden 10 and Hardcore v2. [Consolidation plan](plans/2026-11-25-v1.0-legacy-consolidation.md) is not implementation authorization.
+Use a fresh isolated build destination, then retire verified obsolete frozen payloads after checking processes, references, Git status, unique files and every reparse point, including ignored .venv links. Unlink a junction itself before worktree removal; never recursively delete its target. Keep current install, last-good rollback, official artifact, private evidence and source history. Old dist evidence moved under ignored captures/maintenance/20261125/dist; consult private ledger. The v1 integration builder packages Golden 10 and Hardcore v2. Golden 9 is retired from the runnable package, with historical evidence retained. Follow the authorized [consolidation plan](plans/2026-11-25-v1.0-legacy-consolidation.md).
 
-**Published stable v0.5.5; local unpublished v0.5.6 candidate installed.** Review [current status](STATUS.md), [defect register](../BUGS_FOUND.md), [verification](verification.md) and [current roadmap](PLAN.md). Build into a fresh separate destination; keep the sole gameplay worker undisturbed. No v1.0 implementation without authorization.
+**Published stable v0.5.5; v1.0 implementation is authorized on v1-integration.** Candidates continue to report v0.5.6 until release acceptance. Review [current status](STATUS.md), [defect register](../BUGS_FOUND.md), [verification](verification.md) and [current roadmap](PLAN.md). Build into a fresh separate destination; keep the sole gameplay worker undisturbed.
 
 ## Historical engineering decisions and checkpoints
 

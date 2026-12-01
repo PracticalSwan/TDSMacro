@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0 integration in progress
+
+- Read the exact native one-ticket Time Scale confirmation and distinguish 1×, 1.5× and 2× labels. Add an optional activation boundary and continued speed checks to Golden playback. Two supervised consumptions and native 2× control readback are verified; full strategy and replay qualification are still required before enabling the GUI option.
+- Match the complete bright speed lettering across the observed hover/background change while retaining the recognition threshold and rejecting missing digits or changed speed (BUG-041).
+- Verify the native zero-seconds result suffix separately from two exact minute reads when OCR misreads `0` as `O`; retain strict duration parsing and missing-glyph rejection (BUG-042).
+- Send frozen engine output to the existing private run log even when inherited console streams are non-null and unusable (BUG-043).
+
 ## Unreleased v0.5.6
 - Local integration preview: recover a small seconds glyph in result duration via two exact scaled OCR reads with conflict rejection (BUG-032); include the two observed lower/right VIP keycap positions while retaining literal caption and stable-read gates (BUG-033). Source regressions and local frozen build verified; no new public release.
 - Carry canonical verified map names into voting after unique four-board recognition; fix two unnecessary Golden replay relaunches caused by OCR noise.

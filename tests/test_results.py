@@ -107,6 +107,20 @@ class ResultTests(unittest.TestCase):
         for text in ('8:04','8m 99s','-1s','unknown'):
             self.assertIsNone(parse_duration(text))
 
+    def test_native_zero_seconds_requires_the_complete_zero_and_seconds_glyphs(self):
+        from tds_auto.results import read_duration
+        from tds_auto.resources import LocalOCR
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/golden_duration_4m0s_roi.png') as crop:
+            frame.paste(crop,(1150,430))
+        ocr=LocalOCR()
+        self.assertIsNone(parse_duration('4m Os'))
+        self.assertEqual(read_duration(frame,ocr),240)
+        for box in ((1236,444,1245,457),(1247,444,1256,457),(1203,438,1234,464)):
+            obscured=frame.copy();obscured.paste('black',box)
+            with self.subTest(missing=box):
+                self.assertIsNone(read_duration(obscured,ocr))
+
     def test_current_victory_panel_requires_map_mode_wave_and_duration(self):
         with Image.open(ROOT/'tests/fixtures/result_victory_current_panel.png') as source:
             frame=source.copy()

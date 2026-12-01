@@ -17,7 +17,7 @@ from .resources import HudReader, hovered_scout_at
 from .results import ResultReader
 from .recording import LatestFrame,append_jsonl,write_json
 from .registry import GOLDEN_SCOUT_PROFILE, RETIRED_GOLDEN_SCOUT_MESSAGE, RETIRED_GOLDEN_SCOUT_PROFILE
-from .time_scale import GOLDEN_SPEED_BOX, read_normal_speed
+from .time_scale import GOLDEN_SPEED_BOX, read_normal_speed, read_golden_speed
 from .timing import READ_SECONDS, MATCH_START_SECONDS, RESULT_CONFIRM_SECONDS
 
 ROOT=Path(__file__).resolve().parents[2]
@@ -116,7 +116,8 @@ def reward_scroll_point(frame, location):
 
 class Playback:
     """One prepared match. Navigation and repeat policy belong to session.py."""
-    def __init__(self,profile_path,driver,output,notify=None,pause=None,full_evidence=True,latest_path=None):
+    def __init__(self,profile_path,driver,output,notify=None,pause=None,full_evidence=True,latest_path=None,
+                 speed_activation=None):
         self.profile_path=Path(profile_path)
         self.profile,self.strategy=load_golden_profile(profile_path)
         self.driver,self.window=driver,driver.expected
@@ -131,6 +132,12 @@ class Playback:
         self.preview_point=None
         self.notify=notify or (lambda data: print(json.dumps(data),flush=True))
         self.pause=pause or (lambda read: None)
+        self.speed_activation=speed_activation
+        self.expected_speed=None
+
+    def check_speed(self,frame):
+        if self.expected_speed is not None and read_golden_speed(frame)!=self.expected_speed:
+            raise StopRun('The requested Golden match speed changed or is unreadable.')
 
     def frame(self):
         self.driver.check()
@@ -206,6 +213,7 @@ class Playback:
     def read(self):
         frame=self.frame()
         state=self.finish_if_result(frame)
+        self.check_speed(frame)
         bar=read_hotbar(frame,slot=self.profile['slot'])
         hud=self.hud.read(frame)
         if type(hud.wave) is int:
@@ -225,6 +233,7 @@ class Playback:
         while True:
             frame=self.frame()
             state=self.finish_if_result(frame)
+            self.check_speed(frame)
             if state=='unknown' and time.monotonic()<deadline:
                 self.driver.wait(.15)  # Observe a HUD animation; no click retry.
                 continue
@@ -249,11 +258,17 @@ class Playback:
         if self.hud.read(initial).tower_count!=progress.count:
             raise StopRun('Live tower count differs from confirmed progress.')
         speed_scale = 1 if read_normal_speed(initial, GOLDEN_SPEED_BOX) else None
+        if self.speed_activation is not None:
+            if speed_scale!=1:
+                raise StopRun('Ticket activation requires a fresh verified 1x match.')
+            self.expected_speed=1
+        speed_pending=self.speed_activation is not None
         self.save_evidence(initial,'initial.png')
         def hover_selection(point):
             frame=self.frame()
             if self.finish_if_result(frame) not in {'match_ready','in_match'} or not self.camera.check(frame):
                 return False
+            self.check_speed(frame)
             return hovered_scout_at(frame,point,self.hud.ocr)
         runner=MatchRunner(self.driver,self.read,slot=1,hover_check=hover_selection,
                            selection_event=lambda **event: append_jsonl(self.output/'selection.jsonl',event))
@@ -268,6 +283,7 @@ class Playback:
                          'count':current.count,'levels':current.levels,'wave':getattr(self,'last_wave',None),
                          'speed_scale':speed_scale})
         def before(step,current):
+            nonlocal speed_pending,speed_scale
             self.pause(self.read)
             self.preview_point=self.camera.map_point(step.args[:2]) if step.operation=='SpawnTower' else None
             shot=runner.checked()
@@ -282,9 +298,22 @@ class Playback:
                     self.driver.check()
                     active=self.frame()
                     if self.observer.observe(active).state=='in_match' and self.hud.read(active).wave is not None:
-                        return
+                        break
                     self.driver.wait(.2)
-                raise StopRun('Active-match HUD not confirmed after Ready.')
+                else:
+                    raise StopRun('Active-match HUD not confirmed after Ready.')
+                if not speed_pending:
+                    return
+                shot=runner.checked()
+            # Early native 2x completed the match before the guarded 50-action
+            # sequence. Establish the eight level-3 core Scouts first.
+            if speed_pending and current.next_step>=32 and shot.state=='in_match' and shot.hud.wave is not None:
+                speed_pending=False
+                speed_scale=self.speed_activation(self)
+                if speed_scale not in (1,2):
+                    raise StopRun('Ticket activation did not confirm a supported Golden speed.')
+                self.expected_speed=speed_scale
+                self.check_speed(self.frame())
         save(progress)
         diagnostic_error=None;diagnostic_error_kind=None
         try:

@@ -13,6 +13,59 @@ from tds_auto import time_scale
 
 
 class TimeScaleTests(unittest.TestCase):
+    def test_native_two_x_remains_readable_after_the_pointer_leaves_the_control(self):
+        frame = Image.new('RGB', (1920, 991))
+        with Image.open(ROOT/'tests/fixtures/golden_speed_two_unhovered_roi.png') as label:
+            frame.paste(label, (543, 949))
+        self.assertEqual(time_scale.read_golden_speed(frame), 2)
+
+    def test_playback_rejects_a_changed_or_unreadable_activated_speed(self):
+        from tds_auto.control import StopRun
+        from tds_auto.run import Playback
+
+        playback = Playback.__new__(Playback)
+        playback.expected_speed = 2
+        frame = Image.new('RGB', (1920, 991))
+        with Image.open(ROOT/'assets/ui_2191/golden_speed_two.png') as label:
+            frame.paste(label, (543, 949))
+        playback.check_speed(frame)
+        for name in ('one_half', None):
+            changed = Image.new('RGB', (1920, 991))
+            if name:
+                with Image.open(ROOT/'assets/ui_2191'/f'golden_speed_{name}.png') as label:
+                    changed.paste(label, (543, 949))
+            with self.subTest(speed=name), self.assertRaises(StopRun):
+                playback.check_speed(changed)
+
+    def test_native_golden_speed_labels_distinguish_one_half_and_two(self):
+        for speed,name in ((1.5,'one_half'),(2,'two')):
+            with self.subTest(speed=speed):
+                frame=Image.new('RGB',(1920,991))
+                with Image.open(ROOT/'assets/ui_2191'/f'golden_speed_{name}.png') as label:
+                    frame.paste(label,(543,949))
+                self.assertEqual(time_scale.read_golden_speed(frame),speed)
+                self.assertFalse(time_scale.golden_speed_unlocked(frame))
+                frame.putpixel((543,931),(36,130,55))
+                self.assertTrue(time_scale.golden_speed_unlocked(frame))
+                frame.paste('black',(558,950,590,981))
+                self.assertIsNone(time_scale.read_golden_speed(frame))
+
+    def test_native_ticket_confirmation_requires_exact_cost_balance_and_both_controls(self):
+        from PIL import ImageDraw
+        from tds_auto.resources import LocalOCR
+
+        frame = Image.new('RGB', (1920, 991))
+        with Image.open(ROOT/'tests/fixtures/golden_timescale_confirmation_roi.png') as crop:
+            frame.paste(crop, (768, 340))
+        ocr = LocalOCR()
+        prompt = time_scale.read_ticket_prompt(frame, ocr)
+        self.assertEqual(prompt, time_scale.TicketPrompt(160, (956, 613), (956, 678)))
+        for box in ((793,434,1119,490), (788,488,1126,576), (844,584,1055,643), (849,646,1056,705)):
+            with self.subTest(missing=box):
+                obscured = frame.copy()
+                ImageDraw.Draw(obscured).rectangle(box, fill='black')
+                self.assertIsNone(time_scale.read_ticket_prompt(obscured, ocr))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

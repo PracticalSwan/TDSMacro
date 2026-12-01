@@ -26,8 +26,41 @@ class EfficiencyTests(unittest.TestCase):
         directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
         self.path=Path(directory.name)
 
+    def test_speed_activation_waits_for_core_defense_then_runs_once_in_the_active_match(self):
+        platform=FakeOS();playback=Playback.__new__(Playback)
+        playback.expected_speed=None
+        playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
+        playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
+        playback.strategy=SimpleNamespace(steps=(Step('SpawnTower',(855,330,1,1)),))
+        playback.output=self.path;playback.full_evidence=False
+        playback.recording=SimpleNamespace(flush=lambda:None)
+        frame=Image.new('RGB',(1920,991));playback.frame=lambda:frame
+        playback.observer=SimpleNamespace(observe=lambda f:SimpleNamespace(state='in_match'))
+        playback.hud=SimpleNamespace(read=lambda f:Hud(500,0,None,None,None,1))
+        playback.camera=SimpleNamespace(bind=lambda f:True,map_point=lambda p:p,check=lambda f:True)
+        playback.pause=lambda read:None;playback.notify=lambda data:None
+        playback.read=lambda:Snapshot('in_match',Hud(500,0,None,None,None,1),True)
+        calls=[]
+        playback.speed_activation=lambda current:calls.append(current) or 2
+
+        def sequence(strategy,runner,progress,map_point,operations,before,save):
+            before(strategy.steps[0],progress)
+            self.assertEqual(calls,[],'Early waves retain 1x while core defense is built.')
+            core=Progress(32,8,{tower:3 for tower in range(1,9)})
+            before(strategy.steps[0],core)
+            before(strategy.steps[0],core)
+
+        with patch('tds_auto.run.run_sequence',side_effect=sequence), \
+                patch('tds_auto.run.read_normal_speed',return_value=True), \
+                patch('tds_auto.run.read_golden_speed',return_value=2):
+            result=playback.play(start_waves=True)
+        self.assertEqual(calls,[playback])
+        self.assertEqual((playback.expected_speed,result['speed_scale']),(2,2))
+        self.assertEqual(platform.events,[])
+
     def test_one_frame_is_classified_once_and_still_returns_its_live_state(self):
         playback=Playback.__new__(Playback);playback.observer=Observer()
+        playback.expected_speed=None
         with Image.open(ROOT/'tests/fixtures/in_match.png') as image:frame=image.copy()
         playback.frame=lambda:frame;playback.profile={'slot':1};playback.preview_point=None
         playback.camera=SimpleNamespace(check=lambda f:True)
@@ -43,6 +76,8 @@ class EfficiencyTests(unittest.TestCase):
 
     def test_result_wait_does_not_discard_a_measured_camera_failure(self):
         platform=FakeOS();playback=Playback.__new__(Playback)
+        playback.speed_activation=None
+        playback.expected_speed=None
         playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
         playback.strategy=SimpleNamespace(steps=(Step('SpawnTower',(855,330,1,1)),))
@@ -84,6 +119,8 @@ class EfficiencyTests(unittest.TestCase):
 
     def test_failed_final_png_does_not_erase_a_confirmed_victory(self):
         platform=FakeOS();playback=Playback.__new__(Playback)
+        playback.speed_activation=None
+        playback.expected_speed=None
         playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
         playback.strategy=SimpleNamespace(steps=(Step('SpawnTower',(855,330,1,1)),))
@@ -126,6 +163,8 @@ class EfficiencyTests(unittest.TestCase):
 
     def test_progress_checkpoint_write_failure_is_a_protected_storage_stop(self):
         platform=FakeOS();playback=Playback.__new__(Playback)
+        playback.speed_activation=None
+        playback.expected_speed=None
         playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
         playback.strategy=SimpleNamespace(steps=());playback.output=self.path;playback.full_evidence=False

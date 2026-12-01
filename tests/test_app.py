@@ -63,6 +63,31 @@ class AppTests(unittest.TestCase):
         self.assertIs(calls[0][1]['file'],sys.stderr)
         self.assertTrue(calls[0][1]['all_threads'])
 
+    def test_frozen_engine_uses_its_private_log_even_with_non_null_broken_console_streams(self):
+        from tds_auto.app import main
+
+        class BrokenStream:
+            def write(self,text):raise OSError(22,'Invalid argument')
+            def flush(self):raise OSError(22,'Invalid argument')
+
+        output=self.root/'direct-engine'
+        opened=[]
+        def engine(args):
+            opened.append(sys.stdout)
+            self.assertIs(sys.stdout,sys.stderr)
+            print('engine dispatched',flush=True)
+            return 0
+        try:
+            with patch.object(sys,'frozen',True,create=True), \
+                    patch.object(sys,'stdout',BrokenStream()), \
+                    patch.object(sys,'stderr',BrokenStream()), \
+                    patch('faulthandler.enable'),patch('tds_auto.session.main',side_effect=engine):
+                self.assertEqual(main(['--engine','start','--output',str(output)]),0)
+        finally:
+            for stream in opened:
+                if not isinstance(stream,BrokenStream):stream.close()
+        self.assertEqual((self.root/'direct-engine.log').read_text(encoding='utf-8'),'engine dispatched\n')
+
     def test_refresh_button_hover_and_keyboard_focus_without_tk(self):
         from tds_auto.app import App
         class Button:

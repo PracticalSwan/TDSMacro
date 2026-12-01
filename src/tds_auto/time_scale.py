@@ -8,8 +8,10 @@ import re
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
+from .loadout import exact_caption_point
+from .observer import ink
 from .registry import ROOT, STRATEGY_PROFILES
 
 _MATCH_ID = re.compile(r'[A-Za-z0-9_-]{1,128}\Z', re.ASCII)
@@ -29,6 +31,62 @@ def read_normal_speed(frame, box):
         return False
     label = np.asarray(frame.crop(box).convert('L'))
     return bool(cv2.matchTemplate(label, _normal_speed_marker(), cv2.TM_CCOEFF_NORMED)[0, 0] >= .97)
+
+
+@lru_cache(maxsize=1)
+def _golden_speed_labels():
+    labels = []
+    for speed, name in ((1.5, 'one_half'), (2, 'two')):
+        with Image.open(ROOT/'assets/ui_2191'/f'golden_speed_{name}.png') as image:
+            labels.append((speed, np.asarray(ink(image))))
+    return labels
+
+
+def read_golden_speed(frame):
+    """Recognize the complete native speed label, including the decimal at 1.5x."""
+    if read_normal_speed(frame, GOLDEN_SPEED_BOX):
+        return 1
+    if frame.size != (1920, 991):
+        return None
+    actual = np.asarray(ink(frame.crop((543, 949, 606, 981))))
+    matches = [speed for speed, label in _golden_speed_labels()
+               if cv2.matchTemplate(actual, label, cv2.TM_CCOEFF_NORMED)[0,0] >= .97]
+    return matches[0] if len(matches) == 1 else None
+
+
+def golden_speed_unlocked(frame):
+    """Require the native green control fill alongside a recognized speed label."""
+    if read_golden_speed(frame) is None:
+        return False
+    r, g, b = frame.convert('RGB').getpixel((543, 931))
+    return g > 100 and g > r*1.5 and g > b*1.15
+
+
+@dataclass(frozen=True)
+class TicketPrompt:
+    balance: int
+    confirm: tuple[int, int]
+    cancel: tuple[int, int]
+
+
+def read_ticket_prompt(frame, ocr):
+    """Read the native one-ticket confirmation, including its exact balance."""
+    if frame.size != (1920, 991):
+        return None
+    if exact_caption_point(frame, (793, 434, 1119, 490), 'unlock time scale', ocr) is None:
+        return None
+    body = frame.crop((788, 488, 1126, 576)).convert('RGB')
+    readings = [' '.join(ocr.read(sample).casefold().split())
+                for sample in (body, ImageOps.invert(body))]
+    if readings[0] != readings[1]:
+        return None
+    match = re.fullmatch(r'do you want to unlock the time scale for 1 timescale ticket\? '
+                         r'you have ([0-9]{1,6}) tickets left\.', readings[0], re.ASCII)
+    confirm = exact_caption_point(frame, (844, 584, 1055, 643), 'confirm', ocr)
+    cancel = exact_caption_point(frame, (849, 646, 1056, 705), 'cancel', ocr)
+    if match is None or confirm is None or cancel is None:
+        return None
+    return TicketPrompt(int(match.group(1)), confirm, cancel)
 
 
 @dataclass(frozen=True)
