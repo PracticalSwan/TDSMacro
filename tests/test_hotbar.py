@@ -16,7 +16,7 @@ class HotbarTests(unittest.TestCase):
         from tds_auto.hotbar import Hotbar, read_hotbar
 
         for name in ('golden_ready_quote_roi.png', 'golden_prepared_quote_roi.png',
-                     'golden_live_border_quote_roi.png'):
+                     'golden_live_border_quote_roi.png', 'golden_live_border_baseline_quote_roi.png'):
             with self.subTest(name=name):
                 frame = Image.new('RGB', (1920, 991))
                 with Image.open(ROOT / 'tests/fixtures' / name) as crop:

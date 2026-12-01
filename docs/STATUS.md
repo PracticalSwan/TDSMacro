@@ -8,6 +8,8 @@ The exact `0ba0d41` dashboard launched a manually equipped Hardcore Gems 3 run. 
 
 The Equipped filter lists tower identities by class with no numbered slot readback. Preset writes and automatic mixed rotation still require positive ordered lobby slot and perk evidence. The opt-in manual rotation fallback has local integration coverage in both directions. The Items tab showed 153 owned Time Scale Tickets. Cost, activation and spend verification remain open.
 
+An overnight frozen `0ba0d41` run credited two Golden victories before the recovery budget exhausted. The source reader now reads the exact $250 price from the final frame of each of the seven attempts. The preceding hosted run rejected a regression fixture whose original glow had become readable. The updated test preserves the unreadable-to-stable preflight check and separately expects the now-readable glow to pass.
+
 ## November 30 evening ICT — v1 integration checkpoint
 
 Golden Scout 9 has been removed from the current strategy registry, GUI, CLI, worker defaults, package list and dedicated tests. Saved retired selections require an explicit new choice. The Golden Scout 10 tests use the current pinned profile and retain guarded camera and E-key actions. The installed six-tab preview recorded 53 verified 50-action Golden Scout 10 victories and 23,850 displayed Coins before the owner stopped it for Hardcore qualification.

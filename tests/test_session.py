@@ -877,11 +877,16 @@ class SessionTests(unittest.TestCase):
                 image.paste(crop, (550, 940))
             image.info['state'] = 'map_vote'
             return image
-        early = vote_frame('golden_vote_hotbar_glow_roi.png')
+        early = vote_frame('golden_vote_hotbar_settled_roi.png')
+        # The native glow frame is now readable when three quotes agree and
+        # the glow covers no green digits. Model an actual unreadable seed.
+        ImageDraw.Draw(early).rectangle((730, 944, 799, 974), fill='black')
         settled = vote_frame('golden_vote_hotbar_settled_roi.png')
+        glow = vote_frame('golden_vote_hotbar_glow_roi.png')
         snapshots = iter([early, settled, early, settled, settled])
         self.session.frame = lambda: next(snapshots) if self.state == 'map_vote' else frame
         self.assertEqual(read_hotbar(early), Hotbar(False))
+        self.assertEqual(read_hotbar(glow), Hotbar(True, 250))
         self.assertEqual(read_hotbar(settled), Hotbar(True, 250))
         self.session.preflight()
         self.assertEqual(transitions, ['open_inventory', 'scout_details', 'close_inventory', 'easy', 'solo'])

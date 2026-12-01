@@ -39,6 +39,8 @@ def read_hotbar(frame,slot=1):
             full_height = ocr.read(frame.crop((730, 944, 788, 974)))
             tight = frame.crop((733, 947, 790, 973)).convert('RGB')
             inverted = ocr.read(ImageOps.invert(tight))
+            if not full_height.startswith('$') or parse_cash(full_height) is None:
+                full_height = ocr.read(frame.crop((730, 946, 788, 973)))
             if full_height == inverted and full_height.startswith('$'):
                 quote = parse_cash(full_height)
                 if quote is not None and all(value in (None, quote) for value in parsed):
