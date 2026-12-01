@@ -1486,7 +1486,7 @@ class SessionTests(unittest.TestCase):
         self.assertTrue((self.session.output/'hardcore_solo_confirmed.png').exists())
 
     def test_hardcore_auto_equip_unavailable_without_any_input(self):
-        from tds_auto.hardcore_plan import PLAN_ID
+        from tds_auto.hardcore_plan_v2 import PLAN_ID
         output=self.path/'hardcore_search_gate'
         output.mkdir()
         session=Session(self.driver,output,now=self.platform.now,strategy_id=PLAN_ID,auto_equip=True)
