@@ -2,7 +2,7 @@
 
 ## December 1 ICT — integration and native follow-up
 
-Windows checks passed on `0ba0d41` with 788 tests across 47 suites. The staged artifact contains 433 files and passed its Tcl, OCR and pinned strategy self-check. The preceding exact `576e6d0` dashboard credited one native Golden Scout 10 victory at verified 1× and displayed 450 Coins. It stopped on the receipt at the requested boundary with zero recoveries. The Desktop shortcut still points to the earlier preview. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46476866816)
+Windows checks passed on `ab6c256` with 795 tests across 47 suites and zero skips. The staged artifact contains 433 files and passed its Tcl, OCR and pinned strategy self-check. The morning source run credited a Golden Scout 10 victory at verified 1× after one guarded recovery. The previous exact `576e6d0` dashboard also credited a full Golden Scout 10 victory. The Desktop shortcut still points to the earlier preview. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46561343796)
 
 The exact `1af07db` dashboard completed a manually equipped Hardcore Gems 3 run: all 75 actions, 18 verified final levels and 137 displayed Gems on a natural wave-30 defeat. It confirmed the $14,000 C2 upgrade at wave 24 and stopped on the verified receipt at the requested boundary. The `0ba0d41` wave-24 stop remains uncredited. Slot-4 play remains unqualified.
 
