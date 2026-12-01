@@ -8,6 +8,8 @@
 - Verify the native zero-seconds result suffix separately from two exact minute reads when OCR misreads `0` as `O`; retain strict duration parsing and missing-glyph rejection (BUG-042).
 - Send frozen engine output to the existing private run log even when inherited console streams are non-null and unusable (BUG-043).
 
+- Keep exact owned-Scout hover recognition when the native tooltip border creates an extra OCR word; require both narrower contrast views to read the full owner/name before selection (BUG-044).
+
 ## Unreleased v0.5.6
 - Local integration preview: recover a small seconds glyph in result duration via two exact scaled OCR reads with conflict rejection (BUG-032); include the two observed lower/right VIP keycap positions while retaining literal caption and stable-read gates (BUG-033). Source regressions and local frozen build verified; no new public release.
 - Carry canonical verified map names into voting after unique four-board recognition; fix two unnecessary Golden replay relaunches caused by OCR noise.

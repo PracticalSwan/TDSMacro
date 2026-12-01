@@ -135,8 +135,19 @@ def hovered_scout_at(frame, point, ocr=None):
     box = (max(0, x + 10), max(0, y - 85), min(1920, x + 225), min(991, y + 35))
     if box[0] >= box[2] or box[1] >= box[3]:
         return False
-    text = (ocr or LocalOCR()).read(frame.crop(box)).casefold()
-    return bool(re.search(r'\byour\s+tower\s+scout\b', text))
+    reader = ocr or LocalOCR()
+    pattern = r'\byour\s+tower\s+scout\b'
+    if re.search(pattern, reader.read(frame.crop(box)).casefold()):
+        return True
+    # The native tooltip's left border can OCR as an extra I between the
+    # owner and name. Exclude only that border and require both polarities
+    # to read the exact owner/name; never repair or discard OCR words.
+    inner_box = (box[0] + 6, box[1], box[2], box[3])
+    if inner_box[0] >= inner_box[2]:
+        return False
+    inner = frame.crop(inner_box).convert('RGB')
+    return all(re.search(pattern, reader.read(view).casefold())
+               for view in (inner, ImageOps.invert(inner)))
 
 
 @dataclass(frozen=True)

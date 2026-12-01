@@ -1,5 +1,11 @@
 # Bugs found — active TDS Macro defect register
 
+## December 2 ICT — Golden owned-hover verification
+
+### BUG-044 — tooltip border becomes an extra OCR word before Scout
+
+The first instrumented optimized Golden run stopped safely at 28/50 actions before a selection click at `(1035,325)`. Its unchanged camera verified, but the local tooltip crop read `Your Tower I Scout I`; the left border became the intervening `I`. A six-pixel narrower crop reads the exact owner and Scout name in both normal and inverted views. The reader retains its original exact-text path and accepts the narrower fallback only when both views contain that same exact owner/name sequence. It does not repair OCR words or change input, selection, camera or purchase guards. The sanitized native tooltip regression failed before the change; owner-erased, name-erased and wrong-target controls remain rejected. All 57 resource, match and Golden runtime tests passed. The GUI's existing recovery reached a fresh match after the original stop; that attempt was then safely stopped at 12/50 to apply this correction. Neither partial attempt earned credit. A fresh full match and replay remain the native acceptance gate.
+
 ## December 1 ICT — native Time Scale follow-up
 
 ### BUG-043 — direct frozen engine launch can inherit unusable console streams

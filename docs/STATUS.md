@@ -1,4 +1,10 @@
-# Current project status - December 1, 2026 (Asia/Bangkok)
+# Current project status - December 2, 2026 (Asia/Bangkok)
+
+## December 2 ICT — hover correction and post-change qualification
+
+The optimized `bbd9f34` candidate passed hosted Windows checks: 805 tests across 47 suites with zero skips. The staged 436-file package passed its private/retired-path scan and frozen Tcl/OCR/strategy self-check; its direct frozen preparation completed in 103.2 seconds. The standard Desktop installation and rollback remain unchanged. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46638895536)
+
+The source GUI's first instrumented optimized attempt stopped at 28/50 because a tooltip border became an extra OCR word before Scout (BUG-044). Bounded recovery reached a fresh match. That attempt was safely stopped before applying a narrow exact-text fallback, which passes the native saved-frame regression and 57 focused resource/runtime tests. Full post-change native performance and replay acceptance are still pending. Automatic switching still requires positive ordered five-slot and perk lobby evidence; no test presets have been saved.
 
 ## December 1 ICT — integration and native follow-up
 

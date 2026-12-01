@@ -1,5 +1,13 @@
 # Verification
 
+## December 2 ICT — optimized package and native owned-hover regression
+
+Exact source `bbd9f34be25a43656433716589ec2f3743c2adce` passed hosted Windows CI with 805 tests across 47 suites and zero skips. Its 436-file staged artifact contained no private or retired runnable paths and passed the frozen strategy/OCR/Tcl self-check. Executable SHA-256 is `5597ce3ece92e0310a203322b387f9ee1ab5264d59d8516424732d9a6b045eb7`. Direct frozen prepare completed in 103.2 seconds. This is staged candidate evidence, not an installation or public release. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46638895536)
+
+The optimized source GUI's first instrumented attempt stopped before selection at 28/50 actions when the native tooltip border OCR produced `Your Tower I Scout I`. The pinned camera still verified on that frame. A regression using only the sanitized tooltip crop failed before the correction and passes afterward. Its missing-owner, missing-name and wrong-target controls all reject. The correction preserves the original exact-text path and requires two exact owner/name reads from normal and inverted narrower crops for the fallback. All 57 resource, match and Golden runtime tests passed in 5.437 seconds. Native full-match/replay qualification of this correction is pending.
+
+The partial attempt recorded snapshot p50/p95 of 295.67/501.60 ms and camera-check p50/p95 of 99.86/179.25 ms. It ended at 28 actions after 214.04 seconds, so these partial-run numbers do not establish complete-strategy latency or reliability improvement. Existing guarded recovery then reached a fresh match; a deliberate safe stop at 12/50 allowed the source correction. Both attempts remain uncredited.
+
 ## December 1 ICT — measured recognition and action-read optimization
 
 One instrumented 1× Golden Scout 10 run on source `301a872` completed all 50 actions, ten level-4 Scouts, 40 E upgrades and a wave-20 Victory with 450 displayed Coins. The receipt showed 439 seconds; playback wall time was 466.19 seconds and Python process CPU time 758.47 seconds. Instrumentation and profiling overhead are included. The run captured 614 frames, made 489 full snapshots and 6,384 OCR text reads. Snapshot p50/p95 was 651.58/908.17 ms; camera checks were 203.77/280.02 ms. Cumulative UI observation time was 104.54 seconds and camera-check time 115.01 seconds; nested timings must not be added together.

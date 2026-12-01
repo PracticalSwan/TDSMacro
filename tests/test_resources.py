@@ -131,6 +131,19 @@ class ResourceTests(unittest.TestCase):
         self.assertFalse(resources.hovered_scout_at(frame,(1020,328)))
         self.assertFalse(resources.hovered_scout_at(frame,(1800,300)))
 
+    def test_native_hover_border_cannot_hide_the_exact_owner_and_scout_text(self):
+        from tds_auto.resources import LocalOCR,hovered_scout_at
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/golden_owned_hover_border_roi.png') as crop:
+            frame.paste(crop,(1045,240))
+        ocr=LocalOCR()
+        self.assertTrue(hovered_scout_at(frame,(1035,325),ocr))
+        for box in ((1045,250,1200,290),(1054,294,1125,330)):
+            obscured=frame.copy();obscured.paste('black',box)
+            with self.subTest(missing=box):
+                self.assertFalse(hovered_scout_at(obscured,(1035,325),ocr))
+        self.assertFalse(hovered_scout_at(frame,(500,500),ocr))
+
     def test_unreadable_hud_does_not_invent_resources(self):
         result = HudReader().read(Image.new("RGB", (1920, 991)))
         self.assertIsNone(result.cash)
