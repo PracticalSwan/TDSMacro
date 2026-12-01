@@ -17,6 +17,39 @@ class ObserverTests(unittest.TestCase):
         self.assertIsNotNone(Observer, "visual observer is not implemented")
         self.observer = Observer(ROOT / "assets" / "ui_2191" / "manifest.json")
 
+    def test_each_current_frame_masks_each_region_once_across_template_alternatives(self):
+        from unittest.mock import patch
+        from tds_auto.observer import ink
+
+        unique={(box,colored) for anchors in self.observer.anchors.values()
+                for boxes,templates,colored in anchors for box in boxes}
+        # More alternatives must not repeat pixel transforms for the same ROI.
+        for anchors in self.observer.anchors.values():
+            for boxes,templates,colored in anchors:
+                templates.append(templates[0])
+        with Image.open(ROOT/'tests/fixtures/in_match.png') as source:
+            frame=source.copy()
+        with patch.object(self.observer,'result_location',return_value=None), \
+                patch('tds_auto.observer.ink',wraps=ink) as transform:
+            self.assertEqual(self.observer.observe(frame).state,'in_match')
+            self.assertEqual(transform.call_count,len(unique))
+            self.assertEqual(self.observer.observe(Image.new('RGB',frame.size)).state,'unknown')
+            self.assertEqual(transform.call_count,2*len(unique),'A new frame requires fresh masks.')
+
+    def test_mask_lookup_tables_preserve_every_channel_threshold(self):
+        from tds_auto.observer import ink
+
+        colors=[(value,value,value) for value in range(256)]
+        colors += [(red,green,blue) for red in (180,181,205,206,240,255)
+                   for green in range(max(0,red-36),min(256,red+37))
+                   for blue in (max(0,red-35),max(0,red-34),red)]
+        image=Image.new('RGB',(len(colors),1));image.putdata(colors)
+        gray=list(image.convert('L').get_flattened_data())
+        expected=bytes(255 if abs(r-g)<35 and abs(r-b)<35 and light>205 else 0
+                       for (r,g,b),light in zip(colors,gray))
+        self.assertEqual(ink(image).tobytes(),expected)
+        self.assertEqual(ink(image,True).tobytes(),bytes(255 if max(color)>180 else 0 for color in colors))
+
     def test_encountered_states_on_independent_sanitized_frames(self):
         for name in ("lobby", "play_menu", "survival_menu", "squad_easy", "map_vote", "settings", "inventory_scout", "loading", "vip_maps", "match_ready", "in_match", "defeat", "disconnect", "victory", "login_rewards"):
             with self.subTest(name=name):

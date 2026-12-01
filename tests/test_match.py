@@ -91,6 +91,12 @@ class MatchTests(unittest.TestCase):
                 self.make([shot]).upgrade((855,330), 1, 1, tower_id=1)
         self.assertEqual(self.platform.events, [])
 
+    def test_confirmed_active_match_cannot_return_to_ready(self):
+        run=self.make([self.shot(state='match_ready')])
+        run.require_active_match=True
+        with self.assertRaises(StopRun):run.checked()
+        self.assertEqual(self.platform.events,[])
+
     def test_missing_cash_or_wrong_selected_level_stops(self):
         for shot in (self.shot(cash=None), self.shot(level=0)):
             self.platform.events.clear()

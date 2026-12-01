@@ -253,10 +253,13 @@ class Playback:
         if self.profile['slot']!=1 or self.window.dpi!=self.profile['dpi']:
             raise StopRun('Require calibrated DPI and Golden Scout only in slot 1.')
         initial=self.frame()
-        if self.observer.observe(initial).state not in {'match_ready','in_match'} or not self.camera.bind(initial):
+        initial_state=self.observer.observe(initial).state
+        if initial_state not in {'match_ready','in_match'} or not self.camera.bind(initial):
             raise StopRun('Prepared Dead Ahead view is not calibrated; no input sent.')
-        if self.hud.read(initial).tower_count!=progress.count:
+        initial_hud=self.hud.read(initial)
+        if initial_hud.tower_count!=progress.count:
             raise StopRun('Live tower count differs from confirmed progress.')
+        started=initial_state=='in_match' and type(initial_hud.wave) is int and initial_hud.wave>=1
         speed_scale = 1 if read_normal_speed(initial, GOLDEN_SPEED_BOX) else None
         if self.speed_activation is not None:
             if speed_scale!=1:
@@ -272,6 +275,7 @@ class Playback:
             return hovered_scout_at(frame,point,self.hud.ocr)
         runner=MatchRunner(self.driver,self.read,slot=1,hover_check=hover_selection,
                            selection_event=lambda **event: append_jsonl(self.output/'selection.jsonl',event))
+        runner.require_active_match=started
         old_gate=self.driver.before_click
         self.driver.before_click=self.click_gate
         def save(current):
@@ -283,10 +287,18 @@ class Playback:
                          'count':current.count,'levels':current.levels,'wave':getattr(self,'last_wave',None),
                          'speed_scale':speed_scale})
         def before(step,current):
-            nonlocal speed_pending,speed_scale
+            nonlocal speed_pending,speed_scale,started
             self.pause(self.read)
             self.preview_point=self.camera.map_point(step.args[:2]) if step.operation=='SpawnTower' else None
+            activation_due=speed_pending and current.next_step>=32
+            # Once Ready has been positively left, each action already owns a
+            # fresh full resource/camera check. Do not duplicate it here.
+            if started and not activation_due:
+                return
             shot=runner.checked()
+            if shot.state=='in_match':
+                started=True
+                runner.require_active_match=True
             price=shot.placement_cost if step.operation=='SpawnTower' else shot.hud.upgrade_cost
             needs_income=price is not None and shot.hud.cash<price
             if shot.state=='match_ready' and (current.next_step>=2 or needs_income):
@@ -297,17 +309,21 @@ class Playback:
                 while time.monotonic()<deadline:
                     self.driver.check()
                     active=self.frame()
-                    if self.observer.observe(active).state=='in_match' and self.hud.read(active).wave is not None:
-                        break
+                    if self.observer.observe(active).state=='in_match':
+                        wave=self.hud.read(active).wave
+                        if type(wave) is int and wave>=1:
+                            break
                     self.driver.wait(.2)
                 else:
                     raise StopRun('Active-match HUD not confirmed after Ready.')
-                if not speed_pending:
+                started=True
+                runner.require_active_match=True
+                if not activation_due:
                     return
                 shot=runner.checked()
             # Early native 2x completed the match before the guarded 50-action
             # sequence. Establish the eight level-3 core Scouts first.
-            if speed_pending and current.next_step>=32 and shot.state=='in_match' and shot.hud.wave is not None:
+            if activation_due and shot.state=='in_match' and shot.hud.wave is not None:
                 speed_pending=False
                 speed_scale=self.speed_activation(self)
                 if speed_scale not in (1,2):

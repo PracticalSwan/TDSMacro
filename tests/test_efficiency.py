@@ -39,16 +39,22 @@ class EfficiencyTests(unittest.TestCase):
         playback.hud=SimpleNamespace(read=lambda f:Hud(500,0,None,None,None,1))
         playback.camera=SimpleNamespace(bind=lambda f:True,map_point=lambda p:p,check=lambda f:True)
         playback.pause=lambda read:None;playback.notify=lambda data:None
-        playback.read=lambda:Snapshot('in_match',Hud(500,0,None,None,None,1),True)
+        observations=[]
+        def read():
+            observations.append(1)
+            return Snapshot('in_match',Hud(500,0,None,None,None,1),True)
+        playback.read=read
         calls=[]
         playback.speed_activation=lambda current:calls.append(current) or 2
 
         def sequence(strategy,runner,progress,map_point,operations,before,save):
             before(strategy.steps[0],progress)
             self.assertEqual(calls,[],'Early waves retain 1x while core defense is built.')
+            self.assertEqual(observations,[],'The action owns its fresh resource check after match start.')
             core=Progress(32,8,{tower:3 for tower in range(1,9)})
             before(strategy.steps[0],core)
             before(strategy.steps[0],core)
+            self.assertEqual(len(observations),1,'Activation requires a fresh full observation once.')
 
         with patch('tds_auto.run.run_sequence',side_effect=sequence), \
                 patch('tds_auto.run.read_normal_speed',return_value=True), \

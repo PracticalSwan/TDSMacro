@@ -10,16 +10,19 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageStat
 
 DEFAULT_MANIFEST = Path(__file__).resolve().parents[2] / "assets/ui_2191/manifest.json"
+_NEUTRAL_DIFFERENCE = tuple(255 if value < 35 else 0 for value in range(256))
+_BRIGHT_NEUTRAL = tuple(255 if value > 205 else 0 for value in range(256))
+_BRIGHT_COLORED = tuple(255 if value > 180 else 0 for value in range(256))
 
 
 def ink(image, colored=False):
     """Bright neutral UI lettering, independent of the moving scene underneath."""
     red, green, blue = image.convert("RGB").split()
     if colored:
-        return ImageChops.lighter(ImageChops.lighter(red, green), blue).point(lambda v: 255 if v > 180 else 0)
-    neutral = ImageChops.difference(red, green).point(lambda v: 255 if v < 35 else 0)
-    neutral = ImageChops.multiply(neutral, ImageChops.difference(red, blue).point(lambda v: 255 if v < 35 else 0))
-    return ImageChops.multiply(neutral, image.convert("L").point(lambda v: 255 if v > 205 else 0))
+        return ImageChops.lighter(ImageChops.lighter(red, green), blue).point(_BRIGHT_COLORED)
+    neutral = ImageChops.difference(red, green).point(_NEUTRAL_DIFFERENCE)
+    neutral = ImageChops.multiply(neutral, ImageChops.difference(red, blue).point(_NEUTRAL_DIFFERENCE))
+    return ImageChops.multiply(neutral, image.convert("L").point(_BRIGHT_NEUTRAL))
 
 
 def overlap(a, b):
@@ -144,7 +147,15 @@ class Observer:
         location=self.result_location(frame)
         if location:
             frame=self.align_result(frame,location)
-        scores = {state: min(max((label_overlap if state in {'victory','defeat'} and index>0 else overlap)(ink(frame.crop(box), colored), template)
+        # All alternatives in this observation see the same captured pixels.
+        # Keep these masks local so a later frame always gets fresh evidence.
+        masks = {}
+        def current_mask(box,colored):
+            key=(box,colored)
+            if key not in masks:
+                masks[key]=ink(frame.crop(box),colored)
+            return masks[key]
+        scores = {state: min(max((label_overlap if state in {'victory','defeat'} and index>0 else overlap)(current_mask(box, colored), template)
                                  for box in boxes for template in templates)
                              for index,(boxes, templates, colored) in enumerate(anchors))
                   for state, anchors in self.anchors.items()}

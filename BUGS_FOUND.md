@@ -4,7 +4,7 @@
 
 ### BUG-043 — direct frozen engine launch can inherit unusable console streams
 
-A direct PowerShell launch of the windowed frozen executable stopped during preparation with `OSError(22)` and an unhandled-exception window. The durable stopped status existed, but no final result file was written. The same executable and engine arguments completed preparation with explicit stdout/stderr redirection. The frozen engine now always uses its existing private per-run log path. This keeps GUI-owned worker logging in the same file and avoids relying on non-null inherited console objects. A regression with broken non-null streams failed before the correction and passes afterward. Exact frozen native verification of this correction remains pending.
+A direct PowerShell launch of the windowed frozen executable stopped during preparation with `OSError(22)` and an unhandled-exception window. The durable stopped status existed, but no final result file was written. The same executable and engine arguments completed preparation with explicit stdout/stderr redirection. The frozen engine now always uses its existing private per-run log path. This keeps GUI-owned worker logging in the same file and avoids relying on non-null inherited console objects. A regression with broken non-null streams failed before the correction and passes afterward. The exact `301a872` frozen direct launch completed preparation in 141.5 seconds, wrote its result and private log, and exited without the exception. Public release remains pending.
 
 ### BUG-042 — exact-minute result duration reads the zero as a letter
 

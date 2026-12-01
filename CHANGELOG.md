@@ -2,6 +2,7 @@
 
 ## v1.0 integration in progress
 
+- Cache immutable UI mask tables and reuse matching regions only within the current observation; preserve exact mask bytes, state scores and recognition thresholds. Remove the redundant setup snapshot after a positively verified match start while retaining each action's fresh guards and the original affordability/E sequence.
 - Read the exact native one-ticket Time Scale confirmation and distinguish 1×, 1.5× and 2× labels. Add an optional activation boundary and continued speed checks to Golden playback. Two supervised consumptions and native 2× control readback are verified; full strategy and replay qualification are still required before enabling the GUI option.
 - Match the complete bright speed lettering across the observed hover/background change while retaining the recognition threshold and rejecting missing digits or changed speed (BUG-041).
 - Verify the native zero-seconds result suffix separately from two exact minute reads when OCR misreads `0` as `O`; retain strict duration parsing and missing-glyph rejection (BUG-042).

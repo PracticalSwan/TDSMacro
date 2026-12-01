@@ -31,6 +31,7 @@ class MatchRunner:
         self.selection_event = selection_event or (lambda **event: None)
         self.selection_clicks = 0
         self.upgrade_keys = 0
+        self.require_active_match = False
 
     def checked(self):
         deadline=self.now()+READ_SECONDS
@@ -44,6 +45,8 @@ class MatchRunner:
             if shot.state=='unknown' and shot.camera_ok and self.now()<deadline:
                 self.sleep(.15)
                 continue
+            if self.require_active_match and shot.state != 'in_match':
+                raise StopRun('The confirmed active match changed state; no further action sent.')
             if shot.state not in {"match_ready", "in_match"} or not shot.camera_ok:
                 raise StopRun("Unexpected match state or camera/character view changed.")
             resources=shot.hud.cash is not None and shot.hud.tower_count is not None
