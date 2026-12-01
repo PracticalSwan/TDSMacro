@@ -238,7 +238,8 @@ def inventory_action_point(frame,action,ocr=None):
     if action not in {'equip','unequip'} or not _inventory_list_open(frame):
         return None
     area=(1020,590,1420,790)
-    words=(ocr or LocalOCR()).read_lines(frame.crop(area))
+    reader=ocr or LocalOCR()
+    words=reader.read_lines(frame.crop(area))
     positions=[]
     for text,box in words:
         if _slot_name(text)!=action:
@@ -247,7 +248,12 @@ def inventory_action_point(frame,action,ocr=None):
         y=(box[1]+box[3])//2+area[1]
         if 1050<=x<=1370 and 600<=y<=780:
             positions.append((x,y))
-    return positions[0] if len(positions)==1 else None
+    if positions:
+        return positions[0] if len(positions)==1 else None
+    # Kingpin's longer description moves Equip below the original detail
+    # crops and pollutes broad OCR with adjacent prose. Require the complete
+    # exact caption in both polarities of its observed lower button region.
+    return exact_caption_point(frame,(1125,730,1255,815),action,reader)
 
 
 def inventory_equip_point(frame,ocr=None):

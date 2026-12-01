@@ -132,6 +132,7 @@ class Navigator:
         if query is None or point is None or second_query!=query or search_point is None:
             raise StopRun('Inventory search field was unreadable or changed; no search input sent.',kind='setup')
 
+        initial_candidate=None
         if query==target:
             # Already-selected searched tower is a valid postcondition.
             # Avoid a redundant card OCR/click when the highlighted item
@@ -141,8 +142,11 @@ class Navigator:
             if (first_selected is not None and first_selected==second_selected
                     and first_selected[0]==target):
                 return first_selected
+            initial_candidate=find_inventory_tower_card(second,target,ocr)
 
-        if query!=target:
+        # Reopening Inventory can retain the query while resetting the grid.
+        # Reapply it if neither selected details nor a matching card prove it.
+        if query!=target or initial_candidate is None:
             self.driver.click(*search_point)
             self.driver.select_all()
             self.driver.key('BACKSPACE',.08)
@@ -165,8 +169,10 @@ class Navigator:
             self.driver.text(target)
 
         deadline=self.now()+timeout
-        stable_point=None
-        stable=0
+        stable_point=initial_candidate
+        stable=int(initial_candidate is not None)
+        if stable:
+            self.driver.wait(.15)
         selected_point=None
         while self.now()<deadline:
             frame=inventory_frame()

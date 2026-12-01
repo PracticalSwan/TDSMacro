@@ -1,5 +1,15 @@
 # Bugs found — active TDS Macro defect register
 
+## December 2 ICT — optional inventory preparation
+
+### BUG-046 — reopening Inventory retains a query while resetting its result grid
+
+After reopening Inventory, the search field still read `kingpin`, but the grid showed the unfiltered Starter and Intermediate towers and selected Scout. The navigator correctly refused to select a nonexistent exact Kingpin card, but its same-query shortcut never reapplied the query. It now keeps the two-read selected-detail fast path; otherwise, a matching card from the second verified frame can seed the existing two-read card check. If neither positive readback is available, it uses the existing clear-field confirmation and exact typing path to reapply the query. It does not infer results from the search text. The new stale-query regression failed on the original timeout. All 69 loadout/navigation tests pass. A fresh native audit reapplied the cached query, positively read Kingpin and Military Base, then restored the lobby without equipment changes.
+
+### BUG-045 — Kingpin's long description moves Equip below the existing crops
+
+The native optional inventory audit selected the exact Kingpin card but stopped before equipment input. Its longer description places the complete Equip control near `(1195,775)`. The two earlier detail crops contained description text, while the broad action crop read `EQJlp`. A bounded lower-button crop reads the complete exact caption in normal and inverted views. The fallback accepts only that paired exact caption, retains uniqueness and the selected tower name, and sends no input itself. Sanitized native title and lower-panel crops reproduce the original failure; missing name, missing button and opposite-action controls remain rejected. The corrected native search returned `('kingpin','equip')` twice. Existing Golden and Hardcore loadout/navigation checks remain covered by the same 69-test run. This is inventory recognition evidence, not placement or XP qualification.
+
 ## December 2 ICT — Golden owned-hover verification
 
 ### BUG-044 — tooltip border becomes an extra OCR word before Scout

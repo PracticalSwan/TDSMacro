@@ -261,6 +261,30 @@ class NavigationTests(unittest.TestCase):
                 self.assertIn(('move',391,419),self.platform.events)
                 self.assertEqual(self.platform.events.count(('left_down',)),int(hovered_caption is not None))
 
+    def test_reopened_inventory_reapplies_a_stale_query_before_selecting_a_card(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        self.platform.now=self.clock.now
+        self.platform.sleep=self.clock.sleep
+        nav=Navigator(self.observer,GuardedInput(self.platform.window,self.platform),
+                      lambda:object(),now=self.clock.now,sleep=self.clock.sleep,ocr=object())
+        def typed():
+            return ('key_down','K') in self.platform.events
+        def query(*_):
+            return 'kingpin' if typed() or ('key_down','BACKSPACE') not in self.platform.events else ''
+        def card(*_):
+            return (391,440) if typed() else None
+        def detail(*_):
+            return ('kingpin','equip') if self.platform.events.count(('left_down',))>=2 else ('scout','unequip')
+        with patch.object(nav.observer,'observe',return_value=SimpleNamespace(state='inventory_list')), \
+                patch('tds_auto.navigation.read_inventory_search_query',side_effect=query), \
+                patch('tds_auto.navigation.inventory_search_point',return_value=(489,190)), \
+                patch('tds_auto.navigation.find_inventory_tower_card',side_effect=card), \
+                patch('tds_auto.navigation.read_selected_tower',side_effect=detail):
+            self.assertEqual(nav.search_tower('kingpin',timeout=2),('kingpin','equip'))
+        self.assertTrue(typed())
+        self.assertEqual(self.platform.events.count(('left_down',)),2)
+
     def test_blank_capture_during_teleport_is_observed_without_another_click(self):
         from tds_auto.phase1 import BlankCapture
         nav=self.nav(['squad_easy','squad_easy','map_vote','map_vote'])

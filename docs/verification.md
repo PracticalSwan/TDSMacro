@@ -1,5 +1,15 @@
 # Verification
 
+## December 2 ICT — six owned optional towers and native search corrections
+
+A read-only native inventory audit positively identified Juggernaut, Scout, Operator and Enforcer with stable exact Equip/Unequip states; Scout also showed the Golden label. It stopped on Kingpin's selected details before any equipment action. The native lower Equip control was outside the original detail crops, and broader OCR read `EQJlp`. Sanitized title and lower-panel crops reproduced the failure. A bounded fallback requires the complete exact action caption in normal and inverted views, with missing title/button and wrong-action negatives retained (BUG-045).
+
+Reopening Inventory for the follow-up retained the `kingpin` query while resetting its grid to unfiltered Starter/Intermediate towers and selecting Scout. The same-query optimization then waited for a card that was not present. The corrected path preserves its two matching selected-detail fast path and exact two-read card admission; otherwise, it reapplies the query through the existing two-read field-clear check. The stale-query regression failed on the original timeout (BUG-046).
+
+All 69 loadout/navigation tests passed in 15.647 seconds. A fresh guarded native audit then obtained two exact Kingpin/Equip reads and two Military Base/Equip reads and returned to the verified lobby without changing equipment or presets. Together the audits cover the six intended owned candidates. They establish inventory identity/action readback, not slot order, footprint, placement, damage, numeric XP, or production qualification. Mecha Base remains deferred.
+
+The preceding ticket-ledger revision `5e64bc21124709599f7068545b5b0d87cb874567` passed hosted Windows CI with 811 tests across 47 suites and zero skips. The two subsequent inventory corrections still require their exact-candidate hosted check and package/native acceptance. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46711929340)
+
 ## December 2 ICT — optimized package and native owned-hover regression
 
 Exact source `bbd9f34be25a43656433716589ec2f3743c2adce` passed hosted Windows CI with 805 tests across 47 suites and zero skips. Its 436-file staged artifact contained no private or retired runnable paths and passed the frozen strategy/OCR/Tcl self-check. Executable SHA-256 is `5597ce3ece92e0310a203322b387f9ee1ab5264d59d8516424732d9a6b045eb7`. Direct frozen prepare completed in 103.2 seconds. This is staged candidate evidence, not an installation or public release. [Windows checks and build](https://github.com/PracticalSwan/TDSMacro/actions/runs/46638895536)

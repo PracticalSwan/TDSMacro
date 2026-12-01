@@ -325,6 +325,26 @@ class LoadoutTests(unittest.TestCase):
             frame.paste('black',(1170,687,1340,765))
             self.assertIsNone(read_selected_tower(frame))
 
+    def test_native_kingpin_long_description_requires_exact_lower_equip_button(self):
+        from tds_auto.loadout import inventory_action_point
+        from tds_auto.resources import LocalOCR
+        frame=Image.new('RGB',(1920,991))
+        for name,point in (('title',(1080,160)),('equip',(1020,590))):
+            with Image.open(ROOT/'tests/fixtures'/f'kingpin_inventory_{name}_roi.png') as crop:
+                frame.paste(crop,point)
+        ocr=LocalOCR()
+        with patch('tds_auto.loadout.Observer') as observer:
+            observer.return_value.observe.return_value.state='inventory_list_2192'
+            self.assertEqual(read_selected_tower(frame,ocr),('kingpin','equip'))
+            point=inventory_action_point(frame,'equip',ocr)
+            self.assertIsNotNone(point)
+            self.assertTrue(1145<=point[0]<=1245 and 745<=point[1]<=805)
+            self.assertIsNone(inventory_action_point(frame,'unequip',ocr))
+            for box in ((1080,160,1370,215),(1125,730,1255,815)):
+                missing=frame.copy();missing.paste('black',box)
+                with self.subTest(missing=box):
+                    self.assertIsNone(read_selected_tower(missing,ocr))
+
     def test_saved_native_farm_label_and_occupancy_verify(self):
         with Image.open(ROOT/'tests/fixtures/inventory_farm_unequip_slot3_live_20261118.png') as frame:
             self.assertEqual(read_selected_tower(frame),('farm','unequip'))

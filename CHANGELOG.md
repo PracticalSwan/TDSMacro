@@ -10,6 +10,7 @@
 
 - Keep exact owned-Scout hover recognition when the native tooltip border creates an extra OCR word; require both narrower contrast views to read the full owner/name before selection (BUG-044).
 - Record verified 2× speed separately from a later exact ticket-balance debit, with durable evidence and no duplicate ticket input. Native adapter and GUI qualification remain pending.
+- Recognize the exact lower Equip caption on Kingpin's longer inventory panel (BUG-045), and reapply a retained search query when reopening Inventory resets its results (BUG-046). Neither change enables automatic switching.
 
 ## Unreleased v0.5.6
 - Local integration preview: recover a small seconds glyph in result duration via two exact scaled OCR reads with conflict rejection (BUG-032); include the two observed lower/right VIP keycap positions while retaining literal caption and stable-read gates (BUG-033). Source regressions and local frozen build verified; no new public release.
