@@ -138,6 +138,19 @@ class MatchTests(unittest.TestCase):
             run.place((1020,330),slot=1,count=1,tower_id=2)
         self.assertEqual(self.platform.events.count(('left_down',)),0)
 
+    def test_golden_placement_rereads_unreadable_quote_before_slot_and_click(self):
+        ready = self.shot(cash=555)
+        unreadable = self.shot(cash=555, hotbar=False, placement=None)
+        confirmed = self.shot(cash=305, count=2, level=0)
+        run = self.make([ready, unreadable, ready, ready, ready, unreadable, ready, confirmed])
+        events = []
+        run.selection_event = lambda **event: events.append(event)
+        result = run.place((1020,330), slot=1, count=1, tower_id=2)
+        self.assertEqual(result.tower_count, 2)
+        self.assertEqual(self.platform.events.count(('key_down', '1')), 1)
+        self.assertEqual(self.platform.events.count(('left_down',)), 1)
+        self.assertEqual([event['event'] for event in events], ['placement_quote_reobserved'])
+
     def test_golden_hover_rejection_logs_target_without_click(self):
         events=[]
         shot=Snapshot('in_match',Hud(500,1,None,None,None,2),True)

@@ -198,12 +198,20 @@ class MatchRunner:
         if not isinstance(count,int) or not 0<=count<40:
             raise StopRun('Tower count is outside placement capacity.')
         deadline, affordable, cost = self.now() + timeout, 0, None
+        unread_until = None
         while self.now() < deadline:
             shot = self.checked()
-            if not shot.hotbar_ok:
-                raise StopRun("Tower hotbar is not confirmed; no slot key sent.")
             if shot.hud.tower_count != count:
                 raise StopRun("Tower count changed before placement.")
+            if not shot.hotbar_ok:
+                if unread_until is None:
+                    unread_until = min(deadline, self.now()+1)
+                if shot.placement_cost is not None or self.now() >= unread_until:
+                    raise StopRun("Tower hotbar is not confirmed; no slot key sent.")
+                affordable = 0
+                self.sleep(.15)
+                continue
+            unread_until = None
             actual=shot.placement_cost
             if actual is None or actual<0:
                 raise StopRun('Placement price is unreadable; no slot key sent.')
@@ -218,7 +226,9 @@ class MatchRunner:
         self.driver.move(*point)
         preview = self.checked()
         preview_until=self.now()+2
-        while not preview.preview_ok and self.now()<preview_until:
+        while self.now()<preview_until and (
+                not preview.preview_ok or (preview.placement_cost is None
+                                           and preview.hud.tower_count == count and preview.hud.cash >= cost)):
             self.sleep(.15)
             preview=self.checked()
         if not preview.preview_ok:
@@ -234,16 +244,18 @@ class MatchRunner:
             if previous:
                 previous()
             fresh=self.checked()
-            # The preview was verified before pointer movement. Allow one
-            # passive reread only if every other purchase predicate still
-            # agrees; never retry the slot key, pointer move or paid click.
-            if (not fresh.preview_ok and fresh.hotbar_ok and fresh.placement_cost==cost
-                    and fresh.hud.cash>=cost and fresh.hud.tower_count==count):
+            # Allow one passive reread of an obscured quote or preview only
+            # when count, cash and any readable quote still agree.
+            if (fresh.hud.cash>=cost and fresh.hud.tower_count==count
+                    and (fresh.placement_cost is None or
+                         (not fresh.preview_ok and fresh.hotbar_ok and fresh.placement_cost==cost))):
+                event = ('placement_quote_reobserved' if fresh.placement_cost is None
+                         else 'placement_preview_reobserved')
                 self.sleep(.15)
                 fresh=self.checked()
                 if (fresh.preview_ok and fresh.hotbar_ok and fresh.placement_cost==cost
                         and fresh.hud.cash>=cost and fresh.hud.tower_count==count):
-                    self.selection_event(event='placement_preview_reobserved',point=point,tower_id=tower_id)
+                    self.selection_event(event=event,point=point,tower_id=tower_id)
             if (not fresh.preview_ok or not fresh.hotbar_ok or fresh.placement_cost!=cost
                     or fresh.hud.cash<cost or fresh.hud.tower_count!=count):
                 self.selection_event(event='placement_guard_rejected',point=point,tower_id=tower_id,

@@ -36,11 +36,12 @@ def read_hotbar(frame,slot=1):
         if price is None:
             # A bright equipped-slot border can clip the default reads.
             # Check two bounded alternatives and reject any conflicting quote.
-            full_height = ocr.read(frame.crop((730, 944, 788, 974)))
             tight = frame.crop((733, 947, 790, 973)).convert('RGB')
             inverted = ocr.read(ImageOps.invert(tight))
-            if not full_height.startswith('$') or parse_cash(full_height) is None:
-                full_height = ocr.read(frame.crop((730, 946, 788, 973)))
+            for box in ((730, 944, 788, 974), (730, 946, 788, 973), (729, 945, 789, 974)):
+                full_height = ocr.read(frame.crop(box))
+                if full_height.startswith('$') and parse_cash(full_height) is not None:
+                    break
             if full_height == inverted and full_height.startswith('$'):
                 quote = parse_cash(full_height)
                 if quote is not None and all(value in (None, quote) for value in parsed):
