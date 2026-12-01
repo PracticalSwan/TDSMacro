@@ -187,13 +187,18 @@ def _slot_occupied(frame,box,ocr):
     return None
 
 
-def _selected_details(frame,ocr):
+def _selected_tower_name(frame,ocr):
     name=_slot_name(ocr.read(frame.crop(INVENTORY_TOWER_NAME_TIGHT)))
     if name not in INVENTORY_SEARCH_TOWERS:
         title=frame.crop(INVENTORY_TOWER_NAME)
         name=_slot_name(ocr.read(title))
         if name not in INVENTORY_SEARCH_TOWERS:
             name=_slot_name(ocr.read(ink(title)))
+    return name
+
+
+def _selected_details(frame,ocr):
+    name=_selected_tower_name(frame,ocr)
     action=_slot_name(ocr.read(frame.crop(INVENTORY_EQUIP_BUTTON)))
     if action not in {'equip','unequip'}:
         # The current green Equip lettering can lose its final glyph inside
@@ -323,7 +328,7 @@ def verify_inventory(frame):
     if Observer().observe(frame).state!='inventory_scout':
         return 'Expected the Scout inventory details.'
     ocr=LocalOCR()
-    if _slot_name(ocr.read(frame.crop(INVENTORY_TOWER_NAME_TIGHT)))!='scout':
+    if _selected_tower_name(frame,ocr)!='scout':
         return 'The readable selected tower name is not Scout.'
     if ocr.read(frame.crop((1190,665,1320,701))).casefold()!='unequip':
         return 'The selected Scout is not confirmed equipped.'

@@ -2,6 +2,10 @@
 
 ## December 2 ICT — optional inventory preparation
 
+### BUG-047 — Golden perk verification repeats a narrower Scout name read
+
+The explicit Golden slot-4 preflight correctly stopped before match purchases when a separate narrow title crop became unreadable against the bright lobby. Three retained native frames still verified the equipped Scout through the selected-details reader, with the exact Golden label and UNEQUIP action. The first two also passed the older perk check; the last returned an empty narrow name. The perk verifier now shares the existing bounded exact-name fallback with selected details. Its inventory state, UNEQUIP crop and Golden-label checks are unchanged. The sanitized title regression failed on the old name rejection and passes with missing-name, missing-action and missing-perk controls retained. All 44 loadout tests pass; two fresh native readbacks verify Scout/UNEQUIP and Golden. Full slot-4 placement/result/XP qualification remains open.
+
 ### BUG-046 — reopening Inventory retains a query while resetting its result grid
 
 After reopening Inventory, the search field still read `kingpin`, but the grid showed the unfiltered Starter and Intermediate towers and selected Scout. The navigator correctly refused to select a nonexistent exact Kingpin card, but its same-query shortcut never reapplied the query. It now keeps the two-read selected-detail fast path; otherwise, a matching card from the second verified frame can seed the existing two-read card check. If neither positive readback is available, it uses the existing clear-field confirmation and exact typing path to reapply the query. It does not infer results from the search text. The new stale-query regression failed on the original timeout. All 69 loadout/navigation tests pass. A fresh native audit reapplied the cached query, positively read Kingpin and Military Base, then restored the lobby without equipment changes.

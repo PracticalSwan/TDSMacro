@@ -54,6 +54,17 @@ class LoadoutTests(unittest.TestCase):
         self.assertIsNotNone(verify_inventory,'read-only Golden Scout baseline check is missing')
         self.assertIsNone(verify_inventory(self.frame()))
 
+    def test_native_bright_scout_title_reuses_exact_selected_name_for_perk_check(self):
+        frame=self.frame()
+        with Image.open(ROOT/'tests/fixtures/scout_inventory_bright_title_roi.png') as title:
+            frame.paste(title,(1076,160))
+        self.assertEqual(read_selected_tower(frame),('scout','unequip'))
+        self.assertIsNone(verify_inventory(frame))
+        for box in ((1076,160,1370,215),(1190,665,1320,701),(1095,505,1174,545)):
+            missing=frame.copy();missing.paste('black',box)
+            with self.subTest(missing=box):
+                self.assertIsNotNone(verify_inventory(missing))
+
     def test_portrait_and_skin_changes_do_not_affect_identity(self):
         self.assertIsNotNone(verify_inventory)
         frame=self.frame()
