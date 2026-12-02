@@ -10,7 +10,7 @@ from pathlib import Path
 from .control import GuardedInput, StopRun, WindowsOS
 from .loadout import (CROOK_GOLDEN_CARD, CROOK_SKINS_BUTTON,
                       CROOK_SKINS_RETURN, INVENTORY_LIST_STATES, INVENTORY_SEARCH_TOWERS,
-                      crook_catalog_heading, exact_caption_point, find_inventory_tower_card, locked_crook_golden_catalog,
+                      crook_catalog_heading, crook_golden_disabled, exact_caption_point, find_inventory_tower_card, locked_crook_golden_catalog,
                       inventory_search_point,read_inventory_search_query,
                       read_selected_tower)
 from .observer import Observer, StableState
@@ -45,7 +45,7 @@ class Navigator:
         self.ocr=ocr
 
     def verify_regular_crook_boss(self):
-        """Require a stable, visibly locked perk and unchanged equipped Crook Boss."""
+        """Require a stable disabled control or visibly locked Golden catalog."""
         ocr = self.ocr or LocalOCR()
 
         def frame():
@@ -89,6 +89,13 @@ class Navigator:
                 self.driver.before_click = previous
 
         equipped = ('crook boss', 'unequip')
+        first=frame()
+        if read_selected_tower(first,ocr)==equipped and crook_golden_disabled(first):
+            self.sleep(.2)
+            second=frame()
+            if read_selected_tower(second,ocr)!=equipped or not crook_golden_disabled(second):
+                raise StopRun('The Crook Boss disabled Golden control changed.',kind='setup')
+            return 'disabled_golden_control'
         click(CROOK_SKINS_BUTTON, 'skins', lambda image: read_selected_tower(image, ocr) == equipped)
         # The exact card caption moves seven pixels when its native hover expands.
         click(CROOK_GOLDEN_CARD, 'golden', catalog, hover_tolerance=9)
@@ -103,6 +110,7 @@ class Navigator:
             raise StopRun('The Crook Boss Golden perk could not be verified inactive.', kind='setup')
         if self.search_tower('crook boss') != equipped:
             raise StopRun('Crook Boss is no longer verified equipped.', kind='setup')
+        return 'locked_golden_catalog'
 
     def search_tower(self,tower,timeout=8):
         """Search by exact tower name, then select its uniquely OCR-located card."""
@@ -148,6 +156,8 @@ class Navigator:
         # Reapply it if neither selected details nor a matching card prove it.
         if query!=target or initial_candidate is None:
             self.driver.click(*search_point)
+            # Native Ctrl+A may select only the prefix before the caret.
+            self.driver.key('END',.08)
             self.driver.select_all()
             self.driver.key('BACKSPACE',.08)
             self.driver.move(*INVENTORY_CURSOR_CLEAR_POINT)
@@ -174,6 +184,8 @@ class Navigator:
         if stable:
             self.driver.wait(.15)
         selected_point=None
+        selected_detail=None
+        selected_stable=0
         while self.now()<deadline:
             frame=inventory_frame()
             visible_query=read_inventory_search_query(frame,ocr)
@@ -186,6 +198,16 @@ class Navigator:
             if stable>=2:
                 selected_point=candidate
                 break
+            # Search can select the matching tower itself. The exact details
+            # are the required postcondition even if its card label animates.
+            detail=read_selected_tower(frame,ocr) if visible_query==target else None
+            if detail is not None and detail[0]==target and detail[1] in {'equip','unequip'}:
+                selected_stable=selected_stable+1 if detail==selected_detail else 1
+                if selected_stable>=2:
+                    return detail
+            else:
+                selected_stable=0
+            selected_detail=detail
             self.driver.wait(.15)
         if selected_point is None:
             raise StopRun(f'Search did not produce one readable {target.title()} card; no card selected.',kind='setup')

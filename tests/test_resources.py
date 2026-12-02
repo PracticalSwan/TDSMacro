@@ -1,8 +1,9 @@
 """Read-only OCR integration checks on small account-free HUD fixtures."""
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
-from PIL import Image
+from PIL import Image,ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -144,11 +145,49 @@ class ResourceTests(unittest.TestCase):
                 self.assertFalse(hovered_scout_at(obscured,(1035,325),ocr))
         self.assertFalse(hovered_scout_at(frame,(500,500),ocr))
 
+    def test_native_hardcore_nineteen_requires_exact_fraction_and_agreeing_views(self):
+        from unittest.mock import patch
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/hardcore_count19_native_roi.png') as crop:
+            frame.paste(crop,(1260,930))
+        reader=HudReader(hardcore=True)
+        self.assertEqual(reader.read(frame).tower_count,19)
+        missing=frame.copy();missing.paste('black',(1306,943,1340,974))
+        self.assertIsNone(reader.read(missing).tower_count)
+        original=reader.ocr.read
+        with patch.object(reader.ocr,'read',side_effect=lambda image:
+                          '18 / 40' if image.size==crop.size and image.tobytes()==crop.tobytes()
+                          else original(image)):
+            self.assertIsNone(reader.read(frame).tower_count)
+
     def test_unreadable_hud_does_not_invent_resources(self):
         result = HudReader().read(Image.new("RGB", (1920, 991)))
         self.assertIsNone(result.cash)
         self.assertIsNone(result.tower_count)
         self.assertIsNone(result.level)
+
+    def test_native_43_capacity_requires_the_complete_observed_fraction(self):
+        frame=Image.new('RGB',(1920,991))
+        reader=HudReader(hardcore=True)
+        for name in ('hardcore_zero_of43_native_roi.png','hardcore_zero_of43_shadow_roi.png'):
+            with Image.open(ROOT/'tests/fixtures'/name) as source:
+                frame.paste(source,(1260,930))
+            self.assertIsNone(reader.count_from_pixels(frame),'The /40 raster must not match /43.')
+            self.assertEqual(reader.read(frame).tower_count,0)
+        with Image.open(ROOT/'tests/fixtures/hardcore_ten_of43_native_roi.png') as source:
+            frame.paste(source,(1260,930))
+        self.assertEqual(reader.read(frame).tower_count,10)
+        broad=ImageOps.invert(frame.crop((1260,930,1415,987)).convert('RGB'))
+        original=reader.ocr.read
+        for conflict in ('11/43','10/40'):
+            with patch.object(reader.ocr,'read',side_effect=lambda image:
+                              conflict if image.size==broad.size and image.tobytes()==broad.tobytes()
+                              else original(image)):
+                self.assertIsNone(reader.read(frame).tower_count)
+        for text,value in (('0/43',0),('19 / 43',19),('43/43',43)):
+            self.assertEqual(parse_count(text),value)
+        for text in ('44/43','19/41','19/44','19/4','19/4S','19 43','19/43 40'):
+            self.assertIsNone(parse_count(text))
 
     def test_cash_parser_rejects_guessing_and_ambiguous_values(self):
         for text in ("$I50", "$1.2K", "$-2", "$1,20", "150 600", "", "$10000000"):

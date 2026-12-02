@@ -3,6 +3,7 @@ import sys
 import unittest
 from pathlib import Path
 from PIL import Image
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -57,6 +58,32 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(result, ["play_menu", "survival_menu", "squad_easy", "map_vote"])
         clicks = [event for event in self.platform.events if event == ("left_down",)]
         self.assertEqual(len(clicks), 4)
+
+    def test_owned_regular_crook_requires_two_equipped_disabled_frames_without_clicks(self):
+        from types import SimpleNamespace
+        nav=self.nav([])
+        nav.observer=SimpleNamespace(observe=lambda frame:SimpleNamespace(state='inventory_list'))
+        with patch('tds_auto.navigation.read_selected_tower',return_value=('crook boss','unequip')), \
+             patch('tds_auto.navigation.crook_golden_disabled',side_effect=(True,True)) as control:
+            self.assertEqual(nav.verify_regular_crook_boss(),'disabled_golden_control')
+        self.assertEqual(control.call_count,2)
+        self.assertEqual(self.platform.events,[])
+
+    def test_changed_owned_crook_perk_or_identity_stops_without_catalog_or_input(self):
+        from types import SimpleNamespace
+        for details,disabled in (
+            ([('crook boss','unequip')]*2,[True,False]),
+            ([('crook boss','unequip'),('scout','unequip')],[True]),
+            ([('crook boss','unequip'),('crook boss','equip')],[True]),
+        ):
+            with self.subTest(details=details,disabled=disabled):
+                nav=self.nav([])
+                nav.observer=SimpleNamespace(observe=lambda frame:SimpleNamespace(state='inventory_list'))
+                with patch('tds_auto.navigation.read_selected_tower',side_effect=details), \
+                     patch('tds_auto.navigation.crook_golden_disabled',side_effect=disabled):
+                    with self.assertRaisesRegex(StopRun,'disabled Golden control changed'):
+                        nav.verify_regular_crook_boss()
+                self.assertEqual(self.platform.events,[])
 
     def test_new_survival_layout_skips_obsolete_play_menu_step(self):
         nav=self.nav(['lobby','lobby','survival_menu_2200','survival_menu_2200',
@@ -176,7 +203,8 @@ class NavigationTests(unittest.TestCase):
         card=patch('tds_auto.navigation.find_inventory_tower_card',
                    side_effect=[(930,440),(930,440)])
         detail=patch('tds_auto.navigation.read_selected_tower',
-                     side_effect=[('boomerang','unequip'),('boomerang','unequip')])
+                     side_effect=lambda *_: ('boomerang','unequip')
+                         if self.platform.events.count(('left_down',))>=2 else ('crook boss','unequip'))
         with patch.object(nav.observer,'observe',return_value=SimpleNamespace(state='inventory_list')), \
              query,search,card,detail:
             self.assertEqual(nav.search_tower('Boomerang'),('boomerang','unequip'))
@@ -189,6 +217,13 @@ class NavigationTests(unittest.TestCase):
                           if i>clear and event[:3]==('move',1750,529))
         self.assertEqual(len(downs),2)
         self.assertLess(downs[0],text_start)
+        # Ctrl+A in the native search widget can select only the prefix
+        # before the caret. Move to the end before selecting and clearing.
+        caret_end=self.platform.events.index(('key_down','END'))
+        ctrl=self.platform.events.index(('key_down','CTRL'))
+        self.assertLess(downs[0],caret_end)
+        self.assertLess(caret_end,ctrl)
+        self.assertLess(ctrl,clear)
         self.assertLess(clear,text_start)
         self.assertLess(clear,cursor_clear)
         self.assertLess(cursor_clear,text_start)
@@ -260,6 +295,39 @@ class NavigationTests(unittest.TestCase):
                         self.assertEqual(nav.search_tower('farm'),('farm','unequip'))
                 self.assertIn(('move',391,419),self.platform.events)
                 self.assertEqual(self.platform.events.count(('left_down',)),int(hovered_caption is not None))
+
+    def test_search_accepts_two_exact_auto_selected_details_without_guessing_a_card(self):
+        from itertools import cycle
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        valid=('crook boss','unequip')
+        cases=(((None,),(valid,)),(((390,440),(392,442)),(valid,)),
+               ((None,),(valid,None)),((None,),(('farm','unequip'),)),
+               ((None,),(valid,('crook boss','equip'))))
+        for points,details in cases:
+            with self.subTest(points=points,details=details):
+                self.platform.events.clear()
+                self.platform.now=self.clock.now
+                self.platform.sleep=self.clock.sleep
+                nav=Navigator(self.observer,GuardedInput(self.platform.window,self.platform),
+                              lambda:object(),now=self.clock.now,sleep=self.clock.sleep,ocr=object())
+                def query(*_):
+                    if ('key_down','C') in self.platform.events:return 'crook boss'
+                    return '' if ('key_down','BACKSPACE') in self.platform.events else 'farm'
+                detail_sequence=cycle(details)
+                def detail(*_):
+                    return next(detail_sequence) if ('key_down','C') in self.platform.events else None
+                with patch.object(nav.observer,'observe',return_value=SimpleNamespace(state='inventory_list')), \
+                        patch('tds_auto.navigation.read_inventory_search_query',side_effect=query), \
+                        patch('tds_auto.navigation.inventory_search_point',return_value=(489,190)), \
+                        patch('tds_auto.navigation.find_inventory_tower_card',side_effect=cycle(points)), \
+                        patch('tds_auto.navigation.read_selected_tower',side_effect=detail):
+                    if details==(valid,):
+                        self.assertEqual(nav.search_tower('crook boss',timeout=2),valid)
+                    else:
+                        with self.assertRaises(StopRun):
+                            nav.search_tower('crook boss',timeout=2)
+                self.assertEqual(self.platform.events.count(('left_down',)),1)
 
     def test_reopened_inventory_reapplies_a_stale_query_before_selecting_a_card(self):
         from types import SimpleNamespace

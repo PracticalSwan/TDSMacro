@@ -642,8 +642,8 @@ class Session:
                 if attempt==0:
                     self.driver.wait(.15)
             if target=='crook boss' and is_hardcore_v2(self.strategy_id):
-                self.navigator.verify_regular_crook_boss()
-                self.status('hardcore_regular_crook_verified', evidence='locked_golden_catalog')
+                perk_evidence=self.navigator.verify_regular_crook_boss()
+                self.status('hardcore_regular_crook_verified', evidence=perk_evidence)
             observed.append(target)
         self.save_frame(frame,'hardcore_loadout_identity.png')
         self.status('hardcore_inventory_verified',equipped_names=observed,

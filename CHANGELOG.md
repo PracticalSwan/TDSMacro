@@ -2,6 +2,13 @@
 
 ## v1.0 integration in progress
 
+- Accept the complete native `/43` tower capacity alongside `/40`, preserving numerator bounds and complete-fraction consensus without adding OCR views (BUG-051).
+- Add a named inventory XP snapshot reader and bounded same-level/single-rollover gain calculation. XP quota accounting remains disabled until native reward and worker integration pass.
+
+- Verify the complete disabled Golden-perk control beside equipped Crook Boss on two fresh frames for accounts that own Golden Crook Boss. Preserve the locked-catalog proof for unowned variants and reject changed/enabled controls without toggling perks.
+
+- BUG-032 follow-up: replace the prior scaled-duration fallback with two bounded inverted reads and a third only if required; four archived 438-second failures now read correctly, conflicting or missing seconds still fail closed. Source-only pending a safe installation boundary.
+
 - Cache immutable UI mask tables and reuse matching regions only within the current observation; preserve exact mask bytes, state scores and recognition thresholds. Remove the redundant setup snapshot after a positively verified match start while retaining each action's fresh guards and the original affordability/E sequence.
 - Read the exact native one-ticket Time Scale confirmation and distinguish 1×, 1.5× and 2× labels. Add an optional activation boundary and continued speed checks to Golden playback. Two supervised consumptions and native 2× control readback are verified; full strategy and replay qualification are still required before enabling the GUI option.
 - Match the complete bright speed lettering across the observed hover/background change while retaining the recognition threshold and rejecting missing digits or changed speed (BUG-041).
@@ -12,8 +19,10 @@
 - Record verified 2× speed separately from a later exact ticket-balance debit, with durable evidence and no duplicate ticket input. Native adapter and GUI qualification remain pending.
 - Recognize the exact lower Equip caption on Kingpin's longer inventory panel (BUG-045), and reapply a retained search query when reopening Inventory resets its results (BUG-046). Neither change enables automatic switching.
 - Reuse the existing exact Scout-name fallback in Golden perk verification, preserving separate equipped-action and Golden-label checks when bright lobby terrain obscures the narrow title crop (BUG-047).
+- Verify the complete nineteenth-tower fraction through agreeing bounded views after optional placement, rejecting a missing suffix or conflicting count (BUG-048). Accept two exact selected-detail reads during inventory search when the requested tower is already selected (BUG-049).
 
 ## Unreleased v0.5.6
+- Local maintenance: move the inventory-search caret to END before Ctrl+A/Backspace (BUG-050); keep exact two-read empty-field verification. Native search and 101 control/navigation/loadout tests pass, no extra OCR or automatic equipment input.
 - Local integration preview: recover a small seconds glyph in result duration via two exact scaled OCR reads with conflict rejection (BUG-032); include the two observed lower/right VIP keycap positions while retaining literal caption and stable-read gates (BUG-033). Source regressions and local frozen build verified; no new public release.
 - Carry canonical verified map names into voting after unique four-board recognition; fix two unnecessary Golden replay relaunches caused by OCR noise.
 - Enable best-effort native fault traceback logging in the private engine stderr log; the observed access violation root cause remains unresolved, no automatic worker respawn.

@@ -1,5 +1,7 @@
 """Read-only loadout checks; callers own any separately authorized equip action."""
 import re
+from functools import lru_cache
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -43,6 +45,27 @@ CROOK_SKINS_HEADING=(319,228,590,290)
 CROOK_GOLDEN_CARD=(865,402,1005,466)
 CROOK_SKINS_BUTTON=(1310,650,1440,755)
 CROOK_SKINS_RETURN=(595,818,760,883)
+CROOK_GOLDEN_CONTROL=(1093,505,1210,545)
+
+
+@lru_cache(maxsize=1)
+def _crook_disabled_control():
+    path=Path(__file__).resolve().parents[2]/'assets/ui_2191/crook_golden_disabled.png'
+    with Image.open(path) as image:
+        return np.asarray(image.convert('RGB'))
+
+
+def crook_golden_disabled(frame):
+    """Match the complete native off control, including its dark fill and glyph.
+
+    This is a perk-control check, never a tower portrait or skin identity check.
+    The caller must separately verify the equipped Crook Boss on each frame.
+    Hovered, enabled, missing and changed controls remain unverified.
+    """
+    if frame.size!=(1920,991):
+        return False
+    actual=np.asarray(frame.crop(CROOK_GOLDEN_CONTROL).convert('RGB'))
+    return bool(cv2.matchTemplate(actual,_crook_disabled_control(),cv2.TM_SQDIFF_NORMED)[0,0]<=.03)
 
 
 def _inventory_list_open(frame):

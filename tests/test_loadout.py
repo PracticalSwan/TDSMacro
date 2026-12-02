@@ -38,6 +38,24 @@ class LoadoutTests(unittest.TestCase):
                 ImageDraw.Draw(incomplete).rectangle(area, fill='black')
                 self.assertFalse(locked_crook_golden_catalog(incomplete, ocr))
 
+    def test_owned_crook_disabled_control_rejects_enabled_missing_and_changed_control(self):
+        from tds_auto.loadout import CROOK_GOLDEN_CONTROL, crook_golden_disabled
+        with Image.open(ROOT/'tests/fixtures/crook_golden_disabled_details.png') as source:
+            frame=source.copy()
+        self.assertTrue(crook_golden_disabled(frame))
+        for name in ('crook_golden_enabled_control.png',None):
+            changed=frame.copy()
+            if name:
+                with Image.open(ROOT/'tests/fixtures'/name) as control:
+                    changed.paste(control,CROOK_GOLDEN_CONTROL[:2])
+            else:
+                changed.paste('black',CROOK_GOLDEN_CONTROL)
+            self.assertFalse(crook_golden_disabled(changed))
+        changed=frame.copy()
+        changed.paste('black',(1174,505,1210,545))
+        self.assertFalse(crook_golden_disabled(changed))
+        self.assertFalse(crook_golden_disabled(Image.new('RGB',(1280,720))))
+
     def test_shadowed_crook_catalog_requires_the_complete_exact_heading(self):
         from tds_auto.loadout import CROOK_SKINS_HEADING, crook_catalog_heading
         from tds_auto.resources import LocalOCR

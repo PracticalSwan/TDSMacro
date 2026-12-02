@@ -27,9 +27,16 @@ def bottom_hud_cash_digits(text):
     return int(digits) if 1 <= len(digits) <= 7 else None
 
 
+def _count_fraction(text):
+    # Both complete capacities have native HUD evidence. Do not infer a cap
+    # from a clipped suffix or accept arbitrary denominators.
+    match = re.fullmatch(r"\s*([0-9]{1,2})\s*/\s*(40|43)\s*", text, flags=re.ASCII)
+    return tuple(map(int,match.groups())) if match and int(match.group(1)) <= int(match.group(2)) else None
+
+
 def parse_count(text):
-    match = re.fullmatch(r"\s*([0-9]{1,2})\s*/\s*40\s*", text, flags=re.ASCII)
-    return int(match.group(1)) if match and int(match.group(1)) <= 40 else None
+    fraction=_count_fraction(text)
+    return fraction[0] if fraction is not None else None
 
 
 def parse_level(text):
@@ -256,10 +263,20 @@ class HudReader:
                 # Extra vertical padding resolves the compact 0/40 at spawn.
                 count = parse_count(self.ocr.read(frame.crop((1270, 934, 1354, 977))))
             if count is None and self.wave_total == 45:
-                # After X1, the original crops can read the slash in 19/40 as 1.
-                boxes=((1260,930,1415,987),(1274,943,1360,972))
-                if all(parse_count(self.ocr.read(frame.crop(box)))==19 for box in boxes):
-                    count=19
+                # Native /43 and post-X1 nineteen counts can lose the slash in
+                # tight OCR. Reuse two agreeing full fractions, including cap.
+                broad=frame.crop((1260,930,1415,987)).convert('RGB')
+                broad_counts={_count_fraction(self.ocr.read(view))
+                              for view in (broad,ImageOps.invert(broad))}
+                agreed=broad_counts-{None}
+                if len(agreed)==1:
+                    candidate,capacity=next(iter(agreed))
+                    # The observed /43 label has a tighter right boundary;
+                    # exclude the purple backdrop that OCR can invent as D.
+                    box=(1273,941,1340,971) if capacity==43 else (1274,943,1360,972)
+                    if ((capacity==43 or candidate==19)
+                            and _count_fraction(self.ocr.read(frame.crop(box)))==(candidate,capacity)):
+                        count=candidate
         title_crop = frame.crop(self.title_box)
         title = self.ocr.read(title_crop)
         if self.wave_total == 45 and title not in self.tower_names:

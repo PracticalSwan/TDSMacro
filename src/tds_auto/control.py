@@ -123,7 +123,7 @@ def ensure_no_computer_use_controller():
 
 KEYS = {**{c: ord(c) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ12345"}, "SPACE": 0x20,
         "ENTER": 0x0D, "TAB": 0x09, "BACKSPACE": 0x08, "BACKSLASH": 0xDC, "CTRL": 0x11,
-        "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28}
+        "END": 0x23, "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28}
 
 
 class GuardedInput:
@@ -345,7 +345,7 @@ class WindowsOS:
             phase1.USER.MapVirtualKeyW.restype = ctypes.c_uint
             scan = phase1.USER.MapVirtualKeyW(KEYS[args[0]], 0)
             flags = 8 | (2 if kind == "key_up" else 0)
-            if args[0] in {"LEFT", "UP", "RIGHT", "DOWN"}:
+            if args[0] in {"END", "LEFT", "UP", "RIGHT", "DOWN"}:
                 flags |= 1
             keyboard = Keyboard(0, scan, flags, 0, None)
             ctypes.memmove(ctypes.byref(event.data), ctypes.byref(keyboard), ctypes.sizeof(keyboard))

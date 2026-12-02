@@ -33,15 +33,21 @@ def read_duration(frame,ocr):
         return None
     if len(valid)>=2:
         return valid[0]
-    # Native 7m 18s receipt: small seconds disappear in normal crops.
-    # Require two exact scaled reads, without accepting a minute-only value.
+    # Four native 7m 18s receipts share an exact inverted, enlarged read.
+    # Use a second bounded inverted view, and a third only if needed. A
+    # conflicting valid duration stops recognition rather than voting it away.
     scaled=[]
-    for box,scale in (((1195,430,1270,470),4),((1200,430,1270,470),2)):
-        crop=frame.crop(box)
-        scaled.append(parse_duration(ocr.read(crop.resize(
-            (crop.width*scale,crop.height*scale),Image.Resampling.LANCZOS))))
-    if scaled[0] is not None and scaled[0]==scaled[1] and (not valid or valid[0]==scaled[0]):
-        return scaled[0]
+    for box,scale in (((1180,430,1265,467),3),((1178,430,1265,467),4),((1180,431,1265,467),2)):
+        crop=ImageOps.invert(frame.crop(box).convert('RGB'))
+        value=parse_duration(ocr.read(crop.resize(
+            (crop.width*scale,crop.height*scale),Image.Resampling.LANCZOS)))
+        if value is None:
+            continue
+        if any(previous!=value for previous in (*valid,*scaled)):
+            return None
+        scaled.append(value)
+        if len(scaled)>=2:
+            return value
     # Native exact-minute receipt: OCR calls the zero an O in every scaled
     # view. Independently require the complete native 0s glyphs, then two
     # exact minute-only reads. Never substitute letters in arbitrary text.
@@ -49,7 +55,7 @@ def read_duration(frame,ocr):
         minutes=[ocr.read(frame.crop(box)) for box in ((1203,438,1234,464),(1200,440,1234,463))]
         if minutes[0]==minutes[1] and re.fullmatch(r'[0-9]{1,2}m',minutes[0],re.ASCII):
             seconds=int(minutes[0][:-1])*60
-            if not valid or valid[0]==seconds:
+            if all(value==seconds for value in (*valid,*scaled)):
                 return seconds
     return None
 

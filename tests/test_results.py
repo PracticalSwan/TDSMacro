@@ -100,6 +100,33 @@ class ResultTests(unittest.TestCase):
         frame.paste('black',(1230,430,1290,470))
         self.assertIsNone(read_duration(frame,LocalOCR()))
 
+    def test_native_duration_rejects_missing_seconds_across_two_more_backgrounds(self):
+        from tds_auto.results import read_duration
+        from tds_auto.resources import LocalOCR
+        ocr=LocalOCR()
+        for variant in ('normal','shifted'):
+            with self.subTest(variant=variant), Image.open(ROOT/'tests/fixtures'/f'golden_duration_7m18s_{variant}_roi.png') as crop:
+                frame=Image.new('RGB',(1920,991))
+                frame.paste(crop,(1150,430))
+                self.assertEqual(read_duration(frame,ocr),438)
+                frame.paste('black',(1230,430,1290,470))
+                self.assertIsNone(read_duration(frame,ocr))
+
+    def test_duration_fallback_is_bounded_and_rejects_conflicting_exact_values(self):
+        from unittest.mock import Mock
+        from tds_auto.results import read_duration
+        frame=Image.new('RGB',(1920,991))
+        for replies,expected,calls in (
+            (['7m 20s']*4,440,4),
+            (['7m']*4+['7m 18s','7m 18s'],438,6),
+            (['7m']*4+['7m 18s','7m','7m 18s'],438,7),
+            (['7m']*4+['7m 18s','7m 19s'],None,6),
+        ):
+            with self.subTest(replies=replies):
+                ocr=Mock();ocr.read.side_effect=replies
+                self.assertEqual(read_duration(frame,ocr),expected)
+                self.assertEqual(ocr.read.call_count,calls)
+
     def test_duration_parser_requires_game_format_and_valid_seconds(self):
         self.assertIsNotNone(ResultReader)
         self.assertEqual(parse_duration('8m 4s'),484)

@@ -1,6 +1,6 @@
 # TDS Macro Windows application
 
-**Published stable:** [v0.5.5](https://github.com/PracticalSwan/TDSMacro/releases/tag/v0.5.5). The maintainer's Desktop shortcut now launches the locally packaged November 30 six-tab integration preview with BUG-032/033 receipt/VIP corrections at `dist/TDSMacro/TDSMacro.exe` (still reports v0.5.6). The previous v0.5.6 installation is preserved separately for rollback. This is a local Golden 10-qualified source preview, not an accepted v1.0 release. For a timestamped live observation, see [project status](STATUS.md); never infer the worker is still running from this page alone.
+**Published stable:** [v0.5.5](https://github.com/PracticalSwan/TDSMacro/releases/tag/v0.5.5). The maintainer's Desktop shortcut now launches the locally packaged December 2 six-tab integration preview with current committed Golden fixes and BUG-050 inventory-search correction at `dist/TDSMacro/TDSMacro.exe` (still reports v0.5.6). The previous v0.5.6 installation is preserved separately for rollback. This is a local Golden 10-qualified source preview, not an accepted v1.0 release. For a timestamped live observation, see [project status](STATUS.md); never infer the worker is still running from this page alone.
 
 ## GUI
 
