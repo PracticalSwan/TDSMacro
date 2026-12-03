@@ -147,6 +147,9 @@
           197,
           996,
           217
+        ],
+        "alternatives": [
+          "hardcore_mode_dec3.png"
         ]
       },
       {
@@ -156,6 +159,9 @@
           515,
           595,
           535
+        ],
+        "alternatives": [
+          "hardcore_solo_dec3.png"
         ]
       }
     ],
@@ -287,6 +293,9 @@
           168,
           931,
           194
+        ],
+        "alternatives": [
+          "ready_title_dec3.png"
         ]
       },
       {
@@ -296,6 +305,9 @@
           37,
           1018,
           60
+        ],
+        "alternatives": [
+          "base_health_dec3.png"
         ]
       },
       {
@@ -316,6 +328,9 @@
           37,
           1018,
           60
+        ],
+        "alternatives": [
+          "base_health_dec3.png"
         ]
       },
       {
@@ -325,6 +340,9 @@
           54,
           646,
           74
+        ],
+        "alternatives": [
+          "wave_label_dec3.png"
         ]
       }
     ],
@@ -364,6 +382,9 @@
           359,
           1041,
           387
+        ],
+        "alternatives": [
+          "disconnect_dec3_0.png"
         ]
       },
       {
@@ -374,7 +395,10 @@
           879,
           622
         ],
-        "colored": true
+        "colored": true,
+        "alternatives": [
+          "disconnect_dec3_1.png"
+        ]
       }
     ],
     "victory": [

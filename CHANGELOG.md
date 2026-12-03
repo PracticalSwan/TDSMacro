@@ -2,12 +2,16 @@
 
 ## v1.0 integration in progress
 
-- Add exact profile-bound XP-objective configuration, strict journal recomputation, separate Gem/XP success budgets and conditional GUI selection/counters. Preserve the existing `qualified` interface; unqualified profiles and implicit XP CLI selection stay rejected before input. Native admission remains gated. Extend the existing inventory toolbar references from the fresh native layout while retaining every independent anchor.
+- Admit native-qualified Enforcer for Gem-counted slot-4 runs and the explicit Gems + placed tower objective, bound to the complete Gem/core receipt and X1 L0 identity/key/revision. Reuse stable searched-name evidence and remove normal numeric XP OCR and its inventory trip per owner direction; preserve the historical 106-XP proof without inferred credit.
+- Extend existing Hardcore/Solo, shared Ready/HUD, disconnect and whole zero43 banks from native evidence at unchanged thresholds. Keep the shared OCR runner and batched count scoring. Verify the complete enabled Scout perk control and yellow fill instead of Golden-word OCR.
+- Add per-leg tower/objective editing and exact optional-profile handoff checks; keep slot-4 rotation unavailable until native handoff qualification. Correct the near/post-vote title band without extra OCR or navigation changes. Reuse complete same-frame /43 agreement from two existing distinct bounds and skip a redundant OCR crop. Replace the masked Boomerang quote with its existing color view; exact currency and purchase guards remain required.
+
+- Bind required-placement configuration, journal credit, recovery budgets and GUI selection to the same qualified receipt predicate. Reject retired numeric-XP settings with explicit reselection. Preserve exact tower-profile admission and the fresh shared inventory toolbar anchors.
 - Reuse one OCR asyncio runner per owning thread instead of allocating Windows event-loop sockets for every crop; preserve OSError propagation and its traceback in the existing private worker log (BUG-053). Clear Hardcore result tooltips once before the existing two-read receipt confirmation and extend the native whole-map-caption reference bank without OCR aliases.
-- Collect two matching named inventory XP snapshots around a qualifying optional-tower run, preserve the durable Gem receipt on cancellation, and report actual XP gain separately from placement. Native Enforcer qualification verified 106 XP; production profile/XP-objective gates remain pending integration acceptance.
+- Preserve earlier two-snapshot Enforcer evidence (106 named XP) and its independent accounting helpers. Automatic XP measurement is superseded by the owner's December 3 scope correction; no production XP quota is admitted.
 - Reuse immutable native `/43` glyph masks and batch the unchanged Dice count scores; retain score, margin and branch count limits. Verify both the disabled Crook label and perk glyph inside its control border, excluding scene pixels in the outside corners.
 - Accept the complete native `/43` tower capacity alongside `/40`, preserving numerator bounds and complete-fraction consensus without adding OCR views (BUG-051).
-- Add a named inventory XP snapshot reader and bounded same-level/single-rollover gain calculation. XP quota accounting remains disabled until native reward and worker integration pass.
+- Preserve the independent named inventory XP reader and bounded rollover calculation for historical evidence; normal sessions do not import or invoke it.
 
 - Verify the complete disabled Golden-perk control beside equipped Crook Boss on two fresh frames for accounts that own Golden Crook Boss. Preserve the locked-catalog proof for unowned variants and reject changed/enabled controls without toggling perks.
 

@@ -32,7 +32,15 @@ def read_normal_speed(frame, box):
     if frame.size != (1920, 991):
         return False
     label = np.asarray(frame.crop(box).convert('L'))
-    return bool(cv2.matchTemplate(label, _normal_speed_marker(), cv2.TM_CCOEFF_NORMED)[0, 0] >= .97)
+    return any(cv2.matchTemplate(label, reference, cv2.TM_CCOEFF_NORMED)[0,0]>=.97
+               for reference in _normal_speed_markers())
+
+
+@lru_cache(maxsize=1)
+def _normal_speed_markers():
+    with Image.open(ROOT/'assets/ui_2191/hardcore_normal_speed_dec3.png') as image:
+        current=np.asarray(image.convert('L'))
+    return (_normal_speed_marker(),current)
 
 
 @lru_cache(maxsize=1)

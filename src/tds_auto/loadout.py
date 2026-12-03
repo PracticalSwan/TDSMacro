@@ -81,6 +81,24 @@ def crook_golden_disabled(frame):
                for reference in _crook_disabled_control())
 
 
+@lru_cache(maxsize=1)
+def _scout_enabled_control():
+    path=Path(__file__).resolve().parents[2]/'assets/ui_2191/scout_golden_enabled.png'
+    with Image.open(path) as image:
+        return np.asarray(image.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L'))
+
+
+def scout_golden_enabled(frame):
+    """Require the complete enabled perk control and its observed yellow fill."""
+    if frame.size!=(1920,991):return False
+    control=frame.crop(CROOK_GOLDEN_CONTROL)
+    pixels=np.asarray(control.convert('RGB'))
+    red,green,blue=(pixels[:,:,i] for i in range(3))
+    if float(((red>180)&(green>140)&(blue<120)).mean())<.5:return False
+    actual=np.asarray(control.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L'))
+    return bool(cv2.matchTemplate(actual,_scout_enabled_control(),cv2.TM_CCOEFF_NORMED)[0,0]>=.97)
+
+
 def _inventory_list_open(frame):
     return frame.size==(1920,991) and Observer().observe(frame).state in INVENTORY_LIST_STATES
 
@@ -368,6 +386,6 @@ def verify_inventory(frame):
         return 'The readable selected tower name is not Scout.'
     if ocr.read(frame.crop((1190,665,1320,701))).casefold()!='unequip':
         return 'The selected Scout is not confirmed equipped.'
-    if ocr.read(frame.crop((1095,505,1174,545))).casefold()!='golden':
-        return 'Golden Scout label is not confirmed.'
+    if not scout_golden_enabled(frame):
+        return 'The Golden Scout perk is not confirmed enabled.'
     return None

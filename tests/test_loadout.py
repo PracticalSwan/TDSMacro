@@ -80,6 +80,24 @@ class LoadoutTests(unittest.TestCase):
         self.assertIsNotNone(verify_inventory,'read-only Golden Scout baseline check is missing')
         self.assertIsNone(verify_inventory(self.frame()))
 
+    def test_golden_word_alone_cannot_authorize_a_disabled_perk(self):
+        from tds_auto.loadout import CROOK_GOLDEN_CONTROL,scout_golden_enabled
+        original=self.frame()
+        self.assertTrue(scout_golden_enabled(original))
+        for name in ('crook_golden_disabled.png','crook_golden_disabled_relaunch.png'):
+            frame=original.copy()
+            with Image.open(ROOT/'assets/ui_2191'/name) as control:
+                frame.paste(control,CROOK_GOLDEN_CONTROL)
+            with self.subTest(control=name):
+                self.assertFalse(scout_golden_enabled(frame))
+                self.assertIsNotNone(verify_inventory(frame))
+        for box in ((1093,505,1210,545),(1093,505,1151,545),(1151,505,1210,545)):
+            frame=original.copy();frame.paste('black',box)
+            self.assertIsNotNone(verify_inventory(frame))
+        faded=original.copy()
+        faded.paste(original.crop(CROOK_GOLDEN_CONTROL).convert('L').convert('RGB'),CROOK_GOLDEN_CONTROL)
+        self.assertFalse(scout_golden_enabled(faded))
+
     def test_native_bright_scout_title_reuses_exact_selected_name_for_perk_check(self):
         frame=self.frame()
         with Image.open(ROOT/'tests/fixtures/scout_inventory_bright_title_roi.png') as title:

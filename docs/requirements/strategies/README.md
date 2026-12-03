@@ -1,6 +1,6 @@
 # Strategy execution requirements
 
-**Status:** current v1-integration source `0d82c91` (December 2, 2026, Thailand) implements the six-tab GUI, immutable configuration, exact-once receipt ledger, and opt-in **manual** Golden 10 ↔ Hardcore Gems 3 rotation fallback with local test coverage. Automatic preset switching remains unavailable pending positive ordered five-slot and perk lobby readback. Native mixed rotation acceptance is open. Slot-4 targets are not native-qualified, the ticket GUI is unavailable, Mecha Base remains deferred until owned, and public stable remains v0.5.5. The live profiles remain the executable source of truth.
+**Status:** December 3 v1-integration retains the six-tab GUI, immutable configuration and exact-once receipt ledger. Enforcer is the first admitted explicit slot-4 profile for manually equipped, Gem-counted runs; numeric XP OCR is not requested. Other optional profiles and slot-4 rotation await native qualification. Golden 10 to Hardcore Gems 3 has an opt-in manual lobby handoff; automatic presets still require positive ordered five-slot/perk readback. Native mixed acceptance and Golden-only ticket qualification remain open. Mecha Base is deferred, and public stable remains v0.5.5. See [current status](../../STATUS.md).
 
 Each selectable strategy has a separate requirement sheet:
 

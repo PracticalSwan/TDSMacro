@@ -200,7 +200,7 @@ class HudReader:
         self.level_templates = {}
         for path in (Path(__file__).resolve().parents[2] / "assets/ui_2191").glob("level_*.png"):
             with Image.open(path) as image:
-                self.level_templates[int(path.stem.split("_")[-1])] = ink(image)
+                self.level_templates.setdefault(int(path.stem.split("_")[-1]),[]).append(ink(image))
         self.count_templates={}
         for path in (Path(__file__).resolve().parents[2]/'assets/ui_2191').glob('count_*.png'):
             count = int(path.stem.split('_')[-1])
@@ -218,7 +218,8 @@ class HudReader:
     def level_from_pixels(self, frame):
         glyphs = [ink(frame.crop((92+dx, 451+dy, 111+dx, 473+dy)))
                   for dx in (-1,0,1) for dy in (-1,0,1)]
-        scores = sorted(((max(overlap(glyph,template) for glyph in glyphs), level) for level, template in self.level_templates.items()), reverse=True)
+        scores = sorted(((max(overlap(glyph,template) for glyph in glyphs for template in templates), level)
+                         for level,templates in self.level_templates.items()),reverse=True)
         if scores and scores[0][0] >= 0.97 and (len(scores) == 1 or scores[0][0] - scores[1][0] >= 0.1):
             return scores[0][1]
         return None
@@ -300,6 +301,7 @@ class HudReader:
             # Keep the original /40 OCR path. A newly supported /43 fraction
             # needs agreement from separate bounds, not a single plausible digit.
             observed=set()
+            matching_bounds={}
             views=[((1274,940,1370,974),False),((1274,940,1370,974),True)]
             if self.wave_total==45:
                 views.extend((((1274,944,1344,969),False),((1270,934,1354,977),False)))
@@ -310,19 +312,26 @@ class HudReader:
                 fraction=_count_fraction(self.ocr.read(view))
                 if fraction is not None:
                     observed.add(fraction)
+                    matching_bounds.setdefault(fraction,set()).add(box)
                     if fraction[1]==40 and len(observed)==1:
                         count=fraction[0]
                         break
             if count is None and (self.wave_total==45 or any(cap==43 for _,cap in observed)):
                 broad=frame.crop((1260,930,1415,987)).convert('RGB')
-                observed.update(_count_fraction(self.ocr.read(view))
-                                for view in (broad,ImageOps.invert(broad)))
-                observed.discard(None)
+                for view in (broad,ImageOps.invert(broad)):
+                    fraction=_count_fraction(self.ocr.read(view))
+                    if fraction is not None:
+                        observed.add(fraction)
+                        matching_bounds.setdefault(fraction,set()).add((1260,930,1415,987))
                 if len(observed)==1:
                     candidate,capacity=next(iter(observed))
                     box=(1273,941,1340,971) if capacity==43 else (1274,943,1360,972)
-                    if ((capacity==43 or candidate==19)
-                            and _count_fraction(self.ocr.read(frame.crop(box)))==(candidate,capacity)):
+                    # Existing complete reads from two distinct bounds already
+                    # prove /43. Do not veto that same-frame agreement with a
+                    # redundant third crop whose edge can lose the slash.
+                    agreed=(capacity==43 and len(matching_bounds[(candidate,capacity)])>=2)
+                    if (agreed or ((capacity==43 or candidate==19)
+                            and _count_fraction(self.ocr.read(frame.crop(box)))==(candidate,capacity))):
                         count=candidate
         title_crop = frame.crop(self.title_box)
         title = self.ocr.read(title_crop)

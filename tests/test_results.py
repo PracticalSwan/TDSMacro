@@ -19,12 +19,19 @@ class ResultTests(unittest.TestCase):
         from tds_auto.observer import Observer
         from tds_auto.resources import LocalOCR
         from tds_auto.results import HardcoreResult,read_hardcore_result
-        with Image.open(ROOT/'tests/fixtures/hardcore_enforcer_result_map_native.png') as source:
-            frame=source.copy()
         observer,ocr=Observer(),LocalOCR()
-        self.assertEqual(read_hardcore_result(frame,observer,ocr),HardcoreResult('defeat',30,463,137))
-        frame.paste('black',(1138,472,1190,507))
-        self.assertIsNone(read_hardcore_result(frame,observer,ocr))
+        for current_label in (False,True):
+            with Image.open(ROOT/'tests/fixtures/hardcore_enforcer_result_map_native.png') as source:
+                frame=source.copy()
+            if current_label:
+                # A composite isolates the current native caption against
+                # independently verified wave-30 fields; it is no live credit.
+                with Image.open(ROOT/'assets/ui_2191/hardcore_result_wretched_label_dec3.png') as label:
+                    frame.paste(label,(1138,472))
+            with self.subTest(current_label=current_label):
+                self.assertEqual(read_hardcore_result(frame,observer,ocr),HardcoreResult('defeat',30,463,137))
+                frame.paste('black',(1138,472,1190,507))
+                self.assertIsNone(read_hardcore_result(frame,observer,ocr))
 
     def test_native_obscured_triumph_requires_control_and_receipt_metadata(self):
         from tds_auto.results import GameResult

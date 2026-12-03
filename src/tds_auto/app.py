@@ -24,10 +24,10 @@ ROOT = Path(__file__).resolve().parents[2]
 PROFILES_BY_LABEL = {profile.label: profile for profile in STRATEGY_PROFILES.values()}
 XP_STRATEGY_LABEL = STRATEGY_PROFILES['hardcore_gems_xp'].label
 DEFAULT_STRATEGY_LABEL = STRATEGY_PROFILES['golden_scout_ten'].label
-ROTATION_LABELS = tuple(profile.label for profile in STRATEGY_PROFILES.values()
-                        if profile.engine_id != PLAN_V2_XP_ID)
 SLOT4_BY_LABEL = {f'{tower.perk} {tower.name}' if tower.perk else tower.name: tower
                   for tower in OPTIONAL_TOWERS.values() if tower.qualified}
+ROTATION_LABELS = tuple(profile.label for profile in STRATEGY_PROFILES.values()
+                        if profile.engine_id != PLAN_V2_XP_ID)
 STRATEGIES = {
     profile.label: (Path(profile.profile_path).name if profile.mode == 'Easy' else profile.engine_id)
     for profile in STRATEGY_PROFILES.values()
@@ -60,7 +60,7 @@ def run_control_states(running, *, stopping=False, finish_requested=False):
 
 
 def slot4_objectives(tower):
-    return ('Gems','Gems + Tower XP') if tower is not None and tower.qualified and tower.xp_qualified else ('Gems',)
+    return ('Gems','Gems + placed tower') if tower is not None and tower.qualified else ('Gems',)
 
 
 def dashboard_summary(data, strategy_label):
@@ -70,7 +70,7 @@ def dashboard_summary(data, strategy_label):
         summary = (f"{data.get('gem_cycles', 0)} cycles  ·  "
                    f"{data.get('gems_total', 0):,} Gems displayed")
         if data.get('strategy_id') == PLAN_V2_XP_ID or strategy_label == XP_STRATEGY_LABEL:
-            if 'tower_xp_total' in data or 'xp_reward_cycles' in data:
+            if data.get('tower_xp_total',0)>0 and data.get('xp_reward_cycles',0)>0:
                 summary += (f"  ·  {data.get('tower_xp_total',0)} Tower XP verified"
                             f" across {data.get('xp_reward_cycles',0)} XP cycles")
             summary += (f"  ·  {data.get('xp_placement_cycles', 0)} "
@@ -514,7 +514,7 @@ class App:
                     if leg.optional_tower_key is not None:
                         self.slot4.set(next(label for label,tower in SLOT4_BY_LABEL.items()
                                             if tower.key==leg.optional_tower_key))
-                        self.slot4_objective.set('Gems + Tower XP' if leg.objective=='gems_and_tower_xp' else 'Gems')
+                        self.slot4_objective.set('Gems + placed tower' if leg.objective=='gems_and_placement' else 'Gems')
                 self.auto_recover.set(preferences.auto_recover)
         except (OSError,ValueError) as exc:
             self.strategy.set('')
@@ -669,11 +669,15 @@ class App:
                       'Set a verified success quota for each leg. Changing strategies requires a manual loadout change in the lobby.')
         controls = tk.Frame(panel, bg=self.BG)
         controls.pack(side='bottom', fill='x', pady=(12, 0))
-        self.rotation_tree = ttk.Treeview(panel, columns=('strategy', 'quota'), show='headings',
+        self.rotation_tree = ttk.Treeview(panel, columns=('strategy', 'tower', 'objective', 'quota'), show='headings',
                                           height=5, selectmode='browse', style='Dashboard.Treeview')
         self.rotation_tree.heading('strategy', text='Strategy in run order')
         self.rotation_tree.heading('quota', text='Successes')
-        self.rotation_tree.column('strategy', minwidth=280)
+        self.rotation_tree.heading('tower', text='Slot 4')
+        self.rotation_tree.heading('objective', text='Result objective')
+        self.rotation_tree.column('strategy', minwidth=220)
+        self.rotation_tree.column('tower', width=120, minwidth=95, stretch=False)
+        self.rotation_tree.column('objective', width=130, minwidth=110, stretch=False)
         self.rotation_tree.column('quota', width=90, minwidth=70, stretch=False, anchor='center')
         self.rotation_tree.pack(fill='both', expand=True)
         editor = tk.Frame(controls, bg=self.BG)
@@ -683,12 +687,30 @@ class App:
         strategy_box = ttk.Combobox(editor, textvariable=self.rotation_strategy, values=ROTATION_LABELS,
                                     state='readonly', style='Dashboard.TCombobox', width=37)
         strategy_box.pack(side='left', fill='x', expand=True)
+        strategy_box.bind('<<ComboboxSelected>>', self._rotation_strategy_changed)
         self._label(editor, 'Successes', color=self.MUTED).pack(side='left', padx=(10, 4))
         quota = ttk.Spinbox(editor, from_=1, to=100, textvariable=self.rotation_quota, width=5)
         quota.pack(side='left')
         self.rotation_edit_controls.extend(((strategy_box, 'readonly'), (quota, 'normal')))
+        self.rotation_slot4_row = tk.Frame(controls, bg=self.BG)
+        self.rotation_slot4 = tk.StringVar()
+        self.rotation_objective = tk.StringVar(value='Gems')
+        self._label(self.rotation_slot4_row, 'Slot 4', color=self.MUTED).pack(side='left', padx=(0, 6))
+        self.rotation_slot4_selector = ttk.Combobox(
+            self.rotation_slot4_row, textvariable=self.rotation_slot4, values=list(SLOT4_BY_LABEL),
+            state='readonly', style='Dashboard.TCombobox', width=19)
+        self.rotation_slot4_selector.pack(side='left', fill='x', expand=True)
+        self.rotation_slot4_selector.bind('<<ComboboxSelected>>', self._rotation_strategy_changed)
+        self._label(self.rotation_slot4_row, 'Objective', color=self.MUTED).pack(side='left', padx=(10, 6))
+        self.rotation_objective_selector = ttk.Combobox(
+            self.rotation_slot4_row, textvariable=self.rotation_objective, values=slot4_objectives(None),
+            state='readonly', style='Dashboard.TCombobox', width=18)
+        self.rotation_objective_selector.pack(side='left')
+        self.rotation_edit_controls.extend(((self.rotation_slot4_selector, 'readonly'),
+                                             (self.rotation_objective_selector, 'readonly')))
         commands = tk.Frame(controls, bg=self.BG)
         commands.pack(fill='x', pady=(0, 7))
+        self.rotation_commands = commands
         for label, action in (('Add', 'add'), ('Update', 'update'), ('Remove', 'remove'),
                               ('Move up', 'up'), ('Move down', 'down')):
             button = self._button(commands, label, lambda action=action: self._edit_rotation(action))
@@ -711,19 +733,36 @@ class App:
                     justify='left').pack(anchor='w', pady=(5, 0))
         self.rotation_tree.bind('<<TreeviewSelect>>', self._read_rotation_row)
 
+    def _rotation_strategy_changed(self, _event=None):
+        if self.rotation_strategy.get()==XP_STRATEGY_LABEL:
+            self.rotation_slot4_row.pack(fill='x', pady=(0, 7), before=self.rotation_commands)
+            choices=slot4_objectives(SLOT4_BY_LABEL.get(self.rotation_slot4.get()))
+            self.rotation_objective_selector.configure(values=choices)
+            if self.rotation_objective.get() not in choices:
+                self.rotation_objective.set('')
+        else:
+            self.rotation_slot4_row.pack_forget()
+
     def _read_rotation_row(self,_event):
         selected=self.rotation_tree.selection()
         if selected:
             leg=self.rotation_legs[int(selected[0])]
             self.rotation_strategy.set(STRATEGY_PROFILES[leg.strategy_key].label)
             self.rotation_quota.set(str(leg.successful_runs))
+            self.rotation_slot4.set(next((label for label,tower in SLOT4_BY_LABEL.items()
+                                         if (tower.key,tower.revision)==(leg.optional_tower_key,leg.optional_tower_revision)),''))
+            self.rotation_objective.set('Gems + placed tower' if leg.objective=='gems_and_placement' else 'Gems')
+            self._rotation_strategy_changed()
 
     def _render_rotation(self,index=None):
         self.rotation_tree.delete(*self.rotation_tree.get_children())
         for position,leg in enumerate(self.rotation_legs):
             profile=STRATEGY_PROFILES[leg.strategy_key]
+            tower=OPTIONAL_TOWERS.get(leg.optional_tower_key)
+            tower_label=(f'{tower.perk} {tower.name}' if tower.perk else tower.name) if tower else '—'
+            objective={'victory':'Victory','gems':'Gems','gems_and_placement':'Gems + placed tower'}[leg.objective]
             self.rotation_tree.insert('','end',iid=str(position),
-                                      values=(f'{position+1}. {profile.label}',leg.successful_runs))
+                                      values=(f'{position+1}. {profile.label}',tower_label,objective,leg.successful_runs))
         if index is not None and 0<=index<len(self.rotation_legs):
             self.rotation_tree.selection_set(str(index))
             self.rotation_tree.see(str(index))
@@ -737,10 +776,18 @@ class App:
         if action=='add' or (action=='update' and index is not None):
             try:
                 profile=PROFILES_BY_LABEL[self.rotation_strategy.get()]
+                tower=SLOT4_BY_LABEL[self.rotation_slot4.get()] if profile.engine_id==PLAN_V2_XP_ID else None
+                objective='victory' if profile.mode=='Easy' else 'gems'
+                if tower is not None:
+                    if self.rotation_objective.get() not in slot4_objectives(tower):
+                        raise ValueError('Choose an admitted result objective for this tower.')
+                    objective='gems_and_placement' if self.rotation_objective.get()=='Gems + placed tower' else 'gems'
                 leg=LegConfig(profile.key,profile.revision,successful_runs=int(self.rotation_quota.get()),
-                              objective='victory' if profile.mode=='Easy' else 'gems')
+                              optional_tower_key=tower.key if tower else None,
+                              optional_tower_revision=tower.revision if tower else None,
+                              objective=objective)
             except (KeyError,ValueError):
-                self.rotation_error.set('Choose a strategy and enter 1–100 successful runs.')
+                self.rotation_error.set('Choose a strategy, 1–100 successes and a qualified slot-4 tower/objective when required.')
                 return
             if action=='add':
                 if len(self.rotation_legs)>=100:
@@ -1060,7 +1107,7 @@ class App:
                 choice=self.slot4_objective.get()
                 if choice not in slot4_objectives(tower):
                     raise ValueError('Choose a supported result objective for the selected tower.')
-                objective={'Gems':'gems','Gems + Tower XP':'gems_and_tower_xp'}[choice]
+                objective={'Gems':'gems','Gems + placed tower':'gems_and_placement'}[choice]
                 leg=LegConfig(profile.key,profile.revision,optional_tower_key=tower.key,
                               optional_tower_revision=tower.revision,objective=objective)
                 config=RunConfig('single',(leg,),auto_recover=self.auto_recover.get())

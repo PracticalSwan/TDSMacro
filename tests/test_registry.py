@@ -80,10 +80,18 @@ class StrategyRegistryTests(unittest.TestCase):
     def test_unqualified_optional_towers_are_not_authorized_by_name_or_reference_price(self):
         resolve = getattr(registry, 'resolve_optional_tower', None)
         self.assertTrue(callable(resolve), 'qualified tower resolution is required')
-        for tower in ('juggernaut', 'golden_scout', 'operator', 'enforcer',
+        for tower in ('juggernaut', 'golden_scout', 'operator',
                       'kingpin', 'military_base', 'mecha_base', 'unknown'):
             with self.subTest(tower=tower), self.assertRaises(ValueError):
                 resolve(tower, 1)
+
+    def test_native_enforcer_profile_admits_gem_runs_without_claiming_xp_measurement(self):
+        tower=registry.resolve_optional_tower('enforcer',1)
+        self.assertEqual((tower.name,tower.reference_price),('Enforcer',3000))
+        self.assertTrue(tower.qualified)
+        self.assertFalse(tower.xp_qualified)
+        with self.assertRaises(ValueError):
+            registry.resolve_optional_tower('enforcer',1,require_xp_qualified=True)
 
 
 if __name__ == '__main__':

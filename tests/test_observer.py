@@ -17,6 +17,14 @@ class ObserverTests(unittest.TestCase):
         self.assertIsNotNone(Observer, "visual observer is not implemented")
         self.observer = Observer(ROOT / "assets" / "ui_2191" / "manifest.json")
 
+    def test_native_hardcore_squad_keeps_mode_and_solo_caption_requirements(self):
+        with Image.open(ROOT/'tests/fixtures/hardcore_squad_dec3_native.png') as source:
+            frame=source.copy()
+        self.assertEqual(self.observer.observe(frame).state,'squad_hardcore')
+        for box in ((826,49,1101,75),(752,197,996,217),(550,515,595,535)):
+            missing=frame.copy();missing.paste('black',box)
+            self.assertEqual(self.observer.observe(missing).state,'unknown')
+
     def test_native_lobby_play_caption_requires_both_existing_anchors(self):
         with Image.open(ROOT/'tests/fixtures/lobby_play_dec3_native.png') as source:
             frame=source.copy()
@@ -276,6 +284,32 @@ class ObserverTests(unittest.TestCase):
                 self.assertEqual(self.observer.observe(incomplete).state,'unknown')
         with Image.open(ROOT/'tests/fixtures/squad_easy.png') as easy:
             self.assertEqual(self.observer.observe(easy).state,'squad_easy')
+
+    def test_native_ready_and_active_hud_keep_all_shared_caption_requirements(self):
+        with Image.open(ROOT/'tests/fixtures/hardcore_ready_dec3_native.png') as source:
+            frame=source.copy()
+        self.assertEqual(self.observer.observe(frame).state,'match_ready')
+        for box in ((823,168,931,194),(901,37,1018,60),(1000,195,1070,218)):
+            missing=frame.copy();missing.paste('black',box)
+            with self.subTest(missing_ready=box):
+                self.assertNotEqual(self.observer.observe(missing).state,'match_ready')
+        active=frame.copy();active.paste('black',(800,150,1130,225))
+        self.assertEqual(self.observer.observe(active).state,'in_match')
+        for box in ((901,37,1018,60),(578,54,646,74)):
+            missing=active.copy();missing.paste('black',box)
+            with self.subTest(missing_active=box):
+                self.assertEqual(self.observer.observe(missing).state,'unknown')
+
+    def test_native_disconnect_requires_both_anchors_and_all_action_captions(self):
+        from tds_auto.recovery import disconnect_prompt
+        with Image.open(ROOT/'tests/fixtures/disconnect_dec3_native.png') as source:
+            frame=source.copy()
+        self.assertEqual(self.observer.observe(frame).state,'disconnect')
+        self.assertTrue(disconnect_prompt(frame))
+        for box in ((710,344,1215,398),(735,582,954,628),(967,582,1185,628)):
+            missing=frame.copy();missing.paste('black',box)
+            with self.subTest(missing=box):
+                self.assertFalse(disconnect_prompt(missing))
 
     def test_current_inventory_state_requires_starter_cosmetics_and_items_anchors(self):
         with Image.open(ROOT/'tests/fixtures/inventory_list_2192.png') as source:

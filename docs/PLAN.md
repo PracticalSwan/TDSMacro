@@ -1,4 +1,8 @@
-# Current TDS Macro roadmap — November 30, 2026
+# Current TDS Macro roadmap — December 3, 2026
+
+## December 3 — owner acceptance update
+
+Continue v1-integration from 665477a and the current native-caption/rotation changes. Numeric XP progress OCR is removed from acceptance and normal runtime by owner direction. Qualify optional towers through exact identity/perk, quote/reserve, guarded placement, damage, Gem receipt and replay; retain historical numeric XP evidence without inventing new amounts. Finish ordered lobby loadout proof, native mixed rotation, qualified skins, Golden-only tickets and final release gates. Current evidence and live boundaries are in STATUS and verification; public stable remains v0.5.5.
 
 ## November 30 — local Desktop preview
 The unchanged integration runtime source recorded 27 full Golden 10 victories with zero recoveries before a normal stop. Owner-requested local frozen GUI preview installed at the usual Desktop target; prior installation retained for rollback. Qualify exact frozen native victory/replay; no public release until Codex completes its remaining v1.0 gates and full relevant Windows CI. Do not restore Golden 9 or duplicate existing implementation work.

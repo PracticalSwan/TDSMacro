@@ -331,9 +331,9 @@ def wretched_price(frame, slot, ocr):
     if frame.size != (1920, 991) or slot not in PRICE_BOXES:
         return None
     region = frame.crop(PRICE_BOXES[slot])
-    # Optional-slot native prices read correctly as visible text; their
-    # green-only mask can misread the digit 1 as 7. Never infer a price.
-    text = ocr.read(region if slot == 4 else green_ink(region))
+    # Native Boomerang and optional quotes retain their complete currency
+    # glyphs in color; the green-only mask can lose or change digits.
+    text = ocr.read(region if slot in {1,4} else green_ink(region))
     price = parse_cash(text) if text.startswith('$') else None
     if slot == 2 and price is None:
         # The native Crook Boss quote can lose a digit in the full green mask.

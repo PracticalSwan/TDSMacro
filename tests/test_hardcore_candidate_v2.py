@@ -18,6 +18,18 @@ CALIBRATION = ROOT / "calibrations/wretched_front_hardcore_v2.json"
 
 
 class HardcoreCandidateV2Tests(unittest.TestCase):
+    def test_native_boomerang_color_quote_keeps_the_complete_currency_glyph(self):
+        from PIL import Image
+        from tds_auto.resources import LocalOCR
+        from tds_auto.hardcore_vision import wretched_price
+        with Image.open(ROOT/'tests/fixtures/hardcore_boomerang_550_dec3_native.png') as source:
+            frame=source.copy()
+        ocr=LocalOCR()
+        self.assertEqual(wretched_price(frame,1,ocr),550)
+        for box in ((733,947,748,973),(733,947,798,973)):
+            missing=frame.copy();missing.paste('black',box)
+            self.assertIsNone(wretched_price(missing,1,ocr))
+
     def test_unexpected_count_preserves_the_exact_failure_frame_without_input(self):
         from unittest.mock import Mock
         from tds_auto.hardcore_match import HardcoreMatch

@@ -74,7 +74,7 @@ def read_headers(frame,after_vote=False):
         return ()
     # Backing away after the vote lowers the ribbon. Keep normal navigation's
     # narrow band; only the post-vote title check needs the taller region.
-    bottom=360 if after_vote else 315
+    bottom=390 if after_vote else 315
     pixels=np.asarray(frame.crop((0,180,1920,bottom)).convert('RGB')).astype(np.float32)
     red,green,blue=(pixels[:,:,i] for i in range(3))
     mask=np.uint8((red>170)&(red>green*1.4)&(red>blue*1.4))*255
@@ -100,11 +100,11 @@ def read_headers(frame,after_vote=False):
         x1,y1,x2,y2=box
         sample=frame.crop(box)
         text=ocr.read(sample)
-        if not title_matches(text):
+        if not (title_matches(text) or title_matches(text,'Wretched Front')):
             inset=round(sample.width*.09)
             sample=sample.crop((inset,0,sample.width-inset,round(sample.height*.90)))
             candidate=ocr.read(sample)
-            if title_matches(candidate):
+            if title_matches(candidate) or title_matches(candidate,'Wretched Front'):
                 return candidate
             # The stylized two-word title can lose Ahead in a whole-line OCR
             # read. Dark glyph groups locate words; read each original crop.
@@ -115,14 +115,14 @@ def read_headers(frame,after_vote=False):
             words=sorted(cv2.boundingRect(c) for c in contours if cv2.boundingRect(c)[2]*cv2.boundingRect(c)[3]>50)
             if len(words)==2:
                 candidate=' '.join(ocr.read(sample.crop((max(0,x-2),max(0,y-2),min(sample.width,x+w+2),min(sample.height,y+h+2)))) for x,y,w,h in words)
-                if title_matches(candidate):
+                if title_matches(candidate) or title_matches(candidate,'Wretched Front'):
                     return candidate
             # A brief vote-countdown overlap can split the stylized title.
             # Binarize and enlarge only this bounded header crop as a last read.
             enlarged=sample.convert('L').point(lambda value:255 if value>80 else 0)
             enlarged=enlarged.resize((sample.width*2,sample.height*2),Image.Resampling.NEAREST)
             candidate=ocr.read(enlarged)
-            if title_matches(candidate):
+            if title_matches(candidate) or title_matches(candidate,'Wretched Front'):
                 return candidate
             # The narrow Wretched Front ribbon needs a tighter, lower-threshold
             # crop to keep the final word from merging into its pink backdrop.

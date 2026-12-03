@@ -22,15 +22,27 @@ def golden_result(**changes):
                          'levels': {str(i): 4 for i in range(1, 11)}}, **changes}
 
 
-def hardcore_result(**changes):
+def hardcore_levels():
     levels = {**{f'F{i}': 3 for i in range(1, 11)},
               **{f'B{i}': 4 for i in range(1, 4)},
               **{f'C{i}': 3 for i in range(1, 6)}}
+    return levels
+
+
+def hardcore_result(**changes):
     return {'status': 'result_verified', 'outcome': 'defeat', 'result_wave': 30,
             'match_seconds': 463, 'displayed_gems': 137,
             'target_wave_verified': True, 'required_levels_verified': True,
             'core_confirmed_actions': 75, 'confirmed_actions': 75,
-            'optional_tower_placed': None, 'levels': levels, **changes}
+            'optional_tower_placed': None, 'levels': hardcore_levels(), **changes}
+
+
+def gems_xp_result(placed=True, **changes):
+    """A bound slot-4 receipt: 18 core towers, plus X1 at level 0 when placed."""
+    levels = {**hardcore_levels(), **({'X1': 0} if placed is True else {})}
+    overrides = {'optional_tower_placed': placed, 'optional_xp_tower': 'Enforcer',
+                 'confirmed_actions': 75 + int(placed is True), 'levels': levels}
+    return hardcore_result(**{**overrides, **changes})
 
 
 def preflight(key):
@@ -40,6 +52,18 @@ def preflight(key):
             'mode': 'Easy' if golden else 'Hardcore',
             'solo_verified': True, 'loadout_verified': True,
             'perk_verified': True, 'profile_verified': True}
+
+
+def gems_xp_preflight(**changes):
+    return {**preflight('hardcore_gems_xp'), 'optional_tower_key': 'enforcer',
+            'optional_tower_revision': 1, **changes}
+
+
+def gems_xp_config(objective):
+    return RunConfig.from_dict({'version': 1, 'mode': 'rotation',
+        'legs': [{'strategy_key': 'hardcore_gems_xp', 'strategy_revision': 1,
+                  'optional_tower_key': 'enforcer', 'optional_tower_revision': 1,
+                  'objective': objective, 'successful_runs': 1}]}, root=ROOT)
 
 
 class RotationJournalTests(unittest.TestCase):
@@ -115,6 +139,86 @@ class RotationJournalTests(unittest.TestCase):
             outcome = journal.record(match_id=name, loop_index=0, leg_index=0,
                                      evidence=self.evidence(name, receipt), result=receipt,
                                      preflight=preflight('hardcore_gems_three'))
+            self.assertFalse(outcome.credited)
+        self.assertFalse(journal.progress.completed)
+
+    def test_placement_objective_credits_a_fully_bound_placed_receipt(self):
+        config = gems_xp_config('gems_and_placement')
+        journal = rotation_journal.RotationJournal(self.root / 'placement.jsonl', 'placement_1',
+                                                   config, root=ROOT)
+        receipt = gems_xp_result(placed=True, optional_tower_key='enforcer',
+                                 optional_tower_revision=1)
+        outcome = journal.record(match_id='p1', loop_index=0, leg_index=0,
+                                 evidence=self.evidence('p1', receipt), result=receipt,
+                                 preflight=gems_xp_preflight())
+        self.assertTrue(outcome.credited)
+        self.assertTrue(journal.progress.completed)
+        self.assertEqual(len(receipt['levels']), 19)
+
+    def test_placement_objective_rejects_a_deferral_even_with_numeric_xp_fields(self):
+        config = gems_xp_config('gems_and_placement')
+        journal = rotation_journal.RotationJournal(self.root / 'placement.jsonl', 'placement_2',
+                                                   config, root=ROOT)
+        deferred = gems_xp_result(placed=False)
+        numeric = gems_xp_result(placed=False, tower_xp_verified=True, tower_xp_gain=212,
+                                 tower_xp_profile_key='enforcer', tower_xp_profile_revision=1,
+                                 xp_reward_cycles=1)
+        for index, receipt in enumerate((deferred, numeric)):
+            outcome = journal.record(match_id=f'd{index}', loop_index=0, leg_index=0,
+                                     evidence=self.evidence(f'd{index}', receipt), result=receipt,
+                                     preflight=gems_xp_preflight())
+            self.assertFalse(outcome.credited)
+        self.assertEqual(journal.progress.successful_runs, 0)
+
+    def test_default_gems_objective_still_credits_a_safe_deferral(self):
+        config = gems_xp_config('gems')
+        journal = rotation_journal.RotationJournal(self.root / 'deferred.jsonl', 'deferred_1',
+                                                   config, root=ROOT)
+        receipt = gems_xp_result(placed=False, optional_tower_key='enforcer',
+                                 optional_tower_revision=1)
+        outcome = journal.record(match_id='g1', loop_index=0, leg_index=0,
+                                 evidence=self.evidence('g1', receipt), result=receipt,
+                                 preflight=gems_xp_preflight())
+        self.assertTrue(outcome.credited)
+        self.assertTrue(journal.progress.completed)
+
+    def test_placement_objective_requires_exact_result_and_preflight_bindings(self):
+        config = gems_xp_config('gems_and_placement')
+        journal = rotation_journal.RotationJournal(self.root / 'bindings.jsonl', 'bindings_1',
+                                                   config, root=ROOT)
+        receipts = (
+            gems_xp_result(placed=True),
+            gems_xp_result(placed=True, optional_tower_key='operator'),
+            gems_xp_result(placed=True, optional_tower_revision=2),
+            gems_xp_result(placed=True, optional_tower_revision=True),
+        )
+        for index, receipt in enumerate(receipts):
+            outcome = journal.record(match_id=f'b{index}', loop_index=0, leg_index=0,
+                                     evidence=self.evidence(f'b{index}', receipt), result=receipt,
+                                     preflight=gems_xp_preflight())
+            self.assertFalse(outcome.credited)
+        placed = gems_xp_result(placed=True, optional_tower_key='enforcer',
+                                optional_tower_revision=1)
+        outcome = journal.record(match_id='bp', loop_index=0, leg_index=0,
+                                 evidence=self.evidence('bp', placed), result=placed,
+                                 preflight=gems_xp_preflight(optional_tower_revision=True))
+        self.assertFalse(outcome.credited)
+
+    def test_placement_objective_requires_76_actions_and_19_final_towers(self):
+        config = gems_xp_config('gems_and_placement')
+        journal = rotation_journal.RotationJournal(self.root / 'quota.jsonl', 'quota_1',
+                                                   config, root=ROOT)
+        core_only = hardcore_levels()
+        bad = (
+            gems_xp_result(placed=True, confirmed_actions=75),
+            gems_xp_result(placed=True, core_confirmed_actions=74),
+            gems_xp_result(placed=True, levels={**core_only, 'X1': 1}),
+            gems_xp_result(placed=True, levels=core_only),
+        )
+        for index, receipt in enumerate(bad):
+            outcome = journal.record(match_id=f'q{index}', loop_index=0, leg_index=0,
+                                     evidence=self.evidence(f'q{index}', receipt), result=receipt,
+                                     preflight=gems_xp_preflight())
             self.assertFalse(outcome.credited)
         self.assertFalse(journal.progress.completed)
 

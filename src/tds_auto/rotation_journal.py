@@ -13,7 +13,6 @@ import re
 
 from .registry import ROOT, resolve_optional_tower, resolve_strategy
 from .run_config import RunConfig
-from .inventory_xp import TowerExperience, experience_gain
 
 MAX_RECORD_BYTES = 262_144
 _ID = re.compile(r'[A-Za-z0-9_-]{1,128}\Z', re.ASCII)
@@ -87,42 +86,6 @@ def _preflight_matches(leg, profile, proof):
             and proof['optional_tower_revision'] == leg.optional_tower_revision)
 
 
-def _tower_experience(value):
-    fields = {'tower_name', 'level', 'current', 'threshold'}
-    if type(value) is not dict or set(value) != fields:
-        return None
-    if (not isinstance(value['tower_name'], str) or any(
-            type(value[field]) is not int for field in ('level', 'current', 'threshold'))):
-        return None
-    try:
-        return TowerExperience(**value)
-    except TypeError:
-        return None
-
-
-def _verified_tower_xp(result, proof, tower):
-    """Recompute the named gain; a worker boolean is never journal evidence."""
-    if (result.get('tower_xp_profile_key') != tower.key
-            or type(result.get('tower_xp_profile_revision')) is not int
-            or result['tower_xp_profile_revision'] != tower.revision
-            or proof.get('optional_tower_key') != tower.key
-            or proof.get('optional_tower_revision') != tower.revision
-            or result.get('optional_xp_tower') != tower.name
-            or result.get('optional_tower_placed') is not True
-            or result.get('post_result_state') != 'lobby'
-            or result.get('tower_xp_verified') is not True
-            or type(result.get('tower_xp_gain')) is not int):
-        return None
-    before = _tower_experience(result.get('tower_xp_before'))
-    after = _tower_experience(result.get('tower_xp_after'))
-    if (before is None or after is None
-            or before.tower_name.casefold()!=tower.name.casefold()
-            or after.tower_name.casefold()!=tower.name.casefold()):
-        return None
-    gain = experience_gain(before, after)
-    return gain if gain is not None and gain == result['tower_xp_gain'] else None
-
-
 def _levels_equal(actual, expected):
     return (type(actual) is dict and actual.keys() == expected.keys()
             and all(type(actual[key]) is int and actual[key] == value
@@ -130,7 +93,7 @@ def _levels_equal(actual, expected):
 
 
 def verified_success(leg, result, proof, *, root=ROOT):
-    """Recheck the plan's strict receipt predicate; placement alone is not XP."""
+    """Recheck the strict receipt and the configured objective binding."""
     profile = resolve_strategy(leg.strategy_key, leg.strategy_revision, root)
     if (not _preflight_matches(leg, profile, proof) or result.get('diagnostic_error')
             or result.get('stop_kind') is not None):
@@ -172,8 +135,13 @@ def verified_success(leg, result, proof, *, root=ROOT):
                 or proof.get('optional_tower_revision') != tower.revision
                 or result.get('optional_xp_tower') != tower.name):
             return False
-        if leg.objective == 'gems_and_tower_xp' and (
-                not tower.xp_qualified or _verified_tower_xp(result, proof, tower) is None):
+        if leg.objective == 'gems_and_placement' and (
+                placed is not True
+                or type(proof.get('optional_tower_revision')) is not int
+                or proof['optional_tower_revision'] != tower.revision
+                or result.get('optional_tower_key') != tower.key
+                or type(result.get('optional_tower_revision')) is not int
+                or result['optional_tower_revision'] != tower.revision):
             return False
     if type(result.get('confirmed_actions')) is not int or result['confirmed_actions'] != 75 + int(placed):
         return False

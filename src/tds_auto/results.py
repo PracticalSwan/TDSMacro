@@ -123,7 +123,8 @@ def hardcore_map_labels():
     directory = Path(__file__).resolve().parents[2] / 'assets/ui_2191'
     labels = []
     for name in ('hardcore_result_wretched_label.png', 'hardcore_result_wretched_label_19.png',
-                 'hardcore_result_wretched_label_15.png','hardcore_result_wretched_label_enforcer.png'):
+                 'hardcore_result_wretched_label_15.png','hardcore_result_wretched_label_enforcer.png',
+                 'hardcore_result_wretched_label_dec3.png'):
         with Image.open(directory / name) as label:
             labels.append(ink(label))
     return tuple(labels)

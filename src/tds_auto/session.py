@@ -16,7 +16,6 @@ from PIL import ImageStat
 from .calibration import CameraGate,load_golden_profile,golden_ten_enabled
 from .control import GuardedInput,StopRun,WindowsOS
 from .hotbar import read_hotbar
-from .inventory_xp import TowerExperience,read_inventory_experience,experience_gain
 from .loadout import (HARDCORE_HOTBAR_POINTS,INVENTORY_EQUIP_BUTTON,INVENTORY_LIST_STATES,
                       read_hardcore_hotbar_name,read_selected_tower,read_slot_occupancy,
                       read_textually_empty_hotbar,inventory_equip_point,same_inventory_button,
@@ -172,10 +171,17 @@ class Session:
             raise StopRun('The rotation match already has a receipt.',kind='storage')
         return entry.credited,progress
 
+    def rotation_loadout_changed(self,rotation):
+        leg=rotation.config.legs[rotation.progress.leg_index]
+        tower=getattr(self,'optional_tower_profile',None)
+        current=(tower.key,tower.revision) if tower is not None else (None,None)
+        return (rotation.current_profile().loadout!=self.strategy_profile.loadout
+                or (leg.optional_tower_key,leg.optional_tower_revision)!=current)
+
     def select_next_golden_leg(self,rotation,result):
         self._rotation_preflight=False
         profile=rotation.current_profile()
-        if profile.loadout!=self.strategy_profile.loadout:
+        if self.rotation_loadout_changed(rotation):
             raise StopRun('The next loadout requires verified preset switching or manual correction.',kind='setup')
         try:
             self.transition('return_victory',uncredited_result=result)
@@ -631,7 +637,6 @@ class Session:
             raise StopRun(f'Hardcore inventory did not open: {inventory}.',kind='setup')
         self.allowed=set(INVENTORY_LIST_STATES)
         observed=[]
-        self._optional_tower_xp_before=None
         optional=getattr(self,'optional_tower_profile',None)
         required=tuple(self.hardcore_plan.required_loadout)
         if optional is not None:
@@ -642,31 +647,18 @@ class Session:
             detail=self.navigator.search_tower(target)
             if detail!=(target,'unequip'):
                 raise StopRun(f'{tower} must be manually equipped and positively searched.',kind='setup')
-            xp_samples=[]
-            for attempt in range(2):
-                frame=self.frame()
-                progress=read_inventory_experience(frame,target,self.ocr) if slot==4 else None
-                detail=(progress.tower_name,'unequip') if progress is not None else read_selected_tower(frame,self.ocr)
-                if detail!=(target,'unequip'):
-                    raise StopRun(f'Equipped {tower} name changed; no input sent.',kind='setup')
-                if slot==4 and optional.perk=='Golden' and verify_inventory(frame) is not None:
-                    raise StopRun('The configured slot-4 Scout requires a verified Golden perk.',kind='setup')
-                if slot==4:
-                    xp_samples.append(progress)
-                    self.save_frame(frame.crop((1070,150,1590,795)),f'tower_xp_before_{attempt}.png')
-                if attempt==0:
-                    self.driver.wait(.15)
-            if slot==4:
-                if xp_samples[0] is not None and xp_samples[0]==xp_samples[1]:
-                    self._optional_tower_xp_before=xp_samples[0]
-                write_json(self.output/'tower_xp_before.json',
-                           {'tower_key':optional.key,'tower_revision':optional.revision,
-                            'progress':asdict(self._optional_tower_xp_before) if self._optional_tower_xp_before else None})
+            # search_tower already requires two stable exact name/action reads.
+            # Only a separate perk fact needs new observations here.
+            if slot==4 and optional.perk=='Golden':
+                for attempt in range(2):
+                    if verify_inventory(self.frame()) is not None:
+                        raise StopRun('The configured slot-4 Scout requires a verified Golden perk.',kind='setup')
+                    if attempt==0:self.driver.wait(.15)
             if target=='crook boss' and is_hardcore_v2(self.strategy_id):
                 perk_evidence=self.navigator.verify_regular_crook_boss()
                 self.status('hardcore_regular_crook_verified', evidence=perk_evidence)
             observed.append(target)
-        self.save_frame(frame,'hardcore_loadout_identity.png')
+        self.save_frame(self.frame(),'hardcore_loadout_identity.png')
         self.status('hardcore_inventory_verified',equipped_names=observed,
                     equip_actions=0,slot_order='pending_in_match_text_verification',
                     occupancy_graphics_authoritative=False)
@@ -676,56 +668,25 @@ class Session:
         self.transition('hardcore')
         self.select_hardcore_solo()
 
-    def verify_optional_tower_experience(self,result):
-        """Collect independent named XP proof; return whether the match is now in the lobby."""
-        optional=getattr(self,'optional_tower_profile',None)
-        before=getattr(self,'_optional_tower_xp_before',None)
-        self._optional_tower_xp_before=None  # A baseline belongs to one cycle only.
-        result.update(tower_xp_verified=False,tower_xp_gain=None,
-                      tower_xp_profile_key=optional.key if optional is not None else None,
-                      tower_xp_profile_revision=optional.revision if optional is not None else None,
-                      tower_xp_before=asdict(before) if before is not None else None,
-                      tower_xp_after=None)
-        if optional is None or result.get('optional_tower_placed') is not True:
-            result['tower_xp_reason']='optional_tower_not_placed'
+    def verified_optional_placement(self,result):
+        """Use the same complete receipt predicate as the rotation journal."""
+        from .run_config import LegConfig
+        from .rotation_journal import verified_success
+        from .registry import resolve_strategy
+        tower=getattr(self,'optional_tower_profile',None)
+        if tower is None or not tower.qualified or not getattr(self,'_rotation_preflight',False):
             return False
-        if before is None or before.current>=before.threshold:
-            result['tower_xp_reason']='before_progress_unavailable_or_at_threshold'
+        try:
+            profile=getattr(self,'strategy_profile',None) or resolve_strategy('hardcore_gems_xp',1,ROOT)
+            leg=LegConfig(profile.key,profile.revision,optional_tower_key=tower.key,
+                          optional_tower_revision=tower.revision,objective='gems_and_placement')
+            proof={'strategy_key':profile.key,'strategy_revision':profile.revision,
+                   'map_name':profile.map_name,'mode':profile.mode,
+                   'solo_verified':True,'loadout_verified':True,'perk_verified':True,'profile_verified':True,
+                   'optional_tower_key':tower.key,'optional_tower_revision':tower.revision}
+            return verified_success(leg,result,proof,root=ROOT)
+        except ValueError:
             return False
-        if self.control.finish_after_match_requested():
-            result['tower_xp_reason']='stop_after_match_requested'
-            return False
-        self.status('tower_xp_verifying',tower=optional.name)
-        self.transition('return_lobby',uncredited_result=result)
-        self.transition('open_inventory')
-        self.allowed=set(INVENTORY_LIST_STATES)
-        target=optional.name.casefold()
-        if self.navigator.search_tower(target)!=(target,'unequip'):
-            raise StopRun('The XP tower changed after the verified result.',kind='setup')
-        samples=[]
-        for index in range(2):
-            frame=self.frame()
-            if self.observer.observe(frame).state not in INVENTORY_LIST_STATES:
-                raise StopRun('Inventory changed during tower XP verification.',kind='setup')
-            sample=read_inventory_experience(frame,target,self.ocr)
-            if optional.perk=='Golden' and verify_inventory(frame) is not None:
-                sample=None
-            samples.append(sample)
-            self.save_frame(frame.crop((1070,150,1590,795)),f'tower_xp_after_{index}.png')
-            if index==0:
-                self.driver.wait(.2)
-        after=samples[0] if samples[0] is not None and samples[0]==samples[1] else None
-        gain=experience_gain(before,after)
-        result.update(tower_xp_after=asdict(after) if after is not None else None,
-                      tower_xp_gain=gain,tower_xp_verified=gain is not None,
-                      tower_xp_reason='inventory_progress_delta' if gain is not None else 'after_progress_or_gain_unverified')
-        self.transition('close_inventory')
-        result['post_result_state']='lobby'
-        write_json(self.output/'tower_xp_evidence.json',
-                   {'tower_key':optional.key,'tower_revision':optional.revision,
-                    'before':asdict(before),'after':result['tower_xp_after'],
-                    'gain':gain,'verified':result['tower_xp_verified']})
-        return True
 
     def verify_hardcore_hotbar(self):
         """Verify slot order from exact hover text; never trust inventory artwork."""
@@ -866,25 +827,20 @@ class Session:
         if self.strategy_id==PLAN_V2_XP_ID:
             self.totals.setdefault('xp_placement_cycles',0)
             self.totals.setdefault('xp_unplaced_cycles',0)
-            self.totals.setdefault('tower_xp_total',0)
-            self.totals.setdefault('xp_reward_cycles',0)
         try:
             index=1
-            returned_to_lobby=False
             while continuous or index<=matches:
                 self.output=root/f'hardcore_cycle_{index:03d}'
                 self.output.mkdir()
                 if shutil.disk_usage(self.output).free<2*1024**3:
                     raise StopRun('Less than 2 GiB free on the evidence disk.',kind='storage')
                 self.check_strategy_profile(getattr(self,'profile_path',None))
-                if index==1 or returned_to_lobby:
-                    returned_to_lobby=False
+                if index==1:
                     self.preflight_hardcore()
                     self.choose_map(self.hardcore_plan.map_name)
                     prepared=self.prepare_hardcore_match()
                     self.verify_hardcore_hotbar()
-                    if rotation is not None:
-                        self._rotation_preflight=True
+                    self._rotation_preflight=True
                 else:
                     # Restart Match retains the map/loadout; only verify the
                     # fresh zero-tower Ready screen. The new runner separately
@@ -900,6 +856,9 @@ class Session:
                 self._at_match_boundary=False
                 self.totals['attempts']+=1
                 result=runner.run()
+                tower=getattr(self,'optional_tower_profile',None)
+                if tower is not None:
+                    result.update(optional_tower_key=tower.key,optional_tower_revision=tower.revision)
                 self._at_match_boundary=True
                 # A direct restart needs a complete, twice-read supported
                 # receipt and a fresh independent control check.
@@ -937,28 +896,23 @@ class Session:
                 evidence=self.output/'result.json'
                 write_json(evidence,result)
                 if credited:
-                    # Gem credit is durable before the independent XP inventory
-                    # visit; cancellation there must preserve the known reward.
+                    # Keep displayed currency independent of the optional placement objective.
                     self.totals['gems_total']+=137
                     self.totals['gem_cycles']+=1
                     self.totals['matches_completed']+=1
-                    if self.strategy_id==PLAN_V2_XP_ID:
-                        if result.get('optional_tower_placed'):
-                            self.totals['xp_placement_cycles']+=1
-                        else:
-                            self.totals['xp_unplaced_cycles']+=1
+                placement_credited=(credited and self.strategy_id==PLAN_V2_XP_ID
+                                    and self.verified_optional_placement(result))
                 if credited and self.strategy_id==PLAN_V2_XP_ID:
-                    returned_to_lobby=self.verify_optional_tower_experience(result)
-                    write_json(evidence,result)
+                    self.totals['xp_placement_cycles']+=int(placement_credited)
+                    self.totals['xp_unplaced_cycles']+=int(not placement_credited)
                 previous_leg=None
                 objective=(rotation.config.legs[rotation.progress.leg_index].objective
                            if rotation is not None else getattr(self,'objective',None) or 'gems')
-                objective_credited=(credited and (objective!='gems_and_tower_xp'
-                                                  or result.get('tower_xp_verified') is True))
+                objective_credited=(credited and (objective!='gems_and_placement' or placement_credited))
                 if objective_credited:
                     self.control.direct_replays=0
                 elif credited:
-                    self.uncredited(result,'The Gem receipt is verified, but the requested tower XP is unverified.',
+                    self.uncredited(result,'The Gem receipt is verified, but the required optional placement is unverified.',
                                     continuous=continuous)
                     write_json(evidence,result)
                     verified_defeat=True
@@ -967,9 +921,6 @@ class Session:
                         rotation,result,evidence.resolve(),self.totals['attempts'])
                     if journal_credit!=objective_credited:
                         raise StopRun('Hardcore result disagrees with the rotation credit requirements.', kind='strategy')
-                if credited and result.get('tower_xp_verified') is True:
-                    self.totals['tower_xp_total']+=result['tower_xp_gain']
-                    self.totals['xp_reward_cycles']+=1
                 completed.append(result)
                 if continuous and len(completed)>10:
                     completed.pop(0)
@@ -981,23 +932,22 @@ class Session:
                 if rotation is not None:
                     if rotation.progress.completed:
                         return {'status':'rotation_complete','matches':completed,**self.totals}
-                    if (previous_leg!=rotation.progress
-                            and rotation.current_profile().loadout!=self.strategy_profile.loadout):
-                        return {'status':'rotation_switch','matches':completed,**self.totals}
+                    if (previous_leg.leg_index!=rotation.progress.leg_index
+                            or previous_leg.loop_index!=rotation.progress.loop_index):
+                        if self.rotation_loadout_changed(rotation):
+                            return {'status':'rotation_switch','matches':completed,**self.totals}
+                        self.objective=rotation.config.legs[rotation.progress.leg_index].objective
+                        objective=self.objective
                 self.status(result['status'],result=result)
                 replay=(continuous and verified_defeat and self.allow_direct_replay(result))
                 if not objective_credited and not replay:
                     break
                 if not continuous and index>=matches:
                     break
-                if not returned_to_lobby:
-                    if replay or rotation is not None:
-                        self.transition('restart_match',uncredited_result=result)
-                    else:
-                        self.transition('restart_match')
+                self.transition('restart_match',uncredited_result=result)
                 index+=1
             summary={'status':completed[-1]['status'],'matches':completed,**self.totals}
-            if objective=='gems_and_tower_xp' and not objective_credited:
+            if objective=='gems_and_placement' and not objective_credited:
                 summary['status']='stopped'
             for field in ('stop_kind','reason'):
                 if field in completed[-1]:
@@ -1700,7 +1650,7 @@ class Session:
             if rotation is not None and previous_leg is not None and (
                     previous_leg.leg_index!=rotation.progress.leg_index
                     or previous_leg.loop_index!=rotation.progress.loop_index):
-                if rotation.current_profile().loadout!=self.strategy_profile.loadout:
+                if self.rotation_loadout_changed(rotation):
                     return {**summary,'status':'rotation_switch'}
                 self.select_next_golden_leg(rotation,result)
                 continue
@@ -1833,6 +1783,9 @@ def main(argv=None):
                              initial_expected=expected_window,strategy_id=args.strategy,auto_equip=args.auto_equip,
                              strategy_profile=strategy_profile,rotation=rotation,
                              optional_tower_profile=optional_tower_profile,objective=configured_objective)
+            if (config is not None and config.mode=='single' and configured_objective=='gems_and_placement'
+                    and not (type(result.get('xp_placement_cycles')) is int and result['xp_placement_cycles']>0)):
+                return 2
             return 0 if result['status'] in {'victory','prepared','result_verified','rotation_complete'} else 2
         driver=GuardedInput(expected_window or locate_roblox(),platform)
         driver.check()
@@ -1845,8 +1798,8 @@ def main(argv=None):
         result=session.run(args.matches,args.repeat_route,args.prepare_only,args.continuous,args.idle_lobby_seconds)
         getattr(session,'active_session',session).status(result['status'],result=result)
         (args.output/'result.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
-        if (config is not None and config.mode=='single' and configured_objective=='gems_and_tower_xp'
-                and not (type(result.get('xp_reward_cycles')) is int and result['xp_reward_cycles']>0)):
+        if (config is not None and config.mode=='single' and configured_objective=='gems_and_placement'
+                and not (type(result.get('xp_placement_cycles')) is int and result['xp_placement_cycles']>0)):
             return 2
         return 0 if result['status'] in {'victory','prepared','hardcore_map_loaded','result_verified','rotation_complete'} else 2
     except (RuntimeError,ValueError,OSError,KeyError,TypeError) as exc:

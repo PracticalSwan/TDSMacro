@@ -9,6 +9,18 @@ except ImportError:
     read_boards=None
 
 class MapTests(unittest.TestCase):
+    def test_native_near_wretched_title_requires_the_complete_glyph_baseline(self):
+        from tds_auto.maps import visible_target
+        for name in ('wretched_near_title_dec3_native.png','wretched_postvote_title_dec3_native.png'):
+            with Image.open(ROOT/'tests/fixtures'/name) as source:
+                frame=source.copy()
+            target=visible_target(frame,'Wretched Front')
+            self.assertIsNotNone(target,name)
+            self.assertEqual(target.title,'Wretched Front')
+            self.assertIsNone(visible_target(frame,'Dead Ahead'))
+            missing=frame.copy();missing.paste('black',(1042,310,1165,410))
+            self.assertIsNone(visible_target(missing,'Wretched Front'))
+
     def test_v2200_vote_one_at_two_angles_does_not_match_zero(self):
         from tds_auto.maps import badge_is_one
         for name,expected in (

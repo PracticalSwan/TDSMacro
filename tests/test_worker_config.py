@@ -69,7 +69,7 @@ class WorkerConfigTests(unittest.TestCase):
                 self.assertEqual(main(['start', '--confirm-start', '--continuous', '--output', str(output),
                                        '--run-config-sha256', config.config_hash]), 0)
             self.assertIs(supervise.call_args.kwargs['optional_tower_profile'], tower)
-            with self.assertRaisesRegex(ValueError, 'not qualified for the Tower XP objective'):
+            with self.assertRaisesRegex(ValueError, 'retired.*Select.*Gems'):
                 xp_leg = replace(config.legs[0], objective='gems_and_tower_xp')
                 self.load(replace(config, legs=(xp_leg,)))
 
@@ -109,28 +109,6 @@ class WorkerConfigTests(unittest.TestCase):
                 platform.assert_not_called()
                 self.assertFalse(self.path.exists())
 
-    def test_xp_objective_without_recovery_preserves_gems_but_requires_actual_xp_for_success(self):
-        from tds_auto.registry import OPTIONAL_TOWERS
-        from tds_auto.session import main
-        from test_control import FakeOS
-        tower=replace(OPTIONAL_TOWERS['enforcer'],qualified=True,xp_qualified=True)
-        with patch('tds_auto.registry.OPTIONAL_TOWERS',{tower.key:tower}):
-            leg=run_config.LegConfig('hardcore_gems_xp',1,optional_tower_key=tower.key,
-                optional_tower_revision=tower.revision,objective='gems_and_tower_xp')
-            config=run_config.RunConfig('single',(leg,),auto_recover=False)
-            for cycles,expected in ((0,2),(1,0)):
-                output=self.path.parent/f'xp-without-recovery-{cycles}'
-                output.with_suffix('.run.json').write_text(config.to_json(),encoding='utf-8')
-                result={'status':'result_verified','gems_total':137,'xp_reward_cycles':cycles,'matches':[]}
-                with patch('tds_auto.session.WindowsOS') as os_api,patch('tds_auto.session.Session') as session,                      patch('tds_auto.session.GuardedInput') as driver,patch('tds_auto.session.locate_roblox',return_value=FakeOS().window),                      patch('tds_auto.session._write_session_pointer'):
-                    os_api.return_value.stop_requested.return_value=False
-                    driver.return_value.expected=FakeOS().window
-                    session.return_value.run.return_value=result
-                    self.assertEqual(main(['start','--confirm-start','--continuous','--output',str(output),
-                        '--run-config-sha256',config.config_hash]),expected)
-                    driver.return_value.key.assert_not_called();driver.return_value.click.assert_not_called()
-                saved=json.loads((output/'result.json').read_text())
-                self.assertEqual(saved['gems_total'],137);self.assertEqual(saved['xp_reward_cycles'],cycles)
 
     def test_unconfigured_xp_route_requires_an_explicit_qualified_profile_before_native_hooks(self):
         from tds_auto.hardcore_plan_v2 import XP_PLAN_ID

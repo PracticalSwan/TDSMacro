@@ -14,6 +14,46 @@ except ImportError:
 
 
 class ResourceTests(unittest.TestCase):
+
+    def test_native_count_three_reuses_complete_agreement_from_distinct_bounds(self):
+        frame=Image.open(ROOT/'tests/fixtures/hardcore_count3_dec3_native.png')
+        reader=HudReader(hardcore=True)
+        self.assertIsNone(reader.count_from_pixels(frame))
+        calls=[]
+        original=reader.ocr.read
+        def read(crop):
+            calls.append(crop.size)
+            return original(crop)
+        reader.ocr.read=read
+        self.assertEqual(reader.read(frame).tower_count,3)
+        self.assertNotIn((67,30),calls,'Two existing bounds must avoid the redundant slash-clipping read.')
+        missing=frame.copy()
+        missing.paste((0,0,0),(1301,930,1415,987))
+        self.assertIsNone(HudReader(hardcore=True).read(missing).tower_count)
+
+    def test_native_farm_placement_requires_the_current_complete_level_zero_glyph(self):
+        with Image.open(ROOT/'tests/fixtures/hardcore_farm_level0_dec3_native.png') as source:
+            frame=source.copy()
+        reader=HudReader(hardcore=True)
+        result=reader.read(frame)
+        self.assertEqual((result.cash,result.tower_count,result.tower_name,result.level,result.upgrade_cost),
+                         (950,1,'Farm',0,200))
+        missing=frame.copy();missing.paste('black',(85,440,130,480))
+        self.assertIsNone(reader.level_from_pixels(missing))
+        missing=frame.copy();missing.paste('black',(92,451,101,473))
+        self.assertIsNone(reader.level_from_pixels(missing))
+
+    def test_native_zero43_whole_fraction_retains_strict_pixel_evidence(self):
+        for name in ('hardcore_ready_dec3_native.png','hardcore_ready_dec3_relaunch_native.png'):
+            with Image.open(ROOT/'tests/fixtures'/name) as source:
+                frame=source.copy()
+            for reader in (HudReader(),HudReader(hardcore=True)):
+                self.assertEqual(reader.count_from_pixels(frame),0)
+                for box in ((1274,940,1289,974),(1300,940,1370,974)):
+                    missing=frame.copy();missing.paste('black',box)
+                    with self.subTest(frame=name,missing=box):
+                        self.assertIsNone(reader.count_from_pixels(missing))
+
     def test_local_ocr_reuses_one_thread_loop_across_instances_and_propagates_errors(self):
         import asyncio,threading
         from tds_auto import resources

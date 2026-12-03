@@ -15,6 +15,20 @@ from tds_auto import time_scale
 
 
 class TimeScaleTests(unittest.TestCase):
+    def test_current_native_one_x_keeps_faster_and_incomplete_controls_rejected(self):
+        for box in (time_scale.GOLDEN_SPEED_BOX,time_scale.HARDCORE_SPEED_BOX):
+            frame=Image.new('RGB',(1920,991))
+            with Image.open(ROOT/'assets/ui_2191/hardcore_normal_speed_dec3.png') as label:
+                frame.paste(label,box)
+            self.assertTrue(time_scale.read_normal_speed(frame,box))
+            missing=frame.copy();missing.paste('black',(box[0],box[1],box[0]+13,box[3]))
+            self.assertFalse(time_scale.read_normal_speed(missing,box))
+            for speed in ('one_half','two'):
+                changed=Image.new('RGB',(1920,991))
+                with Image.open(ROOT/'assets/ui_2191'/f'golden_speed_{speed}.png') as label:
+                    changed.paste(label,(box[0]-16,box[1]-7))
+                self.assertFalse(time_scale.read_normal_speed(changed,box),speed)
+
     def test_native_two_x_remains_readable_after_the_pointer_leaves_the_control(self):
         frame = Image.new('RGB', (1920, 991))
         with Image.open(ROOT/'tests/fixtures/golden_speed_two_unhovered_roi.png') as label:

@@ -88,6 +88,37 @@ class RunConfigTests(unittest.TestCase):
             with self.subTest(leg=leg), self.assertRaises(ValueError):
                 self.parse({'version': 1, 'legs': [leg]})
 
+    def test_placement_objective_uses_ordinary_profile_qualification(self):
+        from tds_auto.registry import OPTIONAL_TOWERS
+        self.assertTrue(OPTIONAL_TOWERS['enforcer'].qualified)
+        self.assertFalse(OPTIONAL_TOWERS['enforcer'].xp_qualified)
+        leg = {'strategy_key': 'hardcore_gems_xp', 'strategy_revision': 1,
+               'optional_tower_key': 'enforcer', 'optional_tower_revision': 1,
+               'objective': 'gems_and_placement'}
+        config = self.parse({'version': 1, 'legs': [leg]})
+        self.assertEqual(config.legs[0].objective, 'gems_and_placement')
+        self.assertIs(config.validate(root=ROOT), config)
+
+    def test_default_gems_objective_accepts_a_qualified_deferred_profile(self):
+        leg = {'strategy_key': 'hardcore_gems_xp', 'strategy_revision': 1,
+               'optional_tower_key': 'enforcer', 'optional_tower_revision': 1}
+        config = self.parse({'version': 1, 'legs': [leg]})
+        self.assertEqual(config.legs[0].objective, 'gems')
+
+    def test_retired_numeric_xp_objective_requires_explicit_reselection(self):
+        leg = {'strategy_key': 'hardcore_gems_xp', 'strategy_revision': 1,
+               'optional_tower_key': 'enforcer', 'optional_tower_revision': 1,
+               'objective': 'gems_and_tower_xp'}
+        with self.assertRaisesRegex(ValueError, 'retired.*Select.*Gems \\+ placed tower'):
+            self.parse({'version': 1, 'legs': [leg]})
+
+    def test_placement_objective_still_requires_a_qualified_profile(self):
+        leg = {'strategy_key': 'hardcore_gems_xp', 'strategy_revision': 1,
+               'optional_tower_key': 'juggernaut', 'optional_tower_revision': 1,
+               'objective': 'gems_and_placement'}
+        with self.assertRaisesRegex(ValueError, 'not yet qualified'):
+            self.parse({'version': 1, 'legs': [leg]})
+
     def test_duplicate_json_keys_and_invalid_preset_names_are_rejected(self):
         cls = self.config_type()
         with self.assertRaises(ValueError):

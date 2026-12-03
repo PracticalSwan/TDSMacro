@@ -74,14 +74,14 @@ _STRATEGIES = (
 )
 STRATEGY_PROFILES = MappingProxyType({profile.key: profile for profile in _STRATEGIES})
 
-# These are planning references, not transaction quotes or evidence of
-# ownership. Juggernaut's prior placement needs requalification with the current
-# reserve policy; no optional profile is admitted on historical evidence alone.
+# Reference prices never replace live quotes. Enforcer's guarded X1 placement,
+# complete core/Gem result and damage evidence are documented in verification.
+# Other profiles remain unavailable pending their native placement qualification.
 _OPTIONAL_TOWERS = (
     OptionalTowerProfile('juggernaut', 1, 'Juggernaut', None, 10_000),
     OptionalTowerProfile('golden_scout', 1, 'Scout', 'Golden', 250),
     OptionalTowerProfile('operator', 1, 'Operator', None, 300),
-    OptionalTowerProfile('enforcer', 1, 'Enforcer', None, 3_000),
+    OptionalTowerProfile('enforcer', 1, 'Enforcer', None, 3_000, qualified=True),
     OptionalTowerProfile('kingpin', 1, 'Kingpin', None, 3_600),
     OptionalTowerProfile('military_base', 1, 'Military Base', None, 1_400),
     OptionalTowerProfile('mecha_base', 1, 'Mecha Base', None, 12_000),

@@ -24,8 +24,8 @@ NO_RECOVERY={'user_stop','focus_lost','focus_interrupted','window_changed','setu
 
 
 def _objective_successes(totals,profile,objective):
-    if profile is not None and profile.key=='hardcore_gems_xp' and objective=='gems_and_tower_xp':
-        return totals.get('xp_reward_cycles',0)
+    if profile is not None and profile.key=='hardcore_gems_xp' and objective=='gems_and_placement':
+        return totals.get('xp_placement_cycles',0)
     if profile is not None and profile.mode=='Hardcore':
         return totals.get('gem_cycles',0)
     return totals.get('wins',0)+totals.get('gem_cycles',0)
@@ -535,7 +535,7 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
             if consecutive>=max_recoveries:
                 active_objective=(rotation.config.legs[rotation.progress.leg_index].objective
                                   if rotation is not None else objective)
-                outcome=('a verified tower XP cycle' if active_objective=='gems_and_tower_xp' else
+                outcome=('a verified Gems + placed tower cycle' if active_objective=='gems_and_placement' else
                          'a credited rotation result' if rotation is not None else
                          'a credited gem cycle' if hardcore else 'a credited Golden victory')
                 return finish({**result,'status':'stopped','reason':f'Automatic recovery limit reached after {max_recoveries} relaunches without {outcome}.'})
