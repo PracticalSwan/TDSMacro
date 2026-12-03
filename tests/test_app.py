@@ -542,6 +542,18 @@ class AppTests(unittest.TestCase):
         self.assertEqual(status_text({},False,start_error='Roblox foreground was not verified.'),
                          'Start stopped: Roblox foreground was not verified.')
 
+    def test_golden_continuity_needs_credit_and_fresh_confirmed_match_progress(self):
+        active = {'phase': 'playing', 'strategy_key': 'golden_scout_ten',
+                  'wins': 1, 'match': 2, 'progress': {'confirmed_step': 1}}
+        self.assertIn('Continuity verified', status_text(active, True))
+        for changed in ({'wins': 0}, {'match': 1}, {'progress': {'confirmed_step': 0}},
+                        {'phase': 'recovering'}, {'strategy_key': 'hardcore_gems'},
+                        {'rotation': {'leg': 1}}, {'wins': True}):
+            with self.subTest(changed=changed):
+                self.assertNotIn('Continuity verified', status_text({**active, **changed}, True))
+        self.assertNotIn('Continuity verified', status_text(active, False))
+        self.assertNotIn('Continuity verified', status_text(active, True, stopping=True))
+
     def test_verified_early_defeat_gui_explains_bounded_direct_restart(self):
         text=status_text({'phase':'hardcore_early_result_retry','wave':28,
                           'consecutive_early_defeats':1},True)

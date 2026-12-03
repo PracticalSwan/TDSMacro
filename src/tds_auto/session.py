@@ -353,6 +353,8 @@ class Session:
             self.allowed.update({'inventory_list','inventory_list_2192','inventory_search_2192'})
         if name in {'easy','hardcore'}:
             self.allowed.add('survival_menu_2200')
+        if name=='solo':
+            self.allowed.add('squad_easy_2203')
         self.status(name)
         previous=self.driver.before_click
         result_transitions={'return_lobby','return_victory','play_again','restart_match'}

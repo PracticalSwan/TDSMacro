@@ -603,14 +603,30 @@ class RecoveryTests(unittest.TestCase):
 
     def test_datastore_267_leave_only_dialog_uses_one_guarded_center_click(self):
         recovery=self.module();control=SessionControl(self.path)
-        path=Path(__file__).parent/'fixtures'/'roblox_datastore_267_dialog.png'
-        with Image.open(path) as source:frame=source.copy()
-        with patch.object(recovery,'client_exists',return_value=True), \
-             patch.object(recovery,'capture',return_value=frame):
-            self.assertEqual(recovery.confirm_close(self.platform.window,control,self.platform),'datastore_267')
-        self.assertIn(('move',960,634),self.platform.events)
-        self.assertEqual(self.platform.events.count(('left_down',)),1)
-        self.assertEqual(self.platform.events[-1],('left_up',))
+        for name in ('roblox_datastore_267_dialog.png','roblox_migration_267_dialog.png'):
+            self.platform.events.clear()
+            with Image.open(Path(__file__).parent/'fixtures'/name) as source:frame=source.copy()
+            with self.subTest(name=name),patch.object(recovery,'client_exists',return_value=True), \
+                 patch.object(recovery,'capture',return_value=frame):
+                self.assertEqual(recovery.confirm_close(self.platform.window,control,self.platform),'datastore_267')
+            self.assertIn(('move',960,634),self.platform.events)
+            self.assertEqual(self.platform.events.count(('left_down',)),1)
+            self.assertEqual(self.platform.events[-1],('left_up',))
+
+    def test_migration_267_requires_the_exact_observed_reason_code_and_leave(self):
+        recovery=self.module()
+        with Image.open(Path(__file__).parent/'fixtures'/'roblox_migration_267_dialog.png') as source:
+            frame=source.copy()
+        self.assertTrue(recovery.datastore_disconnect_prompt(frame))
+        lines=recovery.LocalOCR().read_lines(frame.crop((730,344,1190,640)))
+        for index,text in ((3,'You have been banned.'),(4,'(Error Code: 278)'),(5,'Reconnect')):
+            changed=list(lines);changed[index]=(text,changed[index][1])
+            with self.subTest(index=index),patch.object(recovery,'LocalOCR') as ocr:
+                ocr.return_value.read_lines.return_value=changed
+                self.assertFalse(recovery.datastore_disconnect_prompt(frame))
+        for box in ((865,355,1060,390),(760,505,1160,533),(930,590,990,618)):
+            missing=frame.copy();missing.paste('black',box)
+            with self.subTest(box=box):self.assertFalse(recovery.datastore_disconnect_prompt(missing))
 
     def test_datastore_267_records_variant_and_relaunches_only_after_home_and_exit(self):
         recovery=self.module();control=SessionControl(self.path)

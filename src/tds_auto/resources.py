@@ -321,7 +321,9 @@ class HudReader:
                     if fraction[1]==40 and len(observed)==1:
                         count=fraction[0]
                         break
-            if count is None and (self.wave_total==45 or any(cap==43 for _,cap in observed)):
+            # Golden can also have /43 with both initial bounds unreadable.
+            # Only enter the existing broad fallback after the fast path fails.
+            if count is None:
                 broad=frame.crop((1260,930,1415,987)).convert('RGB')
                 for view in (broad,ImageOps.invert(broad)):
                     fraction=_count_fraction(self.ocr.read(view))
@@ -352,6 +354,13 @@ class HudReader:
             if parse_wave(text) is None:
                 text = self.ocr.read(frame.crop((550,77,595,120)))+' '+self.ocr.read(frame.crop((595,77,674,120)))
             wave = parse_wave(text)
+            if wave is None:
+                # A native Golden 15/20 loses its slash in the old crop.
+                # Reuse two complete, differently bounded views only on a miss.
+                broad = parse_wave(self.ocr.read(frame.crop((542,69,700,133))))
+                tight = parse_wave(self.ocr.read(ink(frame.crop((542,70,696,126)))))
+                if broad is not None and broad == tight:
+                    wave = broad
         level = self.level_from_pixels(frame) if tower else None
         if tower and level is None:
             level = parse_level(self.ocr.read(frame.crop((35, 448, 160, 475))))

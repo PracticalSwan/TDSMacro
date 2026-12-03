@@ -80,6 +80,18 @@ class LoadoutTests(unittest.TestCase):
         self.assertIsNotNone(verify_inventory,'read-only Golden Scout baseline check is missing')
         self.assertIsNone(verify_inventory(self.frame()))
 
+    def test_modern_inventory_uses_exact_scout_name_action_and_full_perk(self):
+        from tds_auto.observer import Observer
+        with Image.open(ROOT/'tests/fixtures/golden_scout_modern_inventory_roi.png') as source:
+            frame=source.copy()
+        self.assertEqual(Observer().observe(frame).state,'inventory_list_2192')
+        self.assertEqual(read_selected_tower(frame),('scout','unequip'))
+        self.assertIsNone(verify_inventory(frame))
+        for box in ((1065,155,1380,218),(1170,645,1340,765),(1093,505,1210,545)):
+            missing=frame.copy()
+            missing.paste('black',box)
+            self.assertIsNotNone(verify_inventory(missing))
+
     def test_golden_word_alone_cannot_authorize_a_disabled_perk(self):
         from tds_auto.loadout import CROOK_GOLDEN_CONTROL,scout_golden_enabled
         original=self.frame()
@@ -97,6 +109,19 @@ class LoadoutTests(unittest.TestCase):
         faded=original.copy()
         faded.paste(original.crop(CROOK_GOLDEN_CONTROL).convert('L').convert('RGB'),CROOK_GOLDEN_CONTROL)
         self.assertFalse(scout_golden_enabled(faded))
+
+    def test_native_golden_control_december_lighting_keeps_full_perk_proof(self):
+        from tds_auto.loadout import CROOK_GOLDEN_CONTROL, scout_golden_enabled
+        for suffix in (1, 4):
+            frame = self.frame()
+            with Image.open(ROOT/'assets/ui_2191'/f'scout_golden_enabled_dec3_{suffix}.png') as control:
+                frame.paste(control, CROOK_GOLDEN_CONTROL)
+            self.assertTrue(scout_golden_enabled(frame))
+            self.assertIsNone(verify_inventory(frame))
+            for box in ((1093,505,1142,545),(1173,505,1210,545)):
+                partial=frame.copy()
+                partial.paste('black',box)
+                self.assertFalse(scout_golden_enabled(partial))
 
     def test_native_bright_scout_title_reuses_exact_selected_name_for_perk_check(self):
         frame=self.frame()

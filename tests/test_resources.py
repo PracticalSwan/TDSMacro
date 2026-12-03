@@ -245,6 +245,49 @@ class ResourceTests(unittest.TestCase):
         self.assertIsNone(result.tower_count)
         self.assertIsNone(result.level)
 
+    def test_golden_native_nine_count_requires_full_glyph_and_capacity(self):
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/golden_nine_of43_native_roi.png') as crop:
+            frame.paste(crop,(1260,930))
+        r=HudReader()
+        self.assertEqual(r.count_from_pixels(frame),9)
+        invalid=frame.copy()
+        invalid.paste('black',(1308,940,1342,974))
+        self.assertIsNone(r.count_from_pixels(invalid))
+        self.assertIsNone(r.read(invalid).tower_count)
+
+    def test_golden_wave15_uses_two_complete_matching_native_crops(self):
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/golden_wave15_native_roi.png') as crop:
+            frame.paste(crop,(542,69))
+        reader=HudReader()
+        self.assertEqual(reader.read(frame).wave,15)
+        missing=frame.copy()
+        missing.paste('black',(587,77,650,120))
+        self.assertIsNone(reader.read(missing).wave)
+        broad=frame.crop((542,69,700,133))
+        original=reader.ocr.read
+        with patch.object(reader.ocr,'read',side_effect=lambda image:
+                          '16/20' if image.size==broad.size else original(image)):
+            self.assertIsNone(reader.read(frame).wave)
+
+    def test_golden_count_of43_reuses_exact_agreeing_native_bounds(self):
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/golden_two_of43_native_roi.png') as crop:
+            frame.paste(crop,(1260,930))
+        reader=HudReader()
+        with patch.object(reader,'count_from_pixels',return_value=None):
+            self.assertEqual(reader.read(frame).tower_count,2)
+            clipped=frame.copy()
+            clipped.paste('black',(1307,940,1341,974))
+            self.assertIsNone(reader.read(clipped).tower_count)
+            broad=ImageOps.invert(frame.crop((1260,930,1415,987)).convert('RGB'))
+            original=reader.ocr.read
+            with patch.object(reader.ocr,'read',side_effect=lambda image:
+                              '3/43' if image.size==broad.size and image.tobytes()==broad.tobytes()
+                              else original(image)):
+                self.assertIsNone(reader.read(frame).tower_count)
+
     def test_native_43_capacity_requires_the_complete_observed_fraction(self):
         frame=Image.new('RGB',(1920,991))
         reader=HudReader(hardcore=True)
@@ -269,6 +312,23 @@ class ResourceTests(unittest.TestCase):
             self.assertEqual(parse_count(text),value)
         for text in ('44/43','19/41','19/44','19/4','19/4S','19 43','19/43 40'):
             self.assertIsNone(parse_count(text))
+
+    def test_golden_count43_recovers_when_both_initial_views_are_blank(self):
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/golden_count7_of43_native_roi.png') as crop:
+            frame.paste(crop,(1260,930))
+        reader=HudReader()
+        self.assertIsNone(reader.count_from_pixels(frame))
+        self.assertEqual(reader.read(frame).tower_count,7)
+        broad=ImageOps.invert(frame.crop((1260,930,1415,987)).convert('RGB'))
+        original=reader.ocr.read
+        for conflict in ('8/43','7/40'):
+            with patch.object(reader.ocr,'read',side_effect=lambda image:
+                              conflict if image.size==broad.size and image.tobytes()==broad.tobytes()
+                              else original(image)):
+                self.assertIsNone(reader.read(frame).tower_count)
+        frame.paste('black',(1301,930,1415,987))
+        self.assertIsNone(reader.read(frame).tower_count)
 
     def test_whole_native_43_glyphs_keep_count_limits_and_reject_the_false_fourteen(self):
         hardcore=HudReader(hardcore=True);golden=HudReader()

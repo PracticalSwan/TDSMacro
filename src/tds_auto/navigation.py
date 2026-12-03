@@ -265,6 +265,10 @@ class Navigator:
             targets.update({'survival_menu','survival_menu_2200'})
         if name in {'easy','hardcore'}:
             sources.add('survival_menu_2200')
+        if name=='easy':
+            targets.add('squad_easy_2203')
+        if name=='solo':
+            sources.add('squad_easy_2203')
         if name=='open_inventory':
             targets.add('inventory_scout')
             targets.add('inventory_list_2192')

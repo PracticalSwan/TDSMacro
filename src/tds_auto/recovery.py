@@ -200,7 +200,7 @@ def disconnect_prompt(frame):
 
 
 def datastore_disconnect_prompt(frame):
-    """Recognize only the observed DataStore load failure and its single Leave."""
+    """Recognize only observed DataStore load/migration failures and the single Leave."""
     if frame.size!=(1920,991):return False
     # Confirm the observed wide neutral button and surrounding dark modal
     # before OCR. This is not the two-button AFK/disconnect layout.
@@ -212,13 +212,14 @@ def datastore_disconnect_prompt(frame):
         color=rgb.getpixel((x,y))
         if max(color)>90 or max(color)-min(color)>12:return False
     lines=LocalOCR().read_lines(frame.crop((730,344,1190,640)))
-    if tuple(text for text,_ in lines)!=(
+    captions=tuple(text for text,_ in lines)
+    if (len(captions)!=6 or captions[:3]!=(
             'Disconnected',
             'You have been kicked by this experience or its',
-            'moderators. Moderation message:',
-            'DataStore load failed, please rejoin the game.',
-            '(Error Code: 267)',
-            'Leave'):
+            'moderators. Moderation message:')
+            or captions[3] not in {'DataStore load failed, please rejoin the game.',
+                                   'Failed to migrate data'}
+            or captions[4:]!=('(Error Code: 267)','Leave')):
         return False
     # Verify that the sole action caption occupies the actual button center.
     x0,y0,x1,y1=lines[-1][1]

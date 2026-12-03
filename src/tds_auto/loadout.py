@@ -83,9 +83,13 @@ def crook_golden_disabled(frame):
 
 @lru_cache(maxsize=1)
 def _scout_enabled_control():
-    path=Path(__file__).resolve().parents[2]/'assets/ui_2191/scout_golden_enabled.png'
-    with Image.open(path) as image:
-        return np.asarray(image.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L'))
+    directory=Path(__file__).resolve().parents[2]/'assets/ui_2191'
+    controls=[]
+    for name in ('scout_golden_enabled.png','scout_golden_enabled_dec3_1.png',
+                 'scout_golden_enabled_dec3_4.png'):
+        with Image.open(directory/name) as image:
+            controls.append(np.asarray(image.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L')))
+    return tuple(controls)
 
 
 def scout_golden_enabled(frame):
@@ -96,7 +100,8 @@ def scout_golden_enabled(frame):
     red,green,blue=(pixels[:,:,i] for i in range(3))
     if float(((red>180)&(green>140)&(blue<120)).mean())<.5:return False
     actual=np.asarray(control.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L'))
-    return bool(cv2.matchTemplate(actual,_scout_enabled_control(),cv2.TM_CCOEFF_NORMED)[0,0]>=.97)
+    return any(cv2.matchTemplate(actual,reference,cv2.TM_CCOEFF_NORMED)[0,0]>=.97
+               for reference in _scout_enabled_control())
 
 
 def _inventory_list_open(frame):
@@ -379,12 +384,15 @@ def verify_inventory(frame):
 
     Tower portraits and model appearances are deliberately never inspected.
     """
-    if Observer().observe(frame).state!='inventory_scout':
+    # The modern inventory shell verifies its independent toolbar captions.
+    # The selected title, action and perk supply the details; an older
+    # Scout-specific visual classification is not additional identity proof.
+    if not _inventory_list_open(frame):
         return 'Expected the Scout inventory details.'
-    ocr=LocalOCR()
-    if _selected_tower_name(frame,ocr)!='scout':
+    name,action=_selected_details(frame,LocalOCR())
+    if name!='scout':
         return 'The readable selected tower name is not Scout.'
-    if ocr.read(frame.crop((1190,665,1320,701))).casefold()!='unequip':
+    if action!='unequip':
         return 'The selected Scout is not confirmed equipped.'
     if not scout_golden_enabled(frame):
         return 'The Golden Scout perk is not confirmed enabled.'

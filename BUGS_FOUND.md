@@ -1,5 +1,46 @@
 # Bugs found — active TDS Macro defect register
 
+## December 3 ICT — exact migration Error 267 recovery
+
+**Native reset verified; consolidated batch passes.** An ordinary result-to-lobby return produced the observed Leave-only Error 267 reason `Failed to migrate data`. The existing DataStore recognizer now accepts that literal reason alongside its original literal load-failure reason, while retaining all six lines, exact error code, modal colors, centered sole Leave control and one-click recovery. Generic moderation, changed code, Reconnect and missing text reject. Native run `v1_migration_guarded_reset_20261203_163040` verified Leave → Home → ordinary close → process exit → official launch → supported lobby. No new fallback, OCR pass, retry budget or focus exception. All 389 consolidated affected checks pass; this correction does not replace BUG-061 below.
+
+## December 3 ICT - Golden continuity maintenance
+
+### BUG-061 - Golden /43 fallback skipped when both initial count crops are unreadable
+
+**Source correction; exact rebuilt native acceptance pending.** Installed evening session app_20261203_182103_566874 attempt_002/match_0001 stopped at 18/50 confirmed, six L2 Scouts plus a newly placed seventh L0 Scout, wave 8. Saved latest.png visibly shows 7/43 and $1,723. Both initial 96x34 OCR views are empty and pixel matching fails at the unchanged threshold; the old Golden branch skips broad fallback unless a /43 read was already obtained. Existing broad 155x57 and tight 67x30 bounds independently read 7/43. The 2/43 native fixture also passes the same consolidated path. Invoke the existing broad fallback only on fast-path failure; no new OCR view, lower threshold or count subsystem. Complete-fraction, distinct-bound and conflict requirements retained. Red returned None; green reads 7 and rejects 8/43, 7/40 and missing suffix. All 36 consolidated resource tests pass. Uncertain action remains uncredited; ordinary recovery verified a fresh lobby. The separate installed preview's earlier tight-first count branch is superseded, not stacked. No changes to running executable.
+
+After four credited victories, preparation timed out waiting for match_ready: exact DataStore 267 Leave/Home and official relaunch verified fresh lobby. The subsequent count failure also recovered to supported windowed lobby. Codex's separate pending migration-267 dialog patch remains untouched. Prior noon fullscreen and inventory failures are historical; the evening isolated fixes below were qualified by the current installed candidate and are now integrated as source for the next build.
+
+## Golden Scout continuity: verified modern inventory shell vetoed Scout details
+
+After an ordinary relaunch the exact selected Scout / Unequip and enabled Golden control were readable, but the older Scout-specific screen classification was absent; the independent inventory toolbar classified the frame as the current inventory list. Reuse that recognized inventory shell and the existing exact selected-detail reader. Both name/action and the complete active perk still have to verify on each of two live frames, and the match's slot-one $250 quote gate is unchanged.
+
+## Golden Scout continuity: verified 9/43 rendering absent from count bank
+
+The combined HUD build later read cash $2,888 and wave 14, but aborted on missing count confirmation. The complete 9/43 appears in the saved HUD and in multiple independently cropped reads. Add its bounded native glyph to the existing count bank; preserve the fixed position, matching threshold, margin, and complete-fraction requirement. Do not rerun or credit the uncertain action.
+
+## Golden Scout continuity: wave 15/20 clipped in the active HUD (December 3)
+
+After one verified automatic relaunch and a working VIP map selection, the next match advanced through wave 14 before stopping on an unreadable wave. The saved current frame has readable cash and ten towers; the old wave crop loses the fraction slash. On the fallback only, two complete wider crops must agree on the same valid Golden wave fraction. The saved wave reads 15/20; partial, mismatched and unreadable fractions still fail. The match remained uncredited.
+
+## Golden Scout continuity: full 2/43 count missed on the first match (December 3)
+
+Golden reached a verified Dead Ahead match with three confirmed actions, then stopped on the next resource verification. The bottom cash was correctly read as $336. The normal and inverted count views both missed the slash, while the existing tight and broad HUD bounds independently read the complete 2/43. The isolated preview used a tight crop first; the integration correction below supersedes it with the existing broad-and-bounded consensus proven on both 2/43 and 7/43 native fixtures. The run remained uncredited. No inferred digits or replay of an uncertain purchase.
+
+## Golden Scout continuity: current VIP selector captions refused (December 3)
+
+The Easy/Solo fix reached the voting room and verified the $250 slot-1 quote. Ordinary guarded VIP interaction opened the correct selector. Its All Maps, Normal and exit-help caption scores were 0.517, 0.788 and 0.858, below the 0.90 requirement. Add only the native caption alternatives at their existing boxes. All three existing anchors remain required; no extra OCR, target substitution or input retry is added.
+
+## Golden Scout continuity: current Easy squad screen left unrecognized (December 3)
+
+The repaired loadout moved through Survival to a real **Selected Gamemode: Easy** squad screen, but preflight refused it before Solo. The native layout moves the Easy label and uses a separate Solo card. Add a distinct fixed-position three-caption observation (Squad header, complete Easy mode, and Solo). Retain both older Easy and Hardcore handling, the 0.90 threshold, two fresh observations, and the existing guarded Solo action. Recovery successfully relaunched once and repeated the same refusal; neither attempt started a match or sent a purchase.
+
+## Golden Scout continuity: enabled perk refused under native lighting (December 3)
+
+The exact selected Scout/Unequip panel showed the enabled yellow Golden control after reconnect, but the old control template scored 0.934 to 0.946 in stable readable samples (required 0.97). The repair adds two tightly cropped, unhovered native variants to the existing template bank; it keeps the yellow-fill, full-label-and-glyph, selected identity and full match checks. Unknown or unreadable controls still stop the run. No broad auto-equip or purchase changes.
+
+
 ## December 3 ICT — current acceptance corrections
 
 ### BUG-054 — current caption rendering rejects supported menus and the zero-tower match

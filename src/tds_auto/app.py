@@ -366,7 +366,15 @@ def status_text(data, running, stopping=False, start_error=None, *,
         return f"{recovery} · {stages.get(data.get('stage'),'restarting TDS')} · F2 cancels."
     progress = data.get('progress', {})
     if phase == 'playing' and 'confirmed_step' in progress:
-        return f"Match {data.get('match', 1)} · {progress.get('count', 0)} Scouts · {progress['confirmed_step']}/{progress.get('total_actions', 50)} actions"
+        match, wins, confirmed = data.get('match', 1), data.get('wins'), progress['confirmed_step']
+        line = f"Match {match} · {progress.get('count', 0)} Scouts · {confirmed}/{progress.get('total_actions', 50)} actions"
+        # The worker counts only credited receipts. Require a confirmed action
+        # in a later match, not merely arrival at the replay or recovery screen.
+        if (data.get('strategy_key') == 'golden_scout_ten' and 'rotation' not in data
+                and type(match) is int and type(wins) is int and 0 < wins < match
+                and type(confirmed) is int and 0 < confirmed <= 50):
+            return line + ' · Continuity verified'
+        return line
     if phase == 'hardcore_purchase_phase':
         return f"Hardcore phase {data.get('step', 1)}/14"
     if phase == 'hardcore_action':

@@ -92,6 +92,15 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(nav.step('hardcore'),'squad_hardcore')
         self.assertEqual(self.platform.events.count(('left_down',)),2)
 
+    def test_modern_easy_squad_is_accepted_before_the_existing_solo_input(self):
+        from types import SimpleNamespace
+        frames = iter(['survival_menu_2200'] * 2 + ['squad_easy_2203'] * 4 + ['map_vote'] * 2)
+        nav = self.nav([])
+        nav.observer = SimpleNamespace(observe=lambda _: SimpleNamespace(state=next(frames)))
+        self.assertEqual(nav.step('easy'), 'squad_easy_2203')
+        self.assertEqual(nav.step('solo'), 'map_vote')
+        self.assertEqual(self.platform.events.count(('left_down',)), 2)
+
     def test_menu_click_follows_two_spaced_confirmations_without_an_extra_blind_wait(self):
         nav=self.nav(['lobby','lobby','play_menu','play_menu'])
         read=nav.read_frame;observed=[];clicked=[]

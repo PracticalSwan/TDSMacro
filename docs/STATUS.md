@@ -1,5 +1,20 @@
 # Current project status - December 3, 2026 (Asia/Bangkok)
 
+## December 3 21:50 ICT — resumed v1.0 acceptance
+
+The latest owner goal is active from `d63461a` plus the consolidated working tree. The evening GUI worker has exited with `user_stop`; no macro input owner remained at inspection. Its final status reports 15 victories and 6,750 Coins, but only the earlier four victories were independently reconciled in the audit below. A passive native read confirmed the supported foreground lobby. The installed evening preview and rollback are preserved; no new installation or release is claimed.
+
+The consolidated resources, loadout, navigation, observer, app, recovery and session batch passes **389 tests in 105.228 seconds**. An initial invocation lacked the test-helper import path and failed to load three modules; the corrected invocation passes without a product change. Focused independent review found no material integration issue. Exact `d63461a` hosted Windows CI passed 887 tests in 53 suites and built the frozen app; its separately staged package passed self-check and all 140 source UI asset hashes. The working tree is newer and requires its own hosted check before promotion.
+
+The pending migration correction recognizes only the observed `Failed to migrate data` Error 267 Leave-only dialog alongside the existing exact DataStore reason. Native evidence verified one guarded Leave, Home, ordinary close, official launch and supported lobby; generic Error 267 remains rejected. Indexed inventory selection has already proved five exact equipped names and disabled Crook perk. Empty-slot clicks expose no authoritative text, so automatic switching remains gated while a positive vacancy protocol is investigated. Enforcer and Operator remain admitted; numeric XP OCR and post-result XP inventory visits remain removed. The remaining optional profiles, mixed rotation, tickets and final release gates are still open.
+
+## December 3 19:18 ICT - evening Golden continuity audit
+
+Installed evening local GUI preview SHA-256 04f67010f7d194b2edac75985b3374ecea37cdf47183ac59de2dd9306eed1b90, normal Desktop target, session app_20261203_182103_566874, GUI-owned worker 34164. Four credited 50/50 victories (1,800 displayed Coins) independently reconciled against result files: ten L4 Scouts, 40 E upgrades, wave 20 Dead Ahead Easy, 1x. Direct replay and two guarded fresh-lobby recoveries observed (DataStore 267 and count failure at 18/50). Continuous mode and automatic recovery enabled, tickets off. Current live status must be rechecked. The prior 111-win session is separate historical evidence. Installed executable comes from isolated evening continuity worktree based on d63461a, not the hosted artifact; rollback and existing shortcut preserved.
+
+Main integration checkout now consolidates the reviewed isolated Golden menu, VIP, perk, inventory, wave and continuity-indicator fixes; BUG-061 reuses existing broad and bounded count consensus for 2/43 and 7/43. All 36 resource tests pass. No normal numeric XP OCR, game-version recognition, alternate route or graphics profile. Preserve Codex's pending migration-267 patch and protected calibration. Exact-revision CI and native qualification required before promotion; public stable remains v0.5.5. Enforcer and Operator admitted; other optional profiles, ordered five-slot switching, mixed rotation, skin and 2x qualification remain open.
+
+
 ## December 3 ICT — current acceptance work
 
 The owner removed numeric XP verification from the acceptance scope. Runtime preflight now verifies exact equipped names without XP progress OCR; the unused runtime collector and its post-result inventory trip are removed. Optional qualification retains exact identity/perk, quote/reserve, guarded placement, damage and the complete Gem result. The historical 106 Enforcer XP proof remains evidence; no new XP amount is inferred. The explicit **Gems + placed tower** objective requires the existing complete Gem/core receipt plus a bound X1 L0 placement; it performs no additional recognition. Retired numeric-XP settings require explicit reselection.

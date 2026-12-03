@@ -130,6 +130,35 @@
         ]
       }
     ],
+    "squad_easy_2203": [
+      {
+        "file": "squad_easy_dec3_header.png",
+        "box": [
+          826,
+          49,
+          1101,
+          75
+        ]
+      },
+      {
+        "file": "squad_easy_dec3_mode.png",
+        "box": [
+          752,
+          197,
+          996,
+          217
+        ]
+      },
+      {
+        "file": "squad_easy_dec3_solo.png",
+        "box": [
+          550,
+          515,
+          595,
+          535
+        ]
+      }
+    ],
     "squad_hardcore": [
       {
         "file": "hardcore_choose_squad.png",
@@ -261,6 +290,9 @@
           263,
           701,
           288
+        ],
+        "alternatives": [
+          "vip_maps_dec3_all_maps.png"
         ]
       },
       {
@@ -272,7 +304,8 @@
           288
         ],
         "alternatives": [
-          "vip_maps_2202_normal.png"
+          "vip_maps_2202_normal.png",
+          "vip_maps_dec3_normal.png"
         ]
       },
       {
@@ -282,6 +315,9 @@
           827,
           1164,
           846
+        ],
+        "alternatives": [
+          "vip_maps_dec3_exit.png"
         ]
       }
     ],

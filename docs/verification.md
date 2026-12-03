@@ -1,5 +1,20 @@
 # Verification
 
+## December 3 21:50 ICT — consolidated acceptance checkpoint
+
+- Corrected local command: `$env:PYTHONPATH='src;tests'; .\.venv\Scripts\python.exe -m unittest test_resources test_loadout test_navigation test_observer test_app test_recovery test_session -v`: **389 tests, 105.228 seconds, OK, exit 0**. The first invocation using package-qualified names failed three helper imports; no product defect was indicated. Independent static integration review found no material issue; `git diff --check` passed before the documentation update and is required again afterward.
+- Exact `d63461a` [Windows CI 47074608238](https://github.com/PracticalSwan/TDSMacro/actions/runs/47074608238): **887 tests / 53 suites, successful frozen build**. Separately staged 476-file artifact passed self-check (50 Golden actions, 20 observer states, 14 Hardcore phases, English OCR, Tcl 9.0.4); all 140 packaged UI assets matched source hashes and the package scan found no private or retired runnable paths. This proves that revision, not the newer consolidated source or installed evening preview.
+- Native migration dialog `v1_migration_guarded_reset_20261203_163040`: exact six-line Error 267/`Failed to migrate data`/Leave dialog, one guarded Leave, verified Home, ordinary close, process exit, official launch and supported lobby. No generic moderation reason, retry-budget or foreground relaxation. The migration fixture contains only the sanitized dialog.
+- Existing indexed-slot evidence `v1_five_slot_construction_20261203_165254`: Boomerang / Crook Boss / Farm / Operator / Scout, each named UNEQUIP on two frames after its indexed selection; Crook disabled control verified. Blank slot clicks did not expose EMPTY text and are not vacancy proof. No preset was saved. The current automatic switch gate remains closed.
+- Fresh resume: no macro worker; previous evening session stopped by session control, reporting 15 wins / 6,750 Coins without a new full-ledger reconciliation. Passive native observation verified lobby at 1920×991 / 120 DPI. No new native equipment action, match, mixed rotation, ticket qualification, exact latest build, release or installation is implied by this checkpoint.
+
+## December 3 19:18 ICT - evening Golden source consolidation
+
+Exact d63461a Windows CI [47074608238](https://github.com/PracticalSwan/TDSMacro/actions/runs/47074608238) completed successfully including frozen build. Its staged EXE SHA-256 b08ebe6708781e55258752a39894250e4e0245cf4d9646da4d1ffb3885352b1b differs from installed local evening preview 04f67010f7d194b2edac75985b3374ecea37cdf47183ac59de2dd9306eed1b90. The isolated continuity worktree records 896 local tests on an earlier candidate and frozen self-check/149-asset audit of later installed candidate; neither is exact hosted CI of the installed build.
+
+Session app_20261203_182103_566874 attempt_001 matches 1-4 equal the individual result JSON, all 50/50, 10 L4, 40 E, 450 Coins and 1x. 1,800 displayed Coins, direct replay and two verified fresh-lobby recoveries. Attempt_002 match_0001 stopped at 18/50 on count; screenshot shows seventh L0 Scout and complete 7/43, no retrospective credit. Offline broad and tight reads both return 7/43. BUG-061 red/green and all 36 consolidated resource tests pass, including native 2/43, 7/43, 9/43 and wave-15 with conflict/erasure negatives. Main source differs from live executable; no change to running worker, recovery settings, pinned strategy or public release. Isolated worktree preserved.
+
+
 ## December 3 ICT — caption, rotation and owner XP-scope correction
 
 Owner decision: numeric XP progress OCR and the post-result inventory measurement are unnecessary. The preflight regression now asserts zero XP-reader calls while retaining two exact name/action reads for all four towers. Existing named 106-XP evidence remains historical; no optional profile gains XP-quota admission from placement alone.

@@ -96,6 +96,19 @@ class ObserverTests(unittest.TestCase):
         self.assertLess(observed.scores['squad_hardcore'],.90)
         self.assertEqual(observed.state,'squad_easy')
 
+    def test_current_vip_selector_keeps_all_three_existing_anchor_checks(self):
+        samples = (((629,263,701,288),'all_maps'), ((784,263,857,288),'normal'),
+                   ((757,827,1164,846),'exit'))
+        frame = Image.new('RGB', (1920,991))
+        for box, suffix in samples:
+            with Image.open(ROOT/'assets/ui_2191'/f'vip_maps_dec3_{suffix}.png') as crop:
+                frame.paste(crop,box)
+        self.assertEqual(self.observer.observe(frame).state,'vip_maps')
+        for box, _ in samples:
+            missing=frame.copy()
+            missing.paste('black',box)
+            self.assertNotEqual(self.observer.observe(missing).state,'vip_maps')
+
     def test_v2202_vip_selector_all_three_independent_text_labels(self):
         with Image.open(ROOT/'tests/fixtures/vip_maps_2202_labels.png') as source:
             frame=source.copy()
@@ -281,6 +294,22 @@ class ObserverTests(unittest.TestCase):
         # A known banner cannot replace the missing action control.
         frame.paste('black',(1008,744,1188,798))
         self.assertEqual(self.observer.observe(frame).state,'unknown')
+
+    def test_native_easy_squad_keeps_header_exact_mode_and_solo_required(self):
+        anchors = {'header': (826,49,1101,75), 'mode': (752,197,996,217),
+                   'solo': (550,515,595,535)}
+        frame = Image.new('RGB', (1920,991))
+        for name, box in anchors.items():
+            with Image.open(ROOT/'assets/ui_2191'/f'squad_easy_dec3_{name}.png') as roi:
+                frame.paste(roi, box)
+        self.assertEqual(self.observer.observe(frame).state,'squad_easy_2203')
+        for box in anchors.values():
+            missing = frame.copy()
+            missing.paste('black',box)
+            self.assertNotEqual(self.observer.observe(missing).state,'squad_easy_2203')
+        with Image.open(ROOT/'assets/ui_2191'/'hardcore_mode_dec3.png') as mode:
+            frame.paste(mode, anchors['mode'])
+        self.assertNotEqual(self.observer.observe(frame).state,'squad_easy_2203')
 
     def test_hardcore_squad_requires_hardcore_mode_and_solo_anchors(self):
         with Image.open(ROOT/'tests/fixtures/squad_hardcore.png') as source:
