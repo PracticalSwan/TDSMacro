@@ -23,6 +23,14 @@ DISCONNECT_HOME_SECONDS=5
 NO_RECOVERY={'user_stop','focus_lost','focus_interrupted','window_changed','setup','storage','strategy'}
 
 
+def _objective_successes(totals,profile,objective):
+    if profile is not None and profile.key=='hardcore_gems_xp' and objective=='gems_and_tower_xp':
+        return totals.get('xp_reward_cycles',0)
+    if profile is not None and profile.mode=='Hardcore':
+        return totals.get('gem_cycles',0)
+    return totals.get('wins',0)+totals.get('gem_cycles',0)
+
+
 def locate_client():
     try:return locate_roblox()
     except (RuntimeError,OSError) as exc:
@@ -424,7 +432,7 @@ def restart_client(control,platform,report,*,locate=locate_client,close=close_cl
 
 def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_client,max_recoveries=3,
               idle_lobby_seconds=0,initial_expected=None,strategy_id='golden_scout',auto_equip=False,
-              strategy_profile=None,rotation=None,optional_tower_profile=None):
+              strategy_profile=None,rotation=None,optional_tower_profile=None,objective=None):
     from .hardcore_plan_v2 import is_hardcore_v2
 
     hardcore=is_hardcore_v2(strategy_id)
@@ -441,10 +449,12 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
         context['strategy_id']=strategy_id
     if hardcore or rotation is not None:
         totals.update(gem_cycles=0,gems_total=0)
-    success_key='gem_cycles' if hardcore else 'wins'
-
     def credits():
-        return totals[success_key] if rotation is None else totals['wins']+totals['gem_cycles']
+        if rotation is None:
+            return _objective_successes(totals,strategy_profile,objective)
+        state=rotation.progress
+        quotas=[leg.successful_runs for leg in rotation.config.legs]
+        return state.loop_index*sum(quotas)+sum(quotas[:state.leg_index])+state.successful_runs
 
     consecutive=0;number=0;first_expected=initial_expected
     def run_attempt(path,control,totals):
@@ -454,9 +464,15 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
         active_profile=rotation.current_profile() if rotation is not None else strategy_profile
         active_path=rotation.root/active_profile.profile_path if rotation is not None else profile
         active_strategy=active_profile.engine_id if rotation is not None else strategy_id
+        active_leg=rotation.config.legs[rotation.progress.leg_index] if rotation is not None else None
+        active_optional=optional_tower_profile if rotation is None else None
+        if active_leg is not None and active_leg.optional_tower_key is not None:
+            from .registry import resolve_optional_tower
+            active_optional=resolve_optional_tower(active_leg.optional_tower_key,active_leg.optional_tower_revision)
         session=Session(driver,path,active_path,control=control,totals=totals,
                         strategy_id=active_strategy,auto_equip=auto_equip,strategy_profile=active_profile,
-                        rotation=rotation,optional_tower_profile=optional_tower_profile)
+                        rotation=rotation,optional_tower_profile=active_optional,
+                        objective=active_leg.objective if active_leg is not None else objective)
         idle_pending=(idle_lobby_seconds and not context.get('idle_lobby_monitor_completed')
                       and not context.get('idle_lobby_disconnect_confirmed'))
         return session.run(continuous=True,idle_lobby_seconds=idle_lobby_seconds if idle_pending else 0)
@@ -517,7 +533,10 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
             check_cancel(control,platform)
             if credits()>successes_before:consecutive=0
             if consecutive>=max_recoveries:
-                outcome=('a credited rotation result' if rotation is not None else
+                active_objective=(rotation.config.legs[rotation.progress.leg_index].objective
+                                  if rotation is not None else objective)
+                outcome=('a verified tower XP cycle' if active_objective=='gems_and_tower_xp' else
+                         'a credited rotation result' if rotation is not None else
                          'a credited gem cycle' if hardcore else 'a credited Golden victory')
                 return finish({**result,'status':'stopped','reason':f'Automatic recovery limit reached after {max_recoveries} relaunches without {outcome}.'})
             if focus_return:

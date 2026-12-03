@@ -1,4 +1,5 @@
 """Named inventory XP progress, independent of portrait-only result tiles."""
+from PIL import ImageOps
 from dataclasses import dataclass
 import re
 from .loadout import read_selected_tower
@@ -19,11 +20,27 @@ def read_inventory_experience(frame,expected_tower,ocr=None):
         return None
     # Current native inventory bar: blue level, white Exp and next threshold.
     # No OCR word repair, inferred cap/curve or portrait attribution.
-    texts=(reader.read(frame.crop((1075,548,1109,589))),
-           reader.read(ink(frame.crop((1118,561,1185,590)))),
-           reader.read(ink(frame.crop((1496,562,1535,591)))))
+    level_text=reader.read(frame.crop((1075,548,1109,589)))
+    current_view=ink(frame.crop((1118,561,1185,590)))
+    lines=reader.read_lines(current_view)
+    current_text=lines[0][0] if len(lines)==1 else ''
+    if current_text=='Exp':
+        # Reuse that recognition's exact unit bounds when OCR omits the numeric
+        # prefix. Read only the observed prefix; never repair or infer digits.
+        x0,y0,x1,y1=lines[0][1]
+        if (any(type(n) is not int for n in (x0,y0,x1,y1))
+                or not 0<x0<x1<=current_view.width or not 0<=y0<y1<=current_view.height):
+            return None
+        current_text=reader.read(current_view.crop((0,0,x0,current_view.height)))+' Exp'
+    if re.fullmatch(r'([0-9]{1,7}) Exp',current_text.strip(),flags=re.ASCII) is None:
+        # After a level rollover, the shorter label meets the bar's pip edge.
+        # One observed bounded view restores the exact unit, without word repair.
+        current_text=reader.read(ink(frame.crop((1118,565,1195,586))))
+        if re.fullmatch(r'([0-9]{1,7}) Exp',current_text.strip(),flags=re.ASCII) is None:
+            return None
+    texts=(level_text,current_text,reader.read(ImageOps.invert(ink(frame.crop((1480,560,1540,594))))))
     values=[]
-    for text,pattern in zip(texts,(r'([0-9]{1,2})',r'([0-9]{1,7}) Exp',r'([0-9]{1,7})')):
+    for text,pattern in zip(texts,(r'(?:Lv\.\s*)?([0-9]{1,2})',r'([0-9]{1,7}) Exp',r'([0-9]{1,7})')):
         match=re.fullmatch(pattern,text.strip(),flags=re.ASCII)
         if match is None:return None
         values.append(int(match.group(1)))

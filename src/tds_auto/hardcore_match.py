@@ -348,6 +348,7 @@ class HardcoreMatch:
                 if stage is not None and type(stage) is not int and hud.wave > stage.last_wave:
                     raise StopRun(f'Action deadline {stage.last_wave} passed at wave {hud.wave}.')
             if hud.tower_count is not None and hud.tower_count not in counts:
+                self.session.save_frame(frame,'hardcore_unexpected_count.png')
                 raise StopRun(f'Unexpected tower count {hud.tower_count}; expected {sorted(counts)}.')
             if hud.cash is not None and hud.tower_count is not None and stable_wave:
                 return frame, hud
@@ -687,6 +688,9 @@ class HardcoreMatchV2(HardcoreMatch):
         if self.optional_tower:
             self.towers['X1'] = replace(self.towers['X1'], tower_type=self.optional_tower)
             self.reader.tower_names.add(self.optional_tower)
+            # The explicit slot-4 path has a native whole-fraction reference
+            # for 18 core towers plus X1. Other readers retain their limits.
+            self.reader.pixel_count_limit=19
             # Slot-4 only: central path-side point beside the player; the
             # existing safe native placement/camera guards remain mandatory.
             self.camera.points['X1'] = XP_NEAR_PATH_POINT
@@ -959,12 +963,18 @@ class HardcoreMatchV2(HardcoreMatch):
         )
         deadline = self.session.now() + RESULT_CONFIRM_SECONDS
         previous = None
+        cursor_parked = False
         while self.session.now() < deadline:
             before_pause = self.session.now()
             self.session.pause()
             # A result can appear while the operator is paused. Give both
             # fresh receipt reads the remaining active confirmation time.
             deadline += self.session.now() - before_pause
+            if not cursor_parked:
+                # A selected tower tooltip can cover the result's mode fields.
+                # Clear it once; retain two fresh complete receipt reads below.
+                self.driver.move(1450,500)
+                cursor_parked = True
             frame = self.session.frame(record_latest=False)
             receipt = read_hardcore_result(frame, self.session.observer, self.ocr)
             if receipt is not None and receipt == previous:

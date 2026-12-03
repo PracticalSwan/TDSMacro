@@ -43,6 +43,13 @@ class LoadoutTests(unittest.TestCase):
         with Image.open(ROOT/'tests/fixtures/crook_golden_disabled_details.png') as source:
             frame=source.copy()
         self.assertTrue(crook_golden_disabled(frame))
+        positive_frames=[frame]
+        for name in ('crook_golden_disabled_backdrop_native.png','crook_golden_disabled_edge_native.png',
+                     'crook_golden_disabled_relaunch_native.png'):
+            with Image.open(ROOT/'tests/fixtures'/name) as control:
+                backdrop=frame.copy();backdrop.paste(control,CROOK_GOLDEN_CONTROL[:2])
+            self.assertTrue(crook_golden_disabled(backdrop),name)
+            positive_frames.append(backdrop)
         for name in ('crook_golden_enabled_control.png',None):
             changed=frame.copy()
             if name:
@@ -51,9 +58,10 @@ class LoadoutTests(unittest.TestCase):
             else:
                 changed.paste('black',CROOK_GOLDEN_CONTROL)
             self.assertFalse(crook_golden_disabled(changed))
-        changed=frame.copy()
-        changed.paste('black',(1174,505,1210,545))
-        self.assertFalse(crook_golden_disabled(changed))
+        for positive in positive_frames:
+            for missing in ((1174,505,1210,545),(1093,505,1173,545)):
+                changed=positive.copy();changed.paste('black',missing)
+                self.assertFalse(crook_golden_disabled(changed))
         self.assertFalse(crook_golden_disabled(Image.new('RGB',(1280,720))))
 
     def test_shadowed_crook_catalog_requires_the_complete_exact_heading(self):

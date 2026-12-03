@@ -17,6 +17,22 @@ class ObserverTests(unittest.TestCase):
         self.assertIsNotNone(Observer, "visual observer is not implemented")
         self.observer = Observer(ROOT / "assets" / "ui_2191" / "manifest.json")
 
+    def test_native_lobby_play_caption_requires_both_existing_anchors(self):
+        with Image.open(ROOT/'tests/fixtures/lobby_play_dec3_native.png') as source:
+            frame=source.copy()
+        self.assertEqual(self.observer.observe(frame).state,'lobby')
+        for box in ((909,767,1014,800),(118,420,215,451)):
+            masked=frame.copy();masked.paste('black',box)
+            self.assertEqual(self.observer.observe(masked).state,'unknown')
+
+    def test_native_relaunched_inventory_requires_both_current_toolbar_captions(self):
+        with Image.open(ROOT/'tests/fixtures/inventory_headers_dec3_native.png') as source:
+            frame=source.copy()
+        self.assertEqual(self.observer.observe(frame).state,'inventory_list_2192')
+        for box in ((1011,88,1103,116),(929,88,1006,116)):
+            obscured=frame.copy();obscured.paste('black',box)
+            self.assertEqual(self.observer.observe(obscured).state,'unknown')
+
     def test_each_current_frame_masks_each_region_once_across_template_alternatives(self):
         from unittest.mock import patch
         from tds_auto.observer import ink

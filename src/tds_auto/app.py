@@ -59,6 +59,10 @@ def run_control_states(running, *, stopping=False, finish_requested=False):
     )
 
 
+def slot4_objectives(tower):
+    return ('Gems','Gems + Tower XP') if tower is not None and tower.qualified and tower.xp_qualified else ('Gems',)
+
+
 def dashboard_summary(data, strategy_label):
     """Separate displayed result currencies from inferred rewards."""
     hardcore = is_hardcore_v2(data.get('strategy_id') or STRATEGIES.get(strategy_label))
@@ -66,6 +70,9 @@ def dashboard_summary(data, strategy_label):
         summary = (f"{data.get('gem_cycles', 0)} cycles  ·  "
                    f"{data.get('gems_total', 0):,} Gems displayed")
         if data.get('strategy_id') == PLAN_V2_XP_ID or strategy_label == XP_STRATEGY_LABEL:
+            if 'tower_xp_total' in data or 'xp_reward_cycles' in data:
+                summary += (f"  ·  {data.get('tower_xp_total',0)} Tower XP verified"
+                            f" across {data.get('xp_reward_cycles',0)} XP cycles")
             summary += (f"  ·  {data.get('xp_placement_cycles', 0)} "
                         'verified optional placements')
         return summary
@@ -507,6 +514,7 @@ class App:
                     if leg.optional_tower_key is not None:
                         self.slot4.set(next(label for label,tower in SLOT4_BY_LABEL.items()
                                             if tower.key==leg.optional_tower_key))
+                        self.slot4_objective.set('Gems + Tower XP' if leg.objective=='gems_and_tower_xp' else 'Gems')
                 self.auto_recover.set(preferences.auto_recover)
         except (OSError,ValueError) as exc:
             self.strategy.set('')
@@ -620,6 +628,13 @@ class App:
                                             style='Dashboard.TCombobox')
         self.slot4_selector.pack(side='left', fill='x', expand=True)
         self.slot4_selector.bind('<<ComboboxSelected>>', self._strategy_changed)
+        self.slot4_objective_row = tk.Frame(card, bg=self.PANEL)
+        self._label(self.slot4_objective_row, 'Result objective', color=self.MUTED).pack(side='left', padx=(0, 10))
+        self.slot4_objective = tk.StringVar(value='Gems')
+        self.slot4_objective_selector = ttk.Combobox(
+            self.slot4_objective_row, textvariable=self.slot4_objective,
+            values=slot4_objectives(None), state='readonly', style='Dashboard.TCombobox')
+        self.slot4_objective_selector.pack(side='left',fill='x',expand=True)
         self.loadout_summary = tk.StringVar()
         self.loadout_summary_label = self._label(card, textvariable=self.loadout_summary, bg=self.SUBTLE,
                                                 justify='left', anchor='w', padx=12, pady=9, wraplength=760)
@@ -930,6 +945,15 @@ class App:
                 self.slot4_row.pack(fill='x', pady=(8, 0), before=self.loadout_summary_label)
             else:
                 self.slot4_row.pack_forget()
+        if hasattr(self,'slot4_objective_row'):
+            if optional and tower is not None:
+                choices=slot4_objectives(tower)
+                self.slot4_objective_selector.configure(values=choices)
+                if self.slot4_objective.get() not in choices:
+                    self.slot4_objective.set('')
+                self.slot4_objective_row.pack(fill='x',pady=(8,0),before=self.loadout_summary_label)
+            else:
+                self.slot4_objective_row.pack_forget()
         if selection is None:
             self.loadout_summary.set('Choose a strategy to see its required loadout.')
         elif hardcore:
@@ -1033,8 +1057,12 @@ class App:
                 if tower is None:
                     raise ValueError('Choose a qualified slot-4 tower.')
                 profile=PROFILES_BY_LABEL[XP_STRATEGY_LABEL]
+                choice=self.slot4_objective.get()
+                if choice not in slot4_objectives(tower):
+                    raise ValueError('Choose a supported result objective for the selected tower.')
+                objective={'Gems':'gems','Gems + Tower XP':'gems_and_tower_xp'}[choice]
                 leg=LegConfig(profile.key,profile.revision,optional_tower_key=tower.key,
-                              optional_tower_revision=tower.revision,objective='gems')
+                              optional_tower_revision=tower.revision,objective=objective)
                 config=RunConfig('single',(leg,),auto_recover=self.auto_recover.get())
                 started=self.controller.start_configuration(config,cancelled=cancelled,
                                                             preference_path=self.run_preference_path)
@@ -1149,7 +1177,8 @@ class App:
         if selected_rotation:
             can_start = bool(self.rotation_legs)
         elif selected_label == XP_STRATEGY_LABEL:
-            can_start = self.slot4.get() in SLOT4_BY_LABEL
+            tower=SLOT4_BY_LABEL.get(self.slot4.get())
+            can_start = tower is not None and self.slot4_objective.get() in slot4_objectives(tower)
         else:
             can_start = selected_label in PROFILES_BY_LABEL
         if waiting_loadout and not finish_requested:
@@ -1162,6 +1191,7 @@ class App:
         self._set_button(self.stop_after_button, states.stop_after_match)
         self.selector.configure(state=states.strategy)
         self.slot4_selector.configure(state=states.strategy)
+        self.slot4_objective_selector.configure(state=states.strategy)
         self.recover_toggle.configure(state=states.recovery)
         self.single_mode_button.configure(state=states.recovery)
         for control,idle_state in self.rotation_edit_controls:

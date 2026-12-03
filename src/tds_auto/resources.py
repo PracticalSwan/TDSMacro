@@ -3,8 +3,11 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import atexit
+import threading
 import json
 import re
+import numpy as np
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -74,6 +77,9 @@ def read_hardcore_wave(frame, ocr):
     return broad_ink if broad_ink is not None and broad_ink == tight else None
 
 
+_OCR_RUNTIME=threading.local()
+
+
 class LocalOCR:
     def __init__(self):
         from winrt.windows.media.ocr import OcrEngine
@@ -124,12 +130,27 @@ class LocalOCR:
         _,lines=await self._recognize(image, include_lines=True)
         return lines
 
+    @staticmethod
+    def _runner():
+        # All OCR instances on the owning thread share one loop. On Windows a
+        # new Proactor loop allocates a socketpair; repeating that per crop is
+        # unnecessary churn and can fail before the coroutine is even awaited.
+        runner=getattr(_OCR_RUNTIME,'runner',None)
+        if runner is None:
+            runner=asyncio.Runner()
+            runner.get_loop()  # Allocate before constructing an OCR coroutine.
+            _OCR_RUNTIME.runner=runner
+            atexit.register(runner.close)
+        return runner
+
     def read(self, image):
-        return asyncio.run(self._read(image))
+        runner=self._runner()
+        return runner.run(self._read(image))
 
     def read_lines(self,image):
         """Return OCR line text and image-relative boxes for observed UI targets."""
-        return asyncio.run(self._read_lines(image))
+        runner=self._runner()
+        return runner.run(self._read_lines(image))
 
 
 def hovered_scout_at(frame, point, ocr=None):
@@ -184,7 +205,15 @@ class HudReader:
         for path in (Path(__file__).resolve().parents[2]/'assets/ui_2191').glob('count_*.png'):
             count = int(path.stem.split('_')[-1])
             with Image.open(path) as image:
-                self.count_templates[count] = ink(image)
+                self.count_templates.setdefault(count,[]).append(ink(image))
+        entries=[(count,np.asarray(template).ravel()!=0)
+                 for count,templates in self.count_templates.items() for template in templates]
+        self._count_labels=np.asarray([count for count,_ in entries])
+        self._count_masks=(np.stack([mask for _,mask in entries]) if entries
+                           else np.empty((0,0),dtype=bool))
+        self._count_areas=self._count_masks.sum(axis=1)
+        for array in (self._count_labels,self._count_masks,self._count_areas):
+            array.flags.writeable=False
 
     def level_from_pixels(self, frame):
         glyphs = [ink(frame.crop((92+dx, 451+dy, 111+dx, 473+dy)))
@@ -196,17 +225,33 @@ class HudReader:
 
     def count_from_pixels(self,frame):
         # Fixed HUD text, independent of portraits/skins. Matching the complete
-        # fraction verifies its /40 suffix as well as the numerator. OCR remains
+        # fraction verifies its /40 or /43 suffix as well as the numerator. OCR remains
         # the fallback for values outside the known glyph samples.
         glyphs=[ink(frame.crop((1274+dx,940+dy,1370+dx,974+dy)))
                 for dx in (-1,0,1) for dy in (-1,0,1)]
-        scores=sorted(((max(overlap(glyph,template) for glyph in glyphs),count)
-                       for count,template in self.count_templates.items()),reverse=True)
+        scores=self._count_scores(glyphs)
         # Keep larger counts in the comparison so they cannot masquerade as 10.
         if (len(scores)>=2 and scores[0][1]<=self.pixel_count_limit
                 and scores[0][0]>=.97 and scores[0][0]-scores[1][0]>=.03):
             return scores[0][1]
         return None
+
+    def _count_scores(self,glyphs):
+        """The original binary Dice score, with immutable template totals reused."""
+        if not len(self._count_labels):
+            return []
+        best=np.zeros(len(self._count_labels),dtype=np.float64)
+        for glyph in glyphs:
+            pixels=np.asarray(glyph).ravel()!=0
+            area=pixels.sum()
+            if area<12:
+                continue
+            intersection=np.count_nonzero(self._count_masks & pixels,axis=1)
+            scores=2.0*intersection/(self._count_areas+area)
+            scores[self._count_areas<12]=0
+            np.maximum(best,scores,out=best)
+        return sorted(((float(best[self._count_labels==count].max()),count)
+                       for count in self.count_templates),reverse=True)
 
     def read(self, frame):
         if frame.size != (1920, 991):
@@ -252,27 +297,29 @@ class HudReader:
         cash=str(value) if value is not None else ''
         count=self.count_from_pixels(frame)
         if count is None:
-            text=self.ocr.read(frame.crop((1274,940,1370,974)))
-            count=parse_count(text)
-            if count is None:
-                count=parse_count(self.ocr.read(ImageOps.invert(frame.crop((1274,940,1370,974)).convert('RGB'))))
-            if count is None and self.wave_total == 45:
-                # The wider crop can read the outlined slash as a 1 after ten towers.
-                count = parse_count(self.ocr.read(frame.crop((1274, 944, 1344, 969))))
-            if count is None and self.wave_total == 45:
-                # Extra vertical padding resolves the compact 0/40 at spawn.
-                count = parse_count(self.ocr.read(frame.crop((1270, 934, 1354, 977))))
-            if count is None and self.wave_total == 45:
-                # Native /43 and post-X1 nineteen counts can lose the slash in
-                # tight OCR. Reuse two agreeing full fractions, including cap.
+            # Keep the original /40 OCR path. A newly supported /43 fraction
+            # needs agreement from separate bounds, not a single plausible digit.
+            observed=set()
+            views=[((1274,940,1370,974),False),((1274,940,1370,974),True)]
+            if self.wave_total==45:
+                views.extend((((1274,944,1344,969),False),((1270,934,1354,977),False)))
+            for box,inverted in views:
+                view=frame.crop(box)
+                if inverted:
+                    view=ImageOps.invert(view.convert('RGB'))
+                fraction=_count_fraction(self.ocr.read(view))
+                if fraction is not None:
+                    observed.add(fraction)
+                    if fraction[1]==40 and len(observed)==1:
+                        count=fraction[0]
+                        break
+            if count is None and (self.wave_total==45 or any(cap==43 for _,cap in observed)):
                 broad=frame.crop((1260,930,1415,987)).convert('RGB')
-                broad_counts={_count_fraction(self.ocr.read(view))
-                              for view in (broad,ImageOps.invert(broad))}
-                agreed=broad_counts-{None}
-                if len(agreed)==1:
-                    candidate,capacity=next(iter(agreed))
-                    # The observed /43 label has a tighter right boundary;
-                    # exclude the purple backdrop that OCR can invent as D.
+                observed.update(_count_fraction(self.ocr.read(view))
+                                for view in (broad,ImageOps.invert(broad)))
+                observed.discard(None)
+                if len(observed)==1:
+                    candidate,capacity=next(iter(observed))
                     box=(1273,941,1340,971) if capacity==43 else (1274,943,1360,972)
                     if ((capacity==43 or candidate==19)
                             and _count_fraction(self.ocr.read(frame.crop(box)))==(candidate,capacity)):

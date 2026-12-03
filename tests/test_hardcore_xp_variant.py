@@ -14,6 +14,17 @@ from tds_auto.hardcore_match import HardcoreMatchV2, TargetWaveReached, optional
 
 
 class XPVariantTests(unittest.TestCase):
+    def test_only_the_explicit_optional_path_accepts_the_native_nineteenth_glyph(self):
+        from PIL import Image
+        root=Path(__file__).resolve().parents[1]
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(root/'tests/fixtures/hardcore_nineteen_of43_native_roi.png') as source:
+            frame.paste(source,(1260,930))
+        for tower,limit in ((None,18),('Enforcer',19)):
+            session=SimpleNamespace(driver=Mock(),hardcore_plan=load_hardcore_plan_v2(),hardcore_optional_tower=tower)
+            worker=HardcoreMatchV2(session)
+            self.assertEqual(worker.reader.pixel_count_limit,limit)
+            self.assertEqual(worker.reader.count_from_pixels(frame),19 if tower else None)
     def test_only_pending_c5_upgrade_with_x1_placed_uses_wave30_cash(self):
         plan = load_hardcore_plan_v2()
         for strategy, placed, latest in ((XP_PLAN_ID, True, 30),
@@ -283,6 +294,7 @@ class XPVariantTests(unittest.TestCase):
         self.assertTrue(result['xp_critical_defense_verified'])
         self.assertTrue(result['optional_tower_placed'])
         self.assertEqual(result['displayed_gems'],137)
+        runner.driver.move.assert_called_once_with(1450,500)
         runner.levels['C5']=1
         self.assertFalse(runner.xp_critical_defense_verified())
 

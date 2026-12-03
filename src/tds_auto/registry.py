@@ -38,6 +38,7 @@ class OptionalTowerProfile:
     perk: str | None
     reference_price: int | None
     qualified: bool = False
+    xp_qualified: bool = False
 
 
 _HARDCORE_PROFILE = 'calibrations/wretched_front_hardcore_v2.json'
@@ -138,9 +139,12 @@ def migrate_legacy_strategy(engine_id, profile_name=None):
     return key
 
 
-def resolve_optional_tower(key, revision):
-    """Only native-qualified profiles can authorize an optional placement."""
+def resolve_optional_tower(key, revision, *, require_xp_qualified=False):
+    """Only native-qualified profiles can authorize placement or an XP quota."""
     profile = OPTIONAL_TOWERS.get(key) if isinstance(key, str) else None
-    if profile is None or type(revision) is not int or revision != profile.revision or not profile.qualified:
+    if (profile is None or type(revision) is not int or revision != profile.revision
+            or not profile.qualified):
         raise ValueError('Optional tower profile is unknown, stale, or not yet qualified.')
+    if require_xp_qualified and not profile.xp_qualified:
+        raise ValueError('The exact slot-4 profile is not qualified for the Tower XP objective.')
     return profile

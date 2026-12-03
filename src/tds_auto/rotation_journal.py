@@ -13,6 +13,7 @@ import re
 
 from .registry import ROOT, resolve_optional_tower, resolve_strategy
 from .run_config import RunConfig
+from .inventory_xp import TowerExperience, experience_gain
 
 MAX_RECORD_BYTES = 262_144
 _ID = re.compile(r'[A-Za-z0-9_-]{1,128}\Z', re.ASCII)
@@ -70,7 +71,7 @@ def _copy_object(value):
 
 
 def _preflight_matches(leg, profile, proof):
-    return (proof.get('strategy_key') == leg.strategy_key
+    matched = (proof.get('strategy_key') == leg.strategy_key
             and type(proof.get('strategy_revision')) is int
             and proof['strategy_revision'] == leg.strategy_revision
             and proof.get('map_name') == profile.map_name
@@ -79,6 +80,47 @@ def _preflight_matches(leg, profile, proof):
             and proof.get('loadout_verified') is True
             and proof.get('perk_verified') is True
             and proof.get('profile_verified') is True)
+    if not matched or profile.key != 'hardcore_gems_xp':
+        return matched
+    return (proof.get('optional_tower_key') == leg.optional_tower_key
+            and type(proof.get('optional_tower_revision')) is int
+            and proof['optional_tower_revision'] == leg.optional_tower_revision)
+
+
+def _tower_experience(value):
+    fields = {'tower_name', 'level', 'current', 'threshold'}
+    if type(value) is not dict or set(value) != fields:
+        return None
+    if (not isinstance(value['tower_name'], str) or any(
+            type(value[field]) is not int for field in ('level', 'current', 'threshold'))):
+        return None
+    try:
+        return TowerExperience(**value)
+    except TypeError:
+        return None
+
+
+def _verified_tower_xp(result, proof, tower):
+    """Recompute the named gain; a worker boolean is never journal evidence."""
+    if (result.get('tower_xp_profile_key') != tower.key
+            or type(result.get('tower_xp_profile_revision')) is not int
+            or result['tower_xp_profile_revision'] != tower.revision
+            or proof.get('optional_tower_key') != tower.key
+            or proof.get('optional_tower_revision') != tower.revision
+            or result.get('optional_xp_tower') != tower.name
+            or result.get('optional_tower_placed') is not True
+            or result.get('post_result_state') != 'lobby'
+            or result.get('tower_xp_verified') is not True
+            or type(result.get('tower_xp_gain')) is not int):
+        return None
+    before = _tower_experience(result.get('tower_xp_before'))
+    after = _tower_experience(result.get('tower_xp_after'))
+    if (before is None or after is None
+            or before.tower_name.casefold()!=tower.name.casefold()
+            or after.tower_name.casefold()!=tower.name.casefold()):
+        return None
+    gain = experience_gain(before, after)
+    return gain if gain is not None and gain == result['tower_xp_gain'] else None
 
 
 def _levels_equal(actual, expected):
@@ -130,8 +172,8 @@ def verified_success(leg, result, proof, *, root=ROOT):
                 or proof.get('optional_tower_revision') != tower.revision
                 or result.get('optional_xp_tower') != tower.name):
             return False
-        # No tower-specific XP reader has yet been qualified against native UI.
-        if leg.objective == 'gems_and_tower_xp':
+        if leg.objective == 'gems_and_tower_xp' and (
+                not tower.xp_qualified or _verified_tower_xp(result, proof, tower) is None):
             return False
     if type(result.get('confirmed_actions')) is not int or result['confirmed_actions'] != 75 + int(placed):
         return False

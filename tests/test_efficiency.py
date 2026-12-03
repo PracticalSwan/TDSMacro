@@ -106,6 +106,27 @@ class EfficiencyTests(unittest.TestCase):
         self.assertEqual(len(calls),1)
         self.assertEqual(platform.events,[])
 
+    def test_oserror_keeps_its_traceback_in_the_existing_private_worker_stream(self):
+        import contextlib,io
+        from unittest.mock import Mock
+        platform=FakeOS();playback=Playback.__new__(Playback)
+        playback.speed_activation=None;playback.expected_speed=None
+        playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
+        playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
+        playback.strategy=SimpleNamespace(steps=());playback.output=self.path;playback.full_evidence=False
+        playback.frame=lambda:Image.new('RGB',(1920,991))
+        playback.observer=SimpleNamespace(observe=lambda _:SimpleNamespace(state='match_ready'))
+        playback.camera=SimpleNamespace(bind=lambda _:True,map_point=lambda p:p)
+        playback.hud=SimpleNamespace(read=lambda _:Hud(tower_count=0))
+        playback.recording=SimpleNamespace(flush=lambda:None);playback.notify=Mock()
+        errors=io.StringIO()
+        with patch('tds_auto.run.run_sequence',side_effect=OSError('socket allocation failed')),contextlib.redirect_stderr(errors):
+            result=playback.play()
+        self.assertEqual(result['status'],'stopped');self.assertFalse(result['full_strategy_verified'])
+        self.assertIn('Traceback (most recent call last)',errors.getvalue())
+        self.assertIn('OSError: socket allocation failed',errors.getvalue())
+        self.assertEqual(platform.events,[])
+
     def test_latest_image_limits_disk_writes_but_flushes_the_actual_last_frame(self):
         self.assertIsNotNone(LatestFrame,'bounded diagnostic image writer is missing')
         clock=[0.0];recorder=LatestFrame(self.path/'latest.png',now=lambda:clock[0])

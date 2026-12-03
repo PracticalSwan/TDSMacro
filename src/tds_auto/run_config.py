@@ -64,7 +64,8 @@ class LegConfig:
         if self.strategy_key == 'hardcore_gems_xp':
             if self.objective not in ('gems', 'gems_and_tower_xp'):
                 raise ValueError('Choose the Gem or Gem plus Tower XP objective.')
-            resolve_optional_tower(self.optional_tower_key, self.optional_tower_revision)
+            resolve_optional_tower(self.optional_tower_key, self.optional_tower_revision,
+                                   require_xp_qualified=self.objective == 'gems_and_tower_xp')
         else:
             if self.optional_tower_key is not None or self.optional_tower_revision is not None:
                 raise ValueError('This strategy does not accept an optional tower profile.')
@@ -113,7 +114,8 @@ class RunConfig:
         for leg in self.legs:
             resolve_strategy(leg.strategy_key, leg.strategy_revision, root)
             if leg.strategy_key == 'hardcore_gems_xp':
-                resolve_optional_tower(leg.optional_tower_key, leg.optional_tower_revision)
+                resolve_optional_tower(leg.optional_tower_key, leg.optional_tower_revision,
+                                       require_xp_qualified=leg.objective == 'gems_and_tower_xp')
         return self
 
     @classmethod
@@ -252,7 +254,8 @@ def resolve_worker_profile(config, *, root=ROOT):
         if config.mode == 'rotation' and leg.strategy_key == 'hardcore_gems_xp':
             raise ValueError('Slot-4 rotation requires native qualification of its loadout handoff.')
         if leg.objective == 'gems_and_tower_xp':
-            raise ValueError('Tower XP accounting requires a verified tower-specific reward.')
+            resolve_optional_tower(leg.optional_tower_key, leg.optional_tower_revision,
+                                   require_xp_qualified=True)
     config.validate(root=root)
     leg = config.legs[0]
     return STRATEGY_PROFILES[leg.strategy_key]

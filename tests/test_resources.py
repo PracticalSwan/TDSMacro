@@ -14,6 +14,33 @@ except ImportError:
 
 
 class ResourceTests(unittest.TestCase):
+    def test_local_ocr_reuses_one_thread_loop_across_instances_and_propagates_errors(self):
+        import asyncio,threading
+        from tds_auto import resources
+        loops=[]
+        async def read(_):
+            loops.append(asyncio.get_running_loop())
+            if len(loops)==2:
+                raise OSError('observed OCR failure')
+            return 'exact text'
+        async def lines(_):
+            loops.append(asyncio.get_running_loop())
+            return [('exact text',(1,2,3,4))]
+        first=object.__new__(resources.LocalOCR);first._read=read
+        second=object.__new__(resources.LocalOCR);second._read_lines=lines
+        runtime=threading.local()
+        with patch.object(resources,'_OCR_RUNTIME',runtime,create=True):
+            try:
+                self.assertEqual(first.read(None),'exact text')
+                with self.assertRaisesRegex(OSError,'observed OCR failure'):
+                    first.read(None)
+                self.assertEqual(second.read_lines(None),[('exact text',(1,2,3,4))])
+                self.assertEqual(len(set(loops)),1,'OCR must not allocate an event loop/socketpair for every read.')
+            finally:
+                runner=getattr(runtime,'runner',None)
+                if runner is not None:
+                    runner.close()
+
     def setUp(self):
         self.assertIsNotNone(HudReader, "cash/count/level reader has not been implemented")
 
@@ -172,15 +199,17 @@ class ResourceTests(unittest.TestCase):
         for name in ('hardcore_zero_of43_native_roi.png','hardcore_zero_of43_shadow_roi.png'):
             with Image.open(ROOT/'tests/fixtures'/name) as source:
                 frame.paste(source,(1260,930))
-            self.assertIsNone(reader.count_from_pixels(frame),'The /40 raster must not match /43.')
             self.assertEqual(reader.read(frame).tower_count,0)
+            with patch.object(reader,'count_from_pixels',return_value=None):
+                self.assertEqual(reader.read(frame).tower_count,0)
         with Image.open(ROOT/'tests/fixtures/hardcore_ten_of43_native_roi.png') as source:
             frame.paste(source,(1260,930))
         self.assertEqual(reader.read(frame).tower_count,10)
         broad=ImageOps.invert(frame.crop((1260,930,1415,987)).convert('RGB'))
         original=reader.ocr.read
         for conflict in ('11/43','10/40'):
-            with patch.object(reader.ocr,'read',side_effect=lambda image:
+            with patch.object(reader,'count_from_pixels',return_value=None), \
+                 patch.object(reader.ocr,'read',side_effect=lambda image:
                               conflict if image.size==broad.size and image.tobytes()==broad.tobytes()
                               else original(image)):
                 self.assertIsNone(reader.read(frame).tower_count)
@@ -188,6 +217,23 @@ class ResourceTests(unittest.TestCase):
             self.assertEqual(parse_count(text),value)
         for text in ('44/43','19/41','19/44','19/4','19/4S','19 43','19/43 40'):
             self.assertIsNone(parse_count(text))
+
+    def test_whole_native_43_glyphs_keep_count_limits_and_reject_the_false_fourteen(self):
+        hardcore=HudReader(hardcore=True);golden=HudReader()
+        for count in range(20):
+            frame=Image.new('RGB',(1920,991))
+            with Image.open(ROOT/'assets/ui_2191'/f'count_43_{count}.png') as glyph:
+                frame.paste(glyph,(1274,940))
+            self.assertEqual(hardcore.count_from_pixels(frame),count if count<=18 else None)
+            self.assertEqual(golden.count_from_pixels(frame),count if count<=10 else None)
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/hardcore_twelve_of43_native_roi.png') as source:
+            frame.paste(source,(1260,930))
+        self.assertEqual(hardcore.read(frame).tower_count,12)
+        # The inverted tight OCR says 14 on this native 12/43. When pixel
+        # evidence is unavailable, conflicting full fractions must stay unknown.
+        with patch.object(hardcore,'count_from_pixels',return_value=None):
+            self.assertIsNone(hardcore.read(frame).tower_count)
 
     def test_cash_parser_rejects_guessing_and_ambiguous_values(self):
         for text in ("$I50", "$1.2K", "$-2", "$1,20", "150 600", "", "$10000000"):

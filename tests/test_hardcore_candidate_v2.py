@@ -18,6 +18,25 @@ CALIBRATION = ROOT / "calibrations/wretched_front_hardcore_v2.json"
 
 
 class HardcoreCandidateV2Tests(unittest.TestCase):
+    def test_unexpected_count_preserves_the_exact_failure_frame_without_input(self):
+        from unittest.mock import Mock
+        from tds_auto.hardcore_match import HardcoreMatch
+        from tds_auto.resources import Hud
+        from tds_auto.control import StopRun
+        worker=object.__new__(HardcoreMatch)
+        worker.session=Mock()
+        worker.session.now.return_value=0
+        worker.driver=Mock()
+        frame=object()
+        worker.frame=Mock(return_value=frame)
+        worker.reader=Mock()
+        worker.reader.read.return_value=Hud(cash=1000,tower_count=14,wave=15)
+        worker.opening=False
+        worker.observe_wave=Mock(return_value=True)
+        with self.assertRaisesRegex(StopRun,'Unexpected tower count 14'):
+            worker.read({11,12})
+        worker.session.save_frame.assert_called_once_with(frame,'hardcore_unexpected_count.png')
+        self.assertEqual(worker.driver.method_calls,[])
     @classmethod
     def setUpClass(cls):
         cls.plan = json.loads(PLAN.read_text(encoding="utf-8"))

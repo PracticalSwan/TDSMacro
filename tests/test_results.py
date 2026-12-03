@@ -15,6 +15,17 @@ class ResultTests(unittest.TestCase):
             frame.paste(panel,(625,330))
         return frame
 
+    def test_native_enforcer_receipt_requires_the_complete_map_caption(self):
+        from tds_auto.observer import Observer
+        from tds_auto.resources import LocalOCR
+        from tds_auto.results import HardcoreResult,read_hardcore_result
+        with Image.open(ROOT/'tests/fixtures/hardcore_enforcer_result_map_native.png') as source:
+            frame=source.copy()
+        observer,ocr=Observer(),LocalOCR()
+        self.assertEqual(read_hardcore_result(frame,observer,ocr),HardcoreResult('defeat',30,463,137))
+        frame.paste('black',(1138,472,1190,507))
+        self.assertIsNone(read_hardcore_result(frame,observer,ocr))
+
     def test_native_obscured_triumph_requires_control_and_receipt_metadata(self):
         from tds_auto.results import GameResult
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+import traceback
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
@@ -353,6 +354,9 @@ class Playback:
             diagnostic_error=finished.diagnostic_error
             diagnostic_error_kind=finished.diagnostic_error_kind
         except (RuntimeError,ValueError,OSError) as exc:
+            if isinstance(exc,OSError):
+                # The engine already directs this stream to its private run log.
+                traceback.print_exc()
             result={'status':'stopped','reason':str(exc),'stop_kind':getattr(exc,'kind','failure'),'full_strategy_verified':False}
         finally:
             self.driver.before_click=old_gate

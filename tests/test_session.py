@@ -1512,7 +1512,7 @@ class SessionTests(unittest.TestCase):
              patch.object(self.session.navigator,'search_tower',side_effect=search), \
              patch.object(self.session.navigator,'verify_regular_crook_boss',
                           side_effect=StopRun('Perk is unreadable.',kind='setup')) as perk, \
-             patch('tds_auto.session.read_selected_tower',side_effect=lambda _: (selected[-1],'unequip')), \
+             patch('tds_auto.session.read_selected_tower',side_effect=lambda _,ocr=None: (selected[-1],'unequip')), \
              patch.object(self.session,'enter_survival_menu') as play:
             with self.assertRaisesRegex(StopRun,'Perk is unreadable'):
                 self.session.preflight_hardcore()

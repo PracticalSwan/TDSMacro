@@ -2,6 +2,10 @@
 
 ## v1.0 integration in progress
 
+- Add exact profile-bound XP-objective configuration, strict journal recomputation, separate Gem/XP success budgets and conditional GUI selection/counters. Preserve the existing `qualified` interface; unqualified profiles and implicit XP CLI selection stay rejected before input. Native admission remains gated. Extend the existing inventory toolbar references from the fresh native layout while retaining every independent anchor.
+- Reuse one OCR asyncio runner per owning thread instead of allocating Windows event-loop sockets for every crop; preserve OSError propagation and its traceback in the existing private worker log (BUG-053). Clear Hardcore result tooltips once before the existing two-read receipt confirmation and extend the native whole-map-caption reference bank without OCR aliases.
+- Collect two matching named inventory XP snapshots around a qualifying optional-tower run, preserve the durable Gem receipt on cancellation, and report actual XP gain separately from placement. Native Enforcer qualification verified 106 XP; production profile/XP-objective gates remain pending integration acceptance.
+- Reuse immutable native `/43` glyph masks and batch the unchanged Dice count scores; retain score, margin and branch count limits. Verify both the disabled Crook label and perk glyph inside its control border, excluding scene pixels in the outside corners.
 - Accept the complete native `/43` tower capacity alongside `/40`, preserving numerator bounds and complete-fraction consensus without adding OCR views (BUG-051).
 - Add a named inventory XP snapshot reader and bounded same-level/single-rollover gain calculation. XP quota accounting remains disabled until native reward and worker integration pass.
 

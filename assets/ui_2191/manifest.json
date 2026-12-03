@@ -15,7 +15,8 @@
           800
         ],
         "alternatives": [
-          "lobby_play_normal.png"
+          "lobby_play_normal.png",
+          "lobby_play_dec3.png"
         ]
       },
       {
@@ -468,6 +469,9 @@
           88,
           1103,
           116
+        ],
+        "alternatives": [
+          "inventory_cosmetics_caption_dec3.png"
         ]
       },
       {
@@ -477,6 +481,9 @@
           88,
           1006,
           116
+        ],
+        "alternatives": [
+          "inventory_items_caption_dec3.png"
         ]
       }
     ],
@@ -497,6 +504,9 @@
           88,
           1103,
           116
+        ],
+        "alternatives": [
+          "inventory_cosmetics_caption_dec3.png"
         ]
       },
       {
@@ -506,6 +516,9 @@
           88,
           1006,
           116
+        ],
+        "alternatives": [
+          "inventory_items_caption_dec3.png"
         ]
       }
     ]

@@ -46,13 +46,17 @@ CROOK_GOLDEN_CARD=(865,402,1005,466)
 CROOK_SKINS_BUTTON=(1310,650,1440,755)
 CROOK_SKINS_RETURN=(595,818,760,883)
 CROOK_GOLDEN_CONTROL=(1093,505,1210,545)
+_CROOK_GOLDEN_CONTROL_INTERIOR=(2,4,114,38)
 
 
 @lru_cache(maxsize=1)
 def _crook_disabled_control():
-    path=Path(__file__).resolve().parents[2]/'assets/ui_2191/crook_golden_disabled.png'
-    with Image.open(path) as image:
-        return np.asarray(image.convert('RGB'))
+    directory=Path(__file__).resolve().parents[2]/'assets/ui_2191'
+    controls=[]
+    for name in ('crook_golden_disabled.png','crook_golden_disabled_relaunch.png'):
+        with Image.open(directory/name) as image:
+            controls.append(np.asarray(image.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L')))
+    return tuple(controls)
 
 
 def crook_golden_disabled(frame):
@@ -64,8 +68,17 @@ def crook_golden_disabled(frame):
     """
     if frame.size!=(1920,991):
         return False
-    actual=np.asarray(frame.crop(CROOK_GOLDEN_CONTROL).convert('RGB'))
-    return bool(cv2.matchTemplate(actual,_crook_disabled_control(),cv2.TM_SQDIFF_NORMED)[0,0]<=.03)
+    control=frame.crop(CROOK_GOLDEN_CONTROL)
+    pixels=np.asarray(control.convert('RGB'))
+    # The native off fill is translucent over the animated model. Require its
+    # dark state separately from the complete high-agreement control glyphs.
+    if float((pixels.max(axis=2)<120).mean())<.6:
+        return False
+    # Rounded outside corners expose moving terrain. Keep both complete label
+    # and perk glyph inside the control, with the original agreement threshold.
+    actual=np.asarray(control.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L'))
+    return any(cv2.matchTemplate(actual,reference,cv2.TM_CCOEFF_NORMED)[0,0]>=.97
+               for reference in _crook_disabled_control())
 
 
 def _inventory_list_open(frame):
