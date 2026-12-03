@@ -1,5 +1,10 @@
 # Current project status - December 3, 2026 (Asia/Bangkok)
 
+## December 4 06:07 ICT - exact candidate maintenance follow-up
+
+Exact d39fa90 Windows CI 47222991473 passed 905 tests / 53 suites and frozen build. A local frozen build from the matching tree passed self-check and 149 UI asset hashes, 1,368-file privacy/retired scan; installed EXE SHA-256 a3d7c342ef83248c5a0b034caa244c8557d0c977684e02844250fd083d0c558a. Prior 04f67010... rollback and shortcut retained. GUI worker 19140 started continuous Golden with recovery on, tickets off, then stopped before purchases at new native 0/46; one guarded relaunch reached lobby and second preparation was cancelled through session control. BUG-066 and BUG-067 fix native zero-capacity and hotbar failures in source, 118 focused checks pass. Fresh candidate native acceptance pending; no public release.
+
+
 ## December 4 05:58 ICT - maintenance audit
 
 Previous evening installed preview session stopped through user control after 15 independently reconciled victories / 6,750 Coins, 25 started matches, ten uncredited count stops and 13 recoveries. Current supported foreground lobby 1920x991 / 120 DPI was verified after two fresh Scout/UNEQUIP and enabled perk reads. The saved Golden preset was already Equipped; no preset or equipment action was sent. The experimental ordered vacancy proof stopped on a stale selected identity before any sentinel change (OBS-065); automatic switching remains gated.

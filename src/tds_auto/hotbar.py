@@ -38,19 +38,28 @@ def read_hotbar(frame,slot=1):
             # Check two bounded alternatives and reject any conflicting quote.
             tight = frame.crop((733, 947, 790, 973)).convert('RGB')
             inverted = ocr.read(ImageOps.invert(tight))
-            for box in ((730, 944, 788, 974), (730, 946, 788, 973), (729, 945, 789, 974)):
-                full_height = ocr.read(frame.crop(box))
-                if full_height.startswith('$') and parse_cash(full_height) is not None:
-                    break
-            if full_height == inverted and full_height.startswith('$'):
-                quote = parse_cash(full_height)
-                if quote is not None and all(value in (None, quote) for value in parsed):
-                    price = quote
-                elif (quote is not None and values[1] == full_height
-                      and price_ink.crop((55, 0, crop.width, crop.height)).getbbox() is None):
-                    # Every green price glyph is inside both tight reads.
-                    # A wider-only disagreement can include the gold border.
-                    price = quote
+            # The existing complete green mask and independently bounded
+            # inverse can already agree. Do not require another color crop
+            # when neither clips green digits and no valid quote conflicts.
+            quote = parse_cash(inverted) if inverted.startswith('$') else None
+            if (quote is not None and values[1] == inverted
+                    and all(value in (None, quote) for value in parsed)
+                    and price_ink.crop((55, 0, crop.width, crop.height)).getbbox() is None):
+                price = quote
+            else:
+                for box in ((730, 944, 788, 974), (730, 946, 788, 973), (729, 945, 789, 974)):
+                    full_height = ocr.read(frame.crop(box))
+                    if full_height.startswith('$') and parse_cash(full_height) is not None:
+                        break
+                if full_height == inverted and full_height.startswith('$'):
+                    quote = parse_cash(full_height)
+                    if quote is not None and all(value in (None, quote) for value in parsed):
+                        price = quote
+                    elif (quote is not None and values[1] == full_height
+                          and price_ink.crop((55, 0, crop.width, crop.height)).getbbox() is None):
+                        # Every green price glyph is inside both tight reads.
+                        # A wider-only disagreement can include the gold border.
+                        price = quote
         # Price lettering is bright green; dim terrain through transparent empty
         # slots is not an equipped tower. Keep the extra-price rejection.
         empty = all(

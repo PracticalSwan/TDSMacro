@@ -1,5 +1,16 @@
 # Bugs found — active TDS Macro defect register
 
+## December 4 ICT - fresh installed candidate follow-up
+
+### BUG-066 - native Golden Ready capacity 46 was not admitted
+
+Installed d39fa90 session app_20261204_060215_218682 passed inventory, Easy/Solo and Dead Ahead voting, but stopped at camera setup before purchases. Saved attempt_001/latest.png shows $750 and exact 0/46. Old count parser allowed only native 40/43; the pending Codex work separately adds 44. Add explicitly observed 46 and one complete native zero glyph, reuse existing non-40 consensus for supported capacities; no arbitrary denominator or weaker numerator/zero guard. Red/green regression verifies native pixel and OCR count zero plus erased numeral/suffix, unsupported capacities and overflow rejection. One automatic relaunch reached a verified lobby; the second pre-purchase attempt was stopped through session control for maintenance. No credit or paid input.
+
+### BUG-067 - exact green-mask and tight inverse Scout quote not reused
+
+Archived evening attempt_008/latest.png reproduces the post-camera hotbar refusal: normal blank, green-mask $250, wide inverse $250), tight inverse $250, all full-height alternatives malformed/blank, slots 2-5 zero green quote pixels. Reuse the existing exact mask and independently bounded inverse if all complete quotes agree and no green pixels extend beyond the tight read. This skips up to three unnecessary fallback OCR calls on the reproduced frame and preserves existing conflict/extra-slot guards. Native positive and extra-slot negative, existing truncated-digit negative, and resource/hotbar/run/efficiency/Hardcore batch pass: 118 tests. The archived inventory-entry timeout ended on a lobby frame, so no new inventory recognizer is justified. Both source corrections are separate from Codex's dirty 44 and proof implementation.
+
+
 ## December 4 ICT - Golden continuity maintenance
 
 ### BUG-064 - Golden count consensus misses native /43 polarity and clipped slash

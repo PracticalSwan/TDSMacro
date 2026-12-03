@@ -330,6 +330,22 @@ class ResourceTests(unittest.TestCase):
         frame.paste('black',(1301,930,1415,987))
         self.assertIsNone(reader.read(frame).tower_count)
 
+    def test_native_golden_zero46_requires_complete_fraction(self):
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/golden_zero_of46_native_roi.png') as crop:
+            frame.paste(crop,(1260,930))
+        for reader in (HudReader(),HudReader(hardcore=True)):
+            self.assertEqual(reader.count_from_pixels(frame),0)
+            self.assertEqual(reader.read(frame).tower_count,0)
+            for box in ((1274,940,1289,974),(1300,940,1370,974)):
+                missing=frame.copy();missing.paste('black',box)
+                self.assertIsNone(reader.count_from_pixels(missing))
+                self.assertIsNone(reader.read(missing).tower_count)
+        self.assertEqual(parse_count('0/46'),0)
+        self.assertEqual(parse_count('46/46'),46)
+        for text in ('47/46','0/45','0/47','O/46','0 46'):
+            self.assertIsNone(parse_count(text))
+
     def test_golden_saved_count_failures_require_distinct_complete_bounds(self):
         for attempt, count in ((4,4),(5,3),(6,7),(11,7),(13,7)):
             frame=Image.new('RGB',(1920,991))

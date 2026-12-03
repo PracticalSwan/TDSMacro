@@ -2,6 +2,9 @@
 
 ## v1.0 integration in progress
 
+- Support the native observed /46 count capacity with complete zero-glyph evidence and existing strict non-40 consensus (BUG-066). Reuse the exact green-mask and tight inverse Scout price when complete and nonconflicting, skipping redundant fallback reads (BUG-067).
+
+
 - Resolve native Golden /43 count refusals with bounded existing crop/polarity consensus only when the normal path is unresolved (BUG-064). Two distinct exact bounds required; conflicts, partial suffix and one-bound-only evidence reject.
 
 

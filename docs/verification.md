@@ -1,5 +1,10 @@
 # Verification
 
+## December 4 06:07 ICT - candidate build and native regressions
+
+Exact d39fa90 hosted CI [47222991473](https://github.com/PracticalSwan/TDSMacro/actions/runs/47222991473): 905 tests / 53 suites, successful build. Separate local frozen self-check: 50 Golden actions, 21 observer states, 14 Hardcore phases, English Play Again, Tcl 8.6.15, both pinned hashes; 149/149 UI assets and 1,368 files, zero private/retired paths. Local installed SHA a3d7c342ef83248c5a0b034caa244c8557d0c977684e02844250fd083d0c558a. One GUI-owned continuous worker 19140, auto recovery on, tickets off. Native 0/46 stop (BUG-066), no purchases, one successful guarded relaunch and safe pre-purchase stop. Archived hotbar refusal BUG-067 reproduced independently; both native regressions red then green, 118 tests / 10.338s OK. No new release or native victory claimed for this correction.
+
+
 ## December 4 05:58 ICT - archived Golden count and preset readback
 
 The evening preview ledger independently reconciles 15 victories, each with 450 Coins, 50/50, ten L4, 40 E and speed 1x. Ten uncredited count stops remain unchanged; 13 cumulative recovery events. Native saved frame review on nine retained images: four resolve in current source; five (004/0002,005/0002,006/0001,011/0002,013/0002) remain unknown before BUG-064. Exact normal/inverted bound reads establish 4,3,7,7,7 over 43; five red assertions, then green with missing-suffix and distinct-bound/conflict checks. Isolated maintenance regression command PYTHONPATH=src;tests, unittest test_resources test_run test_efficiency test_hardcore_candidate_v2: 110 tests / 8.022s, OK, exit 0. No new native match yet; full hosted build is separate.

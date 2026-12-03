@@ -27,6 +27,16 @@ class HotbarTests(unittest.TestCase):
                     frame.paste(price, (833, 947))
                 self.assertFalse(read_hotbar(frame).valid)
 
+    def test_native_dec4_quote_agrees_in_existing_mask_and_tight_inverse(self):
+        from tds_auto.hotbar import Hotbar, read_hotbar
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/golden_hotbar_border_dec4_native_roi.png') as crop:
+            frame.paste(crop,(729,944))
+        self.assertEqual(read_hotbar(frame),Hotbar(True,250))
+        with Image.open(ROOT/'assets/ui_2191/hotbar_price_1.png') as price:
+            frame.paste(price,(833,947))
+        self.assertFalse(read_hotbar(frame).valid)
+
     def test_tight_quote_cannot_discard_a_price_digit_in_the_wide_crop(self):
         from unittest.mock import Mock, patch
         from tds_auto.hotbar import Hotbar, read_hotbar
