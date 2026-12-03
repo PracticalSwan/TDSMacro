@@ -771,6 +771,28 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(len(posts),1)
         self.assertEqual(launched,[])
 
+    def test_blank_leave_transition_resets_home_consensus_before_two_fresh_reads(self):
+        recovery=self.module();control=SessionControl(self.path)
+        from tds_auto.phase1 import BlankCapture
+        frame=Image.new('RGB',(1920,991))
+        with patch.object(recovery,'capture',side_effect=[frame,BlankCapture('transition'),frame,frame]) as shots, \
+             patch.object(recovery,'roblox_home',return_value=True) as home:
+            self.assertEqual(recovery.await_disconnect_transition(self.platform.window,control,self.platform,
+                locate=lambda:self.platform.window,exists=lambda window:True,
+                deadline=self.platform.now()+30),'home')
+        self.assertEqual((shots.call_count,home.call_count),(4,3))
+
+    def test_persistently_blank_leave_transition_times_out_without_input(self):
+        recovery=self.module();control=SessionControl(self.path)
+        from tds_auto.phase1 import BlankCapture
+        with patch.object(recovery,'capture',side_effect=BlankCapture('transition')):
+            with self.assertRaisesRegex(StopRun,'verified Home'):
+                recovery.await_disconnect_transition(self.platform.window,control,self.platform,
+                    locate=lambda:self.platform.window,exists=lambda window:True,
+                    deadline=self.platform.now()+30)
+        self.assertLessEqual(self.platform.now(),5.2)
+        self.assertEqual(self.platform.events,[])
+
     def test_exact_close_prompt_after_leave_uses_close_only_confirmation(self):
         recovery=self.module();posts=[];confirms=[];launched=[];running=[True]
         with patch.object(recovery,'capture',return_value=Image.new('RGB',(1920,991))), \

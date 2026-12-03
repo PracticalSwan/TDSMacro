@@ -9,7 +9,7 @@ from pathlib import Path
 from datetime import datetime,timezone
 
 from .control import GuardedInput,StopRun
-from .phase1 import locate_roblox,capture,USER
+from .phase1 import locate_roblox,capture,USER,BlankCapture
 from .observer import Observer
 from .registry import STRATEGY_PROFILES
 from .session import Session,SessionControl
@@ -287,6 +287,13 @@ def await_disconnect_transition(window,control,platform,*,locate,exists,deadline
             if current!=window:
                 raise StopRun('Roblox changed after disconnect Leave; no further close or relaunch.',kind='window_changed')
             try:frame=capture(window)
+            except BlankCapture:
+                # Leave can briefly expose a uniform transition before Home.
+                # Spend only the existing five-second observation budget; no
+                # input is permitted until two fresh exact Home frames agree.
+                stable_home=0
+                wait(control,platform,.15)
+                continue
             except StopRun:raise
             except (RuntimeError,OSError) as exc:
                 raise StopRun('Could not verify Roblox after disconnect Leave; no further close or relaunch.',kind='setup') from exc

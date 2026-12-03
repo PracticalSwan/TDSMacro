@@ -2,6 +2,7 @@
 
 ## v1.0 integration in progress
 
+- Keep observing a transient blank after verified disconnect Leave within the existing Home deadline, resetting Home consensus and permitting no input until two fresh exact Home frames agree (BUG-062).
 - Recognize the exact observed migration-failure Error 267 Leave-only dialog through the existing guarded DataStore recovery, preserving generic moderation rejection, one-click handling and bounded official relaunch.
 - Consolidate Golden /43 count recovery (BUG-061): reuse existing broad and bounded complete-fraction reads even when both first views are unreadable; native 2/43 and 7/43 regressions retain conflict and missing-suffix rejection. No new normal-path OCR.
 - Integrate isolated Golden continuity corrections: current Easy/Solo and VIP captions, enabled Golden-control variants, exact name/action in modern inventory shell, native nine-count glyph and bounded wave-15 consensus. Dashboard continuity requires credited victory and later confirmed gameplay; no inferred credit.

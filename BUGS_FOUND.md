@@ -1,5 +1,9 @@
 # Bugs found — active TDS Macro defect register
 
+## BUG-062 — transient blank after verified disconnect Leave aborts Home observation
+
+**Focused correction tested; native recurrence pending.** At the resumed lobby boundary, natural idle Error 278 was positively recognized and Leave was sent once. The first post-Leave capture was uniformly blank, causing an immediate safe stop; a later passive capture of the same foreground client positively verified Home. Treat only `BlankCapture` as an unconfirmed transition inside the existing five-second Home observation budget, resetting consecutive Home evidence and rechecking cancellation, identity and foreground before each capture. Persistent blank, changed client, lost foreground and other errors still stop; no input or extra deadline is added. Two new cases failed before the correction, then all 76 recovery tests passed in 8.869 seconds. Independent focused review found no material issue. The initial failed run and its one Leave are preserved; the subsequent reset starts from verified Home and never repeats Leave.
+
 ## December 3 ICT — exact migration Error 267 recovery
 
 **Native reset verified; consolidated batch passes.** An ordinary result-to-lobby return produced the observed Leave-only Error 267 reason `Failed to migrate data`. The existing DataStore recognizer now accepts that literal reason alongside its original literal load-failure reason, while retaining all six lines, exact error code, modal colors, centered sole Leave control and one-click recovery. Generic moderation, changed code, Reconnect and missing text reject. Native run `v1_migration_guarded_reset_20261203_163040` verified Leave → Home → ordinary close → process exit → official launch → supported lobby. No new fallback, OCR pass, retry budget or focus exception. All 389 consolidated affected checks pass; this correction does not replace BUG-061 below.

@@ -2,6 +2,8 @@
 
 ## December 3 21:50 ICT — resumed v1.0 acceptance
 
+Checkpoint `82c5a79` is pushed. Exact hosted Windows CI [47134604613](https://github.com/PracticalSwan/TDSMacro/actions/runs/47134604613) passed **898 tests / 53 suites** and the frozen build. Its artifact is separately staged; no installation changed. A later native idle-disconnect reset exposed the brief post-Leave blank described by BUG-062. That small correction passes 76 recovery tests and independent review, but is newer than this hosted artifact and its native recurrence remains unobserved.
+
 The latest owner goal is active from `d63461a` plus the consolidated working tree. The evening GUI worker has exited with `user_stop`; no macro input owner remained at inspection. Its final status reports 15 victories and 6,750 Coins, but only the earlier four victories were independently reconciled in the audit below. A passive native read confirmed the supported foreground lobby. The installed evening preview and rollback are preserved; no new installation or release is claimed.
 
 The consolidated resources, loadout, navigation, observer, app, recovery and session batch passes **389 tests in 105.228 seconds**. An initial invocation lacked the test-helper import path and failed to load three modules; the corrected invocation passes without a product change. Focused independent review found no material integration issue. Exact `d63461a` hosted Windows CI passed 887 tests in 53 suites and built the frozen app; its separately staged package passed self-check and all 140 source UI asset hashes. The working tree is newer and requires its own hosted check before promotion.
