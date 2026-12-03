@@ -177,7 +177,8 @@ class XPVariantTests(unittest.TestCase):
         panel.strategy_warning=Mock()
         panel.controller=Mock()
         panel.live_strategy=Mock()
-        for variant,expected in ((XP_PLAN_ID,'slot-4 tower selection'),(PLAN_ID,'Slots 4')):
+        panel.slot4=Mock();panel.slot4.get.return_value=''
+        for variant,expected in ((XP_PLAN_ID,'qualified slot-4 tower'),(PLAN_ID,'Slots 4')):
             panel.strategy.get.return_value=next(k for k,v in STRATEGIES.items() if v==variant)
             panel._strategy_changed()
             summary=panel.loadout_summary.set.call_args.args[0]
@@ -250,6 +251,10 @@ class XPVariantTests(unittest.TestCase):
                 from tds_auto.session import SessionControl
                 session.control=SessionControl(session.output)
                 session.strategy_id=XP_PLAN_ID
+                from tds_auto.registry import OPTIONAL_TOWERS,STRATEGY_PROFILES
+                session.optional_tower_profile=OPTIONAL_TOWERS['enforcer']
+                session.strategy_profile=STRATEGY_PROFILES['hardcore_gems_xp']
+                session.profile_path=Path(__file__).resolve().parents[1]/session.strategy_profile.profile_path
                 session.totals={'attempts':0,'matches_completed':0,'wins':0,'coins_total':0}
                 session.hardcore_plan=SimpleNamespace(finish_wave=30,map_name='Wretched Front')
                 session.preflight_hardcore=Mock()
@@ -258,8 +263,8 @@ class XPVariantTests(unittest.TestCase):
                 session.verify_hardcore_hotbar=Mock()
                 session.status=Mock()
                 session.transition=Mock()
-                result={'status':'result_verified','displayed_gems':137,'confirmed_actions':76 if placed else 75,
-                        'optional_tower_placed':placed,'result_wave':30}
+                from test_tower_xp_session import receipt
+                result=receipt(placed)
                 with patch('tds_auto.hardcore_match.HardcoreMatchV2') as runner:
                     runner.return_value.run.return_value=result
                     summary=session.play_hardcore_v2(1,continuous=False)

@@ -22,10 +22,10 @@ class PlacementObjectiveTests(unittest.TestCase):
         self.assertTrue(current.rotation_loadout_changed(rotation('operator')))
         self.assertTrue(current.rotation_loadout_changed(rotation('enforcer',revision=2)))
 
-    def test_only_native_qualified_enforcer_is_admitted_without_numeric_xp_flags(self):
+    def test_only_native_qualified_profiles_are_admitted_without_numeric_xp_flags(self):
         for key,tower in registry.OPTIONAL_TOWERS.items():
             with self.subTest(key=key):
-                self.assertEqual(tower.qualified,key=='enforcer')
+                self.assertEqual(tower.qualified,key in {'enforcer','operator'})
                 self.assertFalse(tower.xp_qualified)
 
     def test_worker_digest_rejection_precedes_native_hooks(self):

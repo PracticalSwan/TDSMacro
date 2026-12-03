@@ -103,9 +103,9 @@ class PlacementSessionTests(unittest.TestCase):
         self.assertFalse(s.verified_optional_placement(full))
 
     def test_unqualified_profile_never_increments_the_production_placement_quota(self):
-        s=self.prepare_loop();s.optional_tower_profile=OPTIONAL_TOWERS['operator']
+        s=self.prepare_loop();s.optional_tower_profile=OPTIONAL_TOWERS['kingpin']
         with patch('tds_auto.hardcore_match.HardcoreMatchV2') as runner:
-            runner.return_value.run.return_value=receipt(optional_xp_tower='Operator')
+            runner.return_value.run.return_value=receipt(optional_xp_tower='Kingpin')
             summary=s.play_hardcore_v2(1)
         self.assertEqual(summary['xp_placement_cycles'],0);self.assertEqual(summary['gem_cycles'],1)
         self.assertEqual(summary['status'],'stopped')
