@@ -169,7 +169,7 @@ class LoadoutTests(unittest.TestCase):
         with Image.open(ROOT/'tests/fixtures/inventory_scout_hover_equip_native.png') as source:
             frame=source.copy()
         with patch('tds_auto.loadout._inventory_list_open',return_value=True):
-            self.assertEqual(inventory_action_point(frame,'equip'),(1256,686))
+            self.assertEqual(inventory_action_point(frame,'equip'),(1254,685))
             self.assertEqual(read_selected_tower(frame),('scout','equip'))
             ImageDraw.Draw(frame).rectangle((1195,643,1334,727),fill='black')
             self.assertIsNone(read_selected_tower(frame))
@@ -309,7 +309,7 @@ class LoadoutTests(unittest.TestCase):
             frame=image.copy()
         with patch('tds_auto.loadout.Observer') as observer:
             observer.return_value.observe.return_value.state='inventory_list'
-            self.assertEqual(inventory_action_point(frame,'unequip'),(1256,705))
+            self.assertEqual(inventory_action_point(frame,'unequip'),(1256,707))
             self.assertIsNone(inventory_action_point(frame,'equip'))
             self.assertIsNone(inventory_action_point(frame,'invalid'))
 
@@ -324,6 +324,21 @@ class LoadoutTests(unittest.TestCase):
                 def read_lines(self,image):
                     return [('UNEQUIP',(206,134,267,150))]
             self.assertIsNone(inventory_equip_point(frame,OCR()))
+
+    def test_native_boomerang_unequip_avoids_adjacent_description_ocr(self):
+        from tds_auto.loadout import inventory_action_point
+        with patch('tds_auto.loadout.Observer') as observer:
+            observer.return_value.observe.return_value.state='inventory_list'
+            for name,action,point in (('boomerang_unequip_button_dec3.png','unequip',(1256,730)),
+                                      ('scout_equip_button_dec3.png','equip',(1257,686))):
+                with self.subTest(name=name):
+                    frame=Image.new('RGB',(1920,991))
+                    with Image.open(ROOT/'tests/fixtures'/name) as button:
+                        frame.paste(button,(1190,645))
+                    self.assertEqual(inventory_action_point(frame,action),point)
+                    self.assertIsNone(inventory_action_point(frame,'equip' if action=='unequip' else 'unequip'))
+                    frame.paste('black',(1190,645,1322,765))
+                    self.assertIsNone(inventory_action_point(frame,action))
 
     def test_explicit_empty_slot_caption_is_not_mistaken_for_a_tower(self):
         from tds_auto.loadout import _slot_occupied,INVENTORY_SLOTS

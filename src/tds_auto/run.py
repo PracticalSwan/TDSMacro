@@ -266,7 +266,6 @@ class Playback:
             if speed_scale!=1:
                 raise StopRun('Ticket activation requires a fresh verified 1x match.')
             self.expected_speed=1
-        speed_pending=self.speed_activation is not None
         self.save_evidence(initial,'initial.png')
         def hover_selection(point):
             frame=self.frame()
@@ -288,13 +287,12 @@ class Playback:
                          'count':current.count,'levels':current.levels,'wave':getattr(self,'last_wave',None),
                          'speed_scale':speed_scale})
         def before(step,current):
-            nonlocal speed_pending,speed_scale,started
+            nonlocal started
             self.pause(self.read)
             self.preview_point=self.camera.map_point(step.args[:2]) if step.operation=='SpawnTower' else None
-            activation_due=speed_pending and current.next_step>=32
             # Once Ready has been positively left, each action already owns a
             # fresh full resource/camera check. Do not duplicate it here.
-            if started and not activation_due:
+            if started:
                 return
             shot=runner.checked()
             if shot.state=='in_match':
@@ -319,18 +317,6 @@ class Playback:
                     raise StopRun('Active-match HUD not confirmed after Ready.')
                 started=True
                 runner.require_active_match=True
-                if not activation_due:
-                    return
-                shot=runner.checked()
-            # Early native 2x completed the match before the guarded 50-action
-            # sequence. Establish the eight level-3 core Scouts first.
-            if activation_due and shot.state=='in_match' and shot.hud.wave is not None:
-                speed_pending=False
-                speed_scale=self.speed_activation(self)
-                if speed_scale not in (1,2):
-                    raise StopRun('Ticket activation did not confirm a supported Golden speed.')
-                self.expected_speed=speed_scale
-                self.check_speed(self.frame())
         save(progress)
         diagnostic_error=None;diagnostic_error_kind=None
         try:
@@ -339,8 +325,21 @@ class Playback:
                 if not 0<result_timeout<=1200:
                     raise StopRun('Invalid result deadline.')
                 park_frame=self.frame()
-                if self.finish_if_result(park_frame)=='in_match' and self.camera.check(park_frame):
+                park_state=self.finish_if_result(park_frame)
+                if park_state=='in_match' and self.camera.check(park_frame):
+                    if self.speed_activation is not None:
+                        # Earlier activation won before all fifty guarded
+                        # actions. Spend only in the completed strategy wait.
+                        if read_golden_speed(park_frame)!=1:
+                            raise StopRun('Ticket activation requires a verified normal speed after all actions.')
+                        speed_scale=self.speed_activation(self)
+                        if speed_scale not in (1,2):
+                            raise StopRun('Ticket activation did not confirm a supported Golden speed.')
+                        self.expected_speed=speed_scale
+                        self.check_speed(self.frame())
                     self.driver.move(1450,500)
+                elif self.speed_activation is not None:
+                    raise StopRun('Ticket activation requires a fresh verified in-match camera.')
                 deadline=time.monotonic()+result_timeout
                 while time.monotonic()<deadline:
                     self.pause(self.read)

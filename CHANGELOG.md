@@ -2,6 +2,8 @@
 
 ## v1.0 integration in progress
 
+- Defer optional Golden ticket activation until the complete 50-action sequence reaches its result wait; a fresh in-match 1×/camera check is required and an already-visible result prevents spending. GUI ticket use remains gated on native acceptance.
+- Narrow the existing inventory action OCR column to avoid adjacent Boomerang prose while preserving the higher Scout and lower Kingpin controls, exact captions and one-input postconditions (BUG-063).
 - Keep observing a transient blank after verified disconnect Leave within the existing Home deadline, resetting Home consensus and permitting no input until two fresh exact Home frames agree (BUG-062).
 - Recognize the exact observed migration-failure Error 267 Leave-only dialog through the existing guarded DataStore recovery, preserving generic moderation rejection, one-click handling and bounded official relaunch.
 - Consolidate Golden /43 count recovery (BUG-061): reuse existing broad and bounded complete-fraction reads even when both first views are unreadable; native 2/43 and 7/43 regressions retain conflict and missing-suffix rejection. No new normal-path OCR.

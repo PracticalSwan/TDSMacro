@@ -301,7 +301,10 @@ def inventory_action_point(frame,action,ocr=None):
     """Find the exact EQUIP or UNEQUIP text on the selected panel only."""
     if action not in {'equip','unequip'} or not _inventory_list_open(frame):
         return None
-    area=(1020,590,1420,790)
+    # Keep the standard action lettering separate from the adjacent tower
+    # description. The broad panel can turn UNEQUIP into prose-like uNEQUlP.
+    # This replaces the same single OCR read; Kingpin retains its lower bound.
+    area=(1190,645,1322,765)
     reader=ocr or LocalOCR()
     words=reader.read_lines(frame.crop(area))
     positions=[]

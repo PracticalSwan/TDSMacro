@@ -26,7 +26,7 @@ class EfficiencyTests(unittest.TestCase):
         directory=tempfile.TemporaryDirectory();self.addCleanup(directory.cleanup)
         self.path=Path(directory.name)
 
-    def test_speed_activation_waits_for_core_defense_then_runs_once_in_the_active_match(self):
+    def test_partial_strategy_never_activates_a_ticket_or_adds_action_observations(self):
         platform=FakeOS();playback=Playback.__new__(Playback)
         playback.expected_speed=None
         playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
@@ -54,14 +54,14 @@ class EfficiencyTests(unittest.TestCase):
             core=Progress(32,8,{tower:3 for tower in range(1,9)})
             before(strategy.steps[0],core)
             before(strategy.steps[0],core)
-            self.assertEqual(len(observations),1,'Activation requires a fresh full observation once.')
+            self.assertEqual(observations,[],'Ticket preparation adds no intermediate action reads.')
 
         with patch('tds_auto.run.run_sequence',side_effect=sequence), \
                 patch('tds_auto.run.read_normal_speed',return_value=True), \
                 patch('tds_auto.run.read_golden_speed',return_value=2):
             result=playback.play(start_waves=True)
-        self.assertEqual(calls,[playback])
-        self.assertEqual((playback.expected_speed,result['speed_scale']),(2,2))
+        self.assertEqual(calls,[])
+        self.assertEqual((playback.expected_speed,result['speed_scale']),(1,1))
         self.assertEqual(platform.events,[])
 
     def test_one_frame_is_classified_once_and_still_returns_its_live_state(self):

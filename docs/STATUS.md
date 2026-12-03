@@ -1,5 +1,13 @@
 # Current project status - December 3, 2026 (Asia/Bangkok)
 
+## December 3 22:46 ICT — positive loadout construction and saved test presets
+
+Exact `8c90249` Windows CI [47136076629](https://github.com/PracticalSwan/TDSMacro/actions/runs/47136076629) passed **900 tests / 53 suites** and the frozen build. The separately staged app passed frozen self-check; the installed evening preview and rollback are unchanged. The official reset reached supported geometry but remained background until the owner's foreground return, which was then verified natively. No repeated or synthetic activation was used.
+
+Native indexed readback established all five named towers, then verified removal of the trailing Juggernaut and Operator with the remaining Boomerang / regular Crook Boss / Farm unchanged. This positively proved slots 4 and 5 empty. Continuing the recorded reverse removals proved all five empty; one Scout Equip and a different-identity-to-slot-1 selection verified Golden Scout-only with the enabled perk. The two authorized new presets are now saved as exact lowercase `hardcore gems` and `golden scout`. No existing preset was edited. A sixth Equip was observed to drop the oldest tower and shift the row, so future proof must reject unexpected landing positions. Automatic switching remains disabled until the reusable transaction and fresh post-Apply proof are qualified.
+
+The existing standard inventory action crop is narrowed to avoid adjacent description OCR, with no added call or fallback; 79 loadout/navigation tests pass, including native Scout and Boomerang controls. The Golden ticket hook now waits until all 50 actions finish, and only a fresh in-match 1×/camera check can precede activation; an already-visible result precludes it. All 41 run/efficiency/speed checks pass. These source changes are newer than `8c90249`. Native ticket receipt/replay/debit, remaining optional profiles, mixed rotation, GUI and final release remain open; Enforcer and Operator are not being requalified and numeric XP OCR stays removed.
+
 ## December 3 21:50 ICT — resumed v1.0 acceptance
 
 Checkpoint `82c5a79` is pushed. Exact hosted Windows CI [47134604613](https://github.com/PracticalSwan/TDSMacro/actions/runs/47134604613) passed **898 tests / 53 suites** and the frozen build. Its artifact is separately staged; no installation changed. A later native idle-disconnect reset exposed the brief post-Leave blank described by BUG-062. That small correction passes 76 recovery tests and independent review, but is newer than this hosted artifact and its native recurrence remains unobserved.
