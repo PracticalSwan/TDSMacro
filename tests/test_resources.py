@@ -330,6 +330,29 @@ class ResourceTests(unittest.TestCase):
         frame.paste('black',(1301,930,1415,987))
         self.assertIsNone(reader.read(frame).tower_count)
 
+    def test_golden_saved_count_failures_require_distinct_complete_bounds(self):
+        for attempt, count in ((4,4),(5,3),(6,7),(11,7),(13,7)):
+            frame=Image.new('RGB',(1920,991))
+            with Image.open(ROOT/f'tests/fixtures/golden_count_dec4_{attempt}_{count}_roi.png') as crop:
+                frame.paste(crop,(1260,930))
+            reader=HudReader()
+            with self.subTest(attempt=attempt):
+                self.assertEqual(reader.read(frame).tower_count,count)
+                erased=frame.copy(); erased.paste('black',(1301,930,1415,987))
+                self.assertIsNone(reader.read(erased).tower_count)
+
+    def test_golden_unresolved_count_needs_independent_bounds_and_rejects_conflicts(self):
+        frame=Image.new('RGB',(1920,991))
+        reader=HudReader()
+        # Two polarities of one crop are not two independent bounds.
+        for wide in ('', '8/43', '7/40', '7/43'):
+            def read(view):
+                if view.size==(67,30): return '7/43'
+                if view.size==(84,43): return wide
+                return ''
+            with self.subTest(wide=wide), patch.object(reader,'count_from_pixels',return_value=None), patch.object(reader.ocr,'read',side_effect=read):
+                self.assertEqual(reader.read(frame).tower_count,7 if wide=='7/43' else None)
+
     def test_whole_native_43_glyphs_keep_count_limits_and_reject_the_false_fourteen(self):
         hardcore=HudReader(hardcore=True);golden=HudReader()
         for count in range(20):

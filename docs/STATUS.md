@@ -1,5 +1,12 @@
 # Current project status - December 3, 2026 (Asia/Bangkok)
 
+## December 4 05:58 ICT - maintenance audit
+
+Previous evening installed preview session stopped through user control after 15 independently reconciled victories / 6,750 Coins, 25 started matches, ten uncredited count stops and 13 recoveries. Current supported foreground lobby 1920x991 / 120 DPI was verified after two fresh Scout/UNEQUIP and enabled perk reads. The saved Golden preset was already Equipped; no preset or equipment action was sent. The experimental ordered vacancy proof stopped on a stale selected identity before any sentinel change (OBS-065); automatic switching remains gated.
+
+BUG-064 adds a bounded Golden-only count correction to the existing reader: five archived count refusals now resolve with two distinct complete-fraction bounds, and 110 focused tests pass. No credit was backfilled. Exact 2e3288e Windows CI 47145417038 passed, including its frozen build; the maintenance revision is newer and requires its own exact CI and local native acceptance. Codex's dirty /44 count bank, GUI preset editor and proof code remain separate. Two native Juggernaut core runs earned 274 Gems but the optional placement was deferred by reserve protection; no Juggernaut admission. Enforcer and Operator remain admitted. Two named test presets exist, automatic switching/rotation, remaining profiles, Golden 2x and final release remain open. Public stable v0.5.5 unchanged.
+
+
 ## December 3 22:46 ICT — positive loadout construction and saved test presets
 
 Exact `8c90249` Windows CI [47136076629](https://github.com/PracticalSwan/TDSMacro/actions/runs/47136076629) passed **900 tests / 53 suites** and the frozen build. The separately staged app passed frozen self-check; the installed evening preview and rollback are unchanged. The official reset reached supported geometry but remained background until the owner's foreground return, which was then verified natively. No repeated or synthetic activation was used.

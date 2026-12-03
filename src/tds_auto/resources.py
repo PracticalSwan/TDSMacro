@@ -330,7 +330,28 @@ class HudReader:
                     if fraction is not None:
                         observed.add(fraction)
                         matching_bounds.setdefault(fraction,set()).add((1260,930,1415,987))
-                if len(observed)==1:
+                # Golden's broad count can also lose the slash. Reuse existing
+                # distinct HUD bounds only on an unresolved /43 read; stop on
+                # disagreement and stop reading as soon as two bounds agree.
+                if self.wave_total==20 and len(observed)<=1 and all(cap==43 for _,cap in observed):
+                    for box in ((1273,941,1340,971),(1270,934,1354,977)):
+                        if len(observed)==1 and len(matching_bounds[next(iter(observed))])>=2:
+                            break
+                        crop=frame.crop(box).convert('RGB')
+                        for view in (crop,ImageOps.invert(crop)):
+                            fraction=_count_fraction(self.ocr.read(view))
+                            if fraction is not None:
+                                observed.add(fraction)
+                                matching_bounds.setdefault(fraction,set()).add(box)
+                            if len(observed)>1 or (len(observed)==1 and len(matching_bounds[next(iter(observed))])>=2):
+                                break
+                        if len(observed)>1:
+                            break
+                    if len(observed)==1:
+                        fraction=next(iter(observed))
+                        if fraction[1]==43 and len(matching_bounds[fraction])>=2:
+                            count=fraction[0]
+                if count is None and len(observed)==1 and not (self.wave_total==20 and next(iter(observed))[1]==43):
                     candidate,capacity=next(iter(observed))
                     box=(1273,941,1340,971) if capacity==43 else (1274,943,1360,972)
                     # Existing complete reads from two distinct bounds already

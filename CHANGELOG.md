@@ -2,6 +2,9 @@
 
 ## v1.0 integration in progress
 
+- Resolve native Golden /43 count refusals with bounded existing crop/polarity consensus only when the normal path is unresolved (BUG-064). Two distinct exact bounds required; conflicts, partial suffix and one-bound-only evidence reject.
+
+
 - Defer optional Golden ticket activation until the complete 50-action sequence reaches its result wait; a fresh in-match 1×/camera check is required and an already-visible result prevents spending. GUI ticket use remains gated on native acceptance.
 - Narrow the existing inventory action OCR column to avoid adjacent Boomerang prose while preserving the higher Scout and lower Kingpin controls, exact captions and one-input postconditions (BUG-063).
 - Keep observing a transient blank after verified disconnect Leave within the existing Home deadline, resetting Home consensus and permitting no input until two fresh exact Home frames agree (BUG-062).

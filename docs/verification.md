@@ -1,5 +1,12 @@
 # Verification
 
+## December 4 05:58 ICT - archived Golden count and preset readback
+
+The evening preview ledger independently reconciles 15 victories, each with 450 Coins, 50/50, ten L4, 40 E and speed 1x. Ten uncredited count stops remain unchanged; 13 cumulative recovery events. Native saved frame review on nine retained images: four resolve in current source; five (004/0002,005/0002,006/0001,011/0002,013/0002) remain unknown before BUG-064. Exact normal/inverted bound reads establish 4,3,7,7,7 over 43; five red assertions, then green with missing-suffix and distinct-bound/conflict checks. Isolated maintenance regression command PYTHONPATH=src;tests, unittest test_resources test_run test_efficiency test_hardcore_candidate_v2: 110 tests / 8.022s, OK, exit 0. No new native match yet; full hosted build is separate.
+
+Native maintenance_golden_equipped_proof_20261204_055536: exact existing Golden Equipped row, one indexed slot selection, stopped on old Crook Boss/EQUIP before sentinel input. Same-client passive Scout/UNEQUIP and enabled perk followed; two fresh reads and guarded normal close/lobby verified. No preset Apply/write, equipment changes, new XP readings or automatic admission. Existing saved preset proof is historical; fresh full vacancy transaction remains incomplete. The normal Golden match hotbar gate remains required.
+
+
 ## December 3 22:46 ICT — causal vacancies, presets and final-wait speed boundary
 
 - Exact `8c90249` [Windows CI 47136076629](https://github.com/PracticalSwan/TDSMacro/actions/runs/47136076629): **900 tests / 53 suites and frozen build successful**. Staged EXE SHA-256 `95ceeea42985bf95d7627ecc9f744ec82edc78eb223841c7e99904f672a3f7bd`; frozen self-check exit 0, 50 Golden actions, 21 observer states, 14 Hardcore phases, English OCR, Tcl 9.0.4 and unchanged strategy hashes. This package was not installed.
