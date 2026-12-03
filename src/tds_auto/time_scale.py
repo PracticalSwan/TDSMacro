@@ -31,9 +31,14 @@ def read_normal_speed(frame, box):
     """Match the whole native x1 label at the supported strategy-specific position."""
     if frame.size != (1920, 991):
         return False
-    label = np.asarray(frame.crop(box).convert('L'))
-    return any(cv2.matchTemplate(label, reference, cv2.TM_CCOEFF_NORMED)[0,0]>=.97
-               for reference in _normal_speed_markers())
+    # Native in-place Hardcore replay shifts this complete label four pixels
+    # left. Keep the two observed bounds; Golden retains its original position.
+    offsets=(0,-4) if box==HARDCORE_SPEED_BOX else (0,)
+    x0,y0,x1,y1=box
+    return any(cv2.matchTemplate(
+                   np.asarray(frame.crop((x0+dx,y0,x1+dx,y1)).convert('L')),
+                   reference,cv2.TM_CCOEFF_NORMED)[0,0]>=.97
+               for dx in offsets for reference in _normal_speed_markers())
 
 
 @lru_cache(maxsize=1)

@@ -17,6 +17,15 @@ class ObserverTests(unittest.TestCase):
         self.assertIsNotNone(Observer, "visual observer is not implemented")
         self.observer = Observer(ROOT / "assets" / "ui_2191" / "manifest.json")
 
+
+    def test_native_restart_hover_requires_both_defeat_anchors(self):
+        frame=Image.open(ROOT/'tests/fixtures/hardcore_restart_hover_dec3_native.png')
+        observer=Observer()
+        self.assertEqual(observer.observe(frame).state,'defeat')
+        for box in ((825,365,1095,410),(726,754,951,786)):
+            missing=frame.copy();missing.paste((0,0,0),box)
+            self.assertNotEqual(observer.observe(missing).state,'defeat')
+
     def test_native_hardcore_squad_keeps_mode_and_solo_caption_requirements(self):
         with Image.open(ROOT/'tests/fixtures/hardcore_squad_dec3_native.png') as source:
             frame=source.copy()

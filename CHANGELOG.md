@@ -2,6 +2,9 @@
 
 ## v1.0 integration in progress
 
+- Preserve an exact pre-Ready `0/45` before alternate OCR polarities can invent an active wave. Match the complete 1× label at the two observed Hardcore replay positions, without changing Golden positions, thresholds, graphics or camera calibration.
+- Require the current receipt and exact control on every Hardcore Restart; allow only bounded passive stabilization of an unreadable scrolling caption, with immediate rejection of readable mismatches.
+
 - Admit native-qualified Enforcer for Gem-counted slot-4 runs and the explicit Gems + placed tower objective, bound to the complete Gem/core receipt and X1 L0 identity/key/revision. Reuse stable searched-name evidence and remove normal numeric XP OCR and its inventory trip per owner direction; preserve the historical 106-XP proof without inferred credit.
 - Extend existing Hardcore/Solo, shared Ready/HUD, disconnect and whole zero43 banks from native evidence at unchanged thresholds. Keep the shared OCR runner and batched count scoring. Verify the complete enabled Scout perk control and yellow fill instead of Golden-word OCR.
 - Add per-leg tower/objective editing and exact optional-profile handoff checks; keep slot-4 rotation unavailable until native handoff qualification. Correct the near/post-vote title band without extra OCR or navigation changes. Reuse complete same-frame /43 agreement from two existing distinct bounds and skip a redundant OCR crop. Replace the masked Boomerang quote with its existing color view; exact currency and purchase guards remain required.

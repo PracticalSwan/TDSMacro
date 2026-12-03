@@ -57,10 +57,15 @@ def read_hardcore_wave(frame, ocr):
         return None
     # Capture both edges of the fraction while the wave-number animation settles.
     crop = frame.crop((547, 75, 689, 122))
-    normal = (parse_wave(ocr.read(crop), 45) or parse_wave(ocr.read(ink(crop)), 45)
-              or parse_wave(ocr.read(ImageOps.invert(crop.convert('RGB'))), 45))
-    if normal is not None:
-        return normal
+    for sample in (crop, ink(crop), ImageOps.invert(crop.convert('RGB'))):
+        text=ocr.read(sample)
+        # A complete zero fraction positively means the pre-Ready wave.
+        # Do not discard that fact and let a later polarity invent wave 10.
+        if re.fullmatch(r'\s*0\s*/\s*45\s*',text,flags=re.ASCII):
+            return None
+        normal=parse_wave(text,45)
+        if normal is not None:
+            return normal
     # A wave-14 native frame OCR'd as '114 / 45' in every original
     # polarity. Two differently bounded crops both read 14 / 45 exactly.
     # Require agreement, not a guessed digit correction, before using it.

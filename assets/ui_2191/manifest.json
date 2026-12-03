@@ -363,7 +363,8 @@
       {
         "file": "defeat_1.png",
         "alternatives": [
-          "hardcore_return_lobby.png"
+          "hardcore_return_lobby.png",
+          "hardcore_return_lobby_dec3.png"
         ],
         "box": [
           726,

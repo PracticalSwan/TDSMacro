@@ -15,6 +15,14 @@ from tds_auto import time_scale
 
 
 class TimeScaleTests(unittest.TestCase):
+
+    def test_native_hardcore_replay_one_x_requires_the_complete_shifted_label(self):
+        with Image.open(ROOT/'tests/fixtures/hardcore_normal_speed_replay_dec3.png') as control:
+            frame=Image.new('RGB',(1920,991));frame.paste(control,(636,949))
+        self.assertTrue(time_scale.read_normal_speed(frame,time_scale.HARDCORE_SPEED_BOX))
+        missing=frame.copy();missing.paste((0,0,0),(636,949,653,981))
+        self.assertFalse(time_scale.read_normal_speed(missing,time_scale.HARDCORE_SPEED_BOX))
+
     def test_current_native_one_x_keeps_faster_and_incomplete_controls_rejected(self):
         for box in (time_scale.GOLDEN_SPEED_BOX,time_scale.HARDCORE_SPEED_BOX):
             frame=Image.new('RGB',(1920,991))

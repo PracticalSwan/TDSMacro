@@ -374,17 +374,24 @@ class Session:
             self.driver.before_click=previous
 
     def verify_result_replay(self,name,result):
-        frame=self.frame()
-        location=self.observer.result_location(frame)
-        if name == 'restart_match' or (name == 'return_lobby' and is_hardcore_v2(self.strategy_id)):
-            receipt=read_hardcore_result(frame,self.observer,self.ocr)
-            fields=('outcome','result_wave','match_seconds','displayed_gems')
-            matches=receipt is not None and (
-                receipt.status,receipt.wave,receipt.duration_seconds,receipt.displayed_gems
-            )==tuple(result.get(field) for field in fields)
-        else:
-            receipt=ResultReader(self.observer).read(frame)
-            matches=receipt is not None and all(result.get(key)==value for key,value in asdict(receipt).items())
+        deadline=self.now()+READ_SECONDS
+        while True:
+            frame=self.frame()
+            location=self.observer.result_location(frame)
+            if name == 'restart_match' or (name == 'return_lobby' and is_hardcore_v2(self.strategy_id)):
+                receipt=read_hardcore_result(frame,self.observer,self.ocr)
+                fields=('outcome','result_wave','match_seconds','displayed_gems')
+                matches=receipt is not None and (
+                    receipt.status,receipt.wave,receipt.duration_seconds,receipt.displayed_gems
+                )==tuple(result.get(field) for field in fields)
+            else:
+                receipt=ResultReader(self.observer).read(frame)
+                matches=receipt is not None and all(result.get(key)==value for key,value in asdict(receipt).items())
+            # The native map caption fades while scrolling. Wait without input
+            # only when the receipt is unreadable. A readable mismatch is final.
+            if receipt is not None or self.now()>=deadline:
+                break
+            self.driver.wait(.15)
         if not matches or location is None:
             raise StopRun('Current result receipt changed; no replay click sent.',kind='uncredited_cycle')
         # Check the caption around the actual fixed click point. The general

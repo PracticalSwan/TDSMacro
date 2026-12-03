@@ -15,6 +15,18 @@ class ResultTests(unittest.TestCase):
             frame.paste(panel,(625,330))
         return frame
 
+
+    def test_native_restart_hover_keeps_the_complete_current_receipt(self):
+        from tds_auto.results import read_hardcore_result
+        from tds_auto.observer import Observer
+        from tds_auto.resources import LocalOCR
+        frame=Image.open(ROOT/'tests/fixtures/hardcore_restart_hover_dec3_native.png')
+        result=read_hardcore_result(frame,Observer(),LocalOCR())
+        self.assertIsNotNone(result)
+        self.assertEqual((result.wave,result.duration_seconds,result.displayed_gems),(30,463,137))
+        missing=frame.copy();missing.paste((0,0,0),(726,754,951,786))
+        self.assertIsNone(read_hardcore_result(missing,Observer(),LocalOCR()))
+
     def test_native_enforcer_receipt_requires_the_complete_map_caption(self):
         from tds_auto.observer import Observer
         from tds_auto.resources import LocalOCR

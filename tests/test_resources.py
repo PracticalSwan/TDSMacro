@@ -15,6 +15,18 @@ except ImportError:
 
 class ResourceTests(unittest.TestCase):
 
+
+    def test_native_ready_zero_fraction_stops_before_a_polarity_invents_wave_ten(self):
+        from tds_auto.resources import read_hardcore_wave, LocalOCR
+        frame=Image.open(ROOT/'tests/fixtures/hardcore_ready_zero_wave_dec3_native.png')
+        ocr=LocalOCR();calls=[];original=ocr.read
+        def read(crop):
+            calls.append(crop.size)
+            return original(crop)
+        ocr.read=read
+        self.assertIsNone(read_hardcore_wave(frame,ocr))
+        self.assertEqual(len(calls),1,'The complete 0/45 read must not be thrown away.')
+
     def test_native_count_three_reuses_complete_agreement_from_distinct_bounds(self):
         frame=Image.open(ROOT/'tests/fixtures/hardcore_count3_dec3_native.png')
         reader=HudReader(hardcore=True)

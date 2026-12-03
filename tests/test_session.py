@@ -16,6 +16,31 @@ def vip_evidence(confirmed,score=None):
     return {'confirmed':confirmed,'keycap_score':score,'literal_caption':confirmed}
 
 class SessionTests(unittest.TestCase):
+
+    def test_replay_waits_only_for_unreadable_receipt_within_the_existing_read_bound(self):
+        from unittest.mock import Mock
+        from tds_auto.hardcore_plan_v2 import PLAN_ID
+        from tds_auto.results import HardcoreResult
+        session=self.session;session.strategy_id=PLAN_ID
+        session.frame=Mock(return_value=Image.new('RGB',(1920,991)))
+        session.observer=Mock();session.observer.result_location.return_value=('defeat',0)
+        session.ocr=Mock();session.ocr.read.return_value='Restart Match (0/1)'
+        expected={'outcome':'defeat','result_wave':30,'match_seconds':463,'displayed_gems':137}
+        good=HardcoreResult('defeat',30,463,137)
+        with patch('tds_auto.session.read_hardcore_result',side_effect=[None,good]) as reader:
+            session.verify_result_replay('restart_match',expected)
+        self.assertEqual(reader.call_count,2)
+        with patch('tds_auto.session.read_hardcore_result',side_effect=[HardcoreResult('defeat',29,450,127),good]) as reader:
+            with self.assertRaisesRegex(StopRun,'receipt changed'):
+                session.verify_result_replay('restart_match',expected)
+        self.assertEqual(reader.call_count,1)
+        started=self.platform.now()
+        with patch('tds_auto.session.read_hardcore_result',return_value=None):
+            with self.assertRaisesRegex(StopRun,'receipt changed'):
+                session.verify_result_replay('restart_match',expected)
+        self.assertLessEqual(self.platform.now()-started,6)
+        self.assertEqual(self.platform.events,[])
+
     def test_compact_accepted_jpeg_evidence_keeps_ui_pixels_readable(self):
         with tempfile.TemporaryDirectory() as tmp:
             session=Session.__new__(Session)
@@ -1256,7 +1281,7 @@ class SessionTests(unittest.TestCase):
         session.choose_map.assert_called_once_with('Wretched Front')
         session.verify_hardcore_hotbar.assert_called_once_with()
         self.assertEqual(session.prepare_hardcore_match.call_count,2)
-        session.transition.assert_called_once_with('restart_match')
+        session.transition.assert_called_once_with('restart_match',uncredited_result=result['matches'][0])
         self.assertFalse(hasattr(session,'hardcore_wallet'))
         self.assertEqual([match['status'] for match in result['matches']],
                          ['result_verified','result_verified'])
@@ -1410,7 +1435,7 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(attempts,['attempt_001','attempt_002','attempt_003'])
         self.assertEqual(restarts,[1,1])
         self.assertEqual(replays,[('attempt_001','restart_match',True)]*2+
-                         [('attempt_003','restart_match',False),('attempt_003','restart_match',True)])
+                         [('attempt_003','restart_match',True),('attempt_003','restart_match',True)])
         self.assertEqual((result['stop_kind'],result['gem_cycles'],result['gems_total']),
                          ('user_stop',1,137))
         self.assertEqual((result['early_results'],result['uncredited_cycles']),(5,5))
