@@ -310,8 +310,34 @@ class ResourceTests(unittest.TestCase):
                 self.assertIsNone(reader.read(frame).tower_count)
         for text,value in (('0/43',0),('19 / 43',19),('43/43',43)):
             self.assertEqual(parse_count(text),value)
-        for text in ('44/43','19/41','19/44','19/4','19/4S','19 43','19/43 40'):
+        for text in ('44/43','19/41','19/42','19/4','19/4S','19 43','19/43 40'):
             self.assertIsNone(parse_count(text))
+
+    def test_native_juggernaut_zero44_and_complete_capacity_remain_exact(self):
+        for text,value in (('0/44',0),('19 / 44',19),('44/44',44)):
+            self.assertEqual(parse_count(text),value)
+        for text in ('45/44','19/42','19/4','O/44','19/44 43'):
+            self.assertIsNone(parse_count(text))
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/hardcore_zero_of44_native_roi.png') as source:
+            frame.paste(source,(1260,930))
+        reader=HudReader(hardcore=True)
+        self.assertEqual(reader.count_from_pixels(frame),0)
+        for missing in ((1274,940,1289,974),(1300,940,1370,974)):
+            incomplete=frame.copy();incomplete.paste('black',missing)
+            self.assertIsNone(reader.count_from_pixels(incomplete))
+
+    def test_whole_native_44_bank_preserves_strategy_limits_and_missing_suffix_rejection(self):
+        hardcore=HudReader(hardcore=True);golden=HudReader()
+        for count in range(1,19):
+            frame=Image.new('RGB',(1920,991))
+            with Image.open(ROOT/'assets/ui_2191'/f'count_44_{count}.png') as glyph:
+                frame.paste(glyph,(1274,940))
+            with self.subTest(count=count):
+                self.assertEqual(hardcore.count_from_pixels(frame),count)
+                self.assertEqual(golden.count_from_pixels(frame),count if count<=10 else None)
+                frame.paste('black',(1300,940,1370,974))
+                self.assertIsNone(hardcore.count_from_pixels(frame))
 
     def test_golden_count43_recovers_when_both_initial_views_are_blank(self):
         frame=Image.new('RGB',(1920,991))

@@ -31,9 +31,9 @@ def bottom_hud_cash_digits(text):
 
 
 def _count_fraction(text):
-    # Both complete capacities have native HUD evidence. Do not infer a cap
+    # These complete capacities have native HUD evidence. Do not infer a cap
     # from a clipped suffix or accept arbitrary denominators.
-    match = re.fullmatch(r"\s*([0-9]{1,2})\s*/\s*(40|43|46)\s*", text, flags=re.ASCII)
+    match = re.fullmatch(r"\s*([0-9]{1,2})\s*/\s*(40|43|44|46)\s*", text, flags=re.ASCII)
     return tuple(map(int,match.groups())) if match and int(match.group(1)) <= int(match.group(2)) else None
 
 
@@ -231,7 +231,7 @@ class HudReader:
 
     def count_from_pixels(self,frame):
         # Fixed HUD text, independent of portraits/skins. Matching the complete
-        # fraction verifies its /40 or /43 suffix as well as the numerator. OCR remains
+        # fraction verifies its observed capacity as well as the numerator. OCR remains
         # the fallback for values outside the known glyph samples.
         glyphs=[ink(frame.crop((1274+dx,940+dy,1370+dx,974+dy)))
                 for dx in (-1,0,1) for dy in (-1,0,1)]
@@ -303,7 +303,7 @@ class HudReader:
         cash=str(value) if value is not None else ''
         count=self.count_from_pixels(frame)
         if count is None:
-            # Keep the original /40 OCR path. A newly supported /43 fraction
+            # Keep the original /40 OCR path. Other supported capacities
             # needs agreement from separate bounds, not a single plausible digit.
             observed=set()
             matching_bounds={}
@@ -355,7 +355,7 @@ class HudReader:
                     candidate,capacity=next(iter(observed))
                     box=(1273,941,1340,971) if capacity!=40 else (1274,943,1360,972)
                     # Existing complete reads from two distinct bounds already
-                    # prove /43. Do not veto that same-frame agreement with a
+                    # prove the full fraction. Do not veto that same-frame agreement with a
                     # redundant third crop whose edge can lose the slash.
                     agreed=(capacity!=40 and len(matching_bounds[(candidate,capacity)])>=2)
                     if (agreed or ((capacity!=40 or candidate==19)

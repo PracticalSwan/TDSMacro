@@ -151,10 +151,10 @@ def locked_crook_golden_catalog(frame, ocr):
             and exact_caption_point(frame, (1340,630,1457,675), 'preview', ocr) is not None)
 
 
-def _search_field_lines(frame, ocr):
-    crop = frame.crop(INVENTORY_SEARCH_BOX)
+def _search_field_lines(frame, ocr, *, area=INVENTORY_SEARCH_BOX,
+                        text_start=INVENTORY_SEARCH_ICON_BOX[2]):
+    crop = frame.crop(area)
     pixels = np.array(crop.convert('RGB'))
-    text_start = INVENTORY_SEARCH_ICON_BOX[2]
     # The blinking caret is one pixel wide and taller than the search glyphs.
     bright = pixels[8:40, text_start:].min(axis=2) >= 190
     columns = np.flatnonzero(bright.sum(axis=0) >= 24)
@@ -303,10 +303,11 @@ def inventory_action_point(frame,action,ocr=None):
         return None
     # Keep the standard action lettering separate from the adjacent tower
     # description. The broad panel can turn UNEQUIP into prose-like uNEQUlP.
-    # This replaces the same single OCR read; Kingpin retains its lower bound.
+    # Native inverse separates hovered Farm shadows without splitting Crook
+    # lettering as the ink filter can. Keep one read and Kingpin's lower bound.
     area=(1190,645,1322,765)
     reader=ocr or LocalOCR()
-    words=reader.read_lines(frame.crop(area))
+    words=reader.read_lines(ImageOps.invert(frame.crop(area).convert('RGB')))
     positions=[]
     for text,box in words:
         if _slot_name(text)!=action:
@@ -325,6 +326,15 @@ def inventory_action_point(frame,action,ocr=None):
 
 def inventory_equip_point(frame,ocr=None):
     return inventory_action_point(frame,'equip',ocr)
+
+def named_inventory_action_point(frame,expected_name,expected_action,ocr=None):
+    """Bind one action read and its point to the same frame's exact tower name."""
+    reader=ocr or LocalOCR()
+    point=inventory_action_point(frame,expected_action,reader)
+    if point is None:
+        return None
+    return point if _selected_tower_name(frame,reader)==expected_name.casefold() else None
+
 
 def same_inventory_button(first,second):
     '''Permit only tiny OCR center jitter inside the same text-verified button.'''

@@ -1,4 +1,14 @@
-# Current project status - December 3, 2026 (Asia/Bangkok)
+# Current project status - December 4, 2026 (Asia/Bangkok)
+
+## December 4 ICT — resumed v1.0 acceptance
+
+The active goal continues from `3270439` / `d39fa90`, preserving the uncommitted /44 bank, loadout proof and GUI preset bindings. Fresh inspection found the GUI still open but its Golden worker stopped with `user_stop`: 46 reported victories / 20,700 Coins / 57 attempts / 14 recoveries; these totals were not independently reconciled again. The final six-action attempt remains uncredited. The installed preview and rollback are unchanged. One guarded native qualification owner is testing preset selection and fresh causal slot/perk proof at the verified lobby; requery actual state before input.
+
+OBS-065's bounded previous-identity transition and no-selection initialization pass 16 prover tests. The single-read inverse button correction and shared Loadouts caret handling pass the focused regressions in verification. GUI bindings remain drafts behind the existing worker readiness gate. Enforcer and Operator remain admitted. Three existing Juggernaut cycles completed the 75-action core / wave-30 / 137-Gem receipt but did not place Juggernaut while preserving the next core reserve; the whole-/44-bank third run is not a placement qualification. No identical trial is being repeated. Missing profiles, native full switching/mixed rotation, ticket integration and final release gates remain open. No v1.0 release or replacement installation is claimed.
+
+## December 4 06:22 ICT - maintenance preview native acceptance
+
+Exact commit `3270439` [Windows CI 47224527149](https://github.com/PracticalSwan/TDSMacro/actions/runs/47224527149) passed 907 tests / 53 suites and frozen build. Separate exact-tree local package: SHA-256 `0c0f784a380b7e447901b48ac66ed815af0d9c786e1345b58d21e88580df1aca`, 150/150 UI asset hashes, 1,369 files, no private or retired runtime paths; frozen self-check passed. Installed at existing Desktop target as local v0.5.6 preview, both maintenance rollback directories preserved. GUI PID 50844, engine 7000, session `app_20261204_061127_536252`, continuous Golden 10, auto recovery on, tickets off. First exact-build native match completed Dead Ahead / Easy / Solo at 1x, wave 20 Victory, 438 seconds, 450 Coins, 50/50 actions, ten L4 Scouts, 34 selection clicks and 40 E upgrade keys. Individual result and matches.jsonl agree. Captured complete 6/46 and 10/46 HUD values. Direct Play Again passed new map selection, vote, camera and $250 hotbar checks; match 2 reached 4/50 at wave 3 at 06:22 ICT. Same GUI-owned worker, zero recoveries. No claim of long-duration reliability. Codex uncommitted /44 bank, loadout proof and GUI work preserved. Public stable v0.5.5 unchanged; v1.0 acceptance incomplete. Requery live state before input.
 
 ## December 4 06:07 ICT - exact candidate maintenance follow-up
 

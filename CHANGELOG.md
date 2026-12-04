@@ -2,6 +2,10 @@
 
 ## v1.0 integration in progress
 
+- Add the guarded existing-preset selector and runtime-only full-five sentinel proof, exact per-leg GUI bindings and scrollable loadout readout. Reuse inventory search/caret readers, bind every equipment action to a fresh exact name/button, require positive ordered/perk postconditions and causal vacancies, and make transactions one-shot. Automatic worker switching remains gated pending mixed native acceptance.
+- Resolve stale indexed/action captions with the existing bounded passive transition window (OBS-065), and replace the single standard button read with native inverse polarity for Farm/Crook hover (BUG-068), preserving button tolerance and no input retry.
+- Admit only complete native /44 fractions and their whole-glyph bank alongside the existing /40, /43 and /46 paths; preserve batched scoring, branch count limits and strict OCR consensus. Native and saved-frame timing measurements are recorded in verification.
+
 - Support the native observed /46 count capacity with complete zero-glyph evidence and existing strict non-40 consensus (BUG-066). Reuse the exact green-mask and tight inverse Scout price when complete and nonconflicting, skipping redundant fallback reads (BUG-067).
 
 

@@ -677,13 +677,15 @@ class App:
                       'Set a verified success quota for each leg. Changing strategies requires a manual loadout change in the lobby.')
         controls = tk.Frame(panel, bg=self.BG)
         controls.pack(side='bottom', fill='x', pady=(12, 0))
-        self.rotation_tree = ttk.Treeview(panel, columns=('strategy', 'tower', 'objective', 'quota'), show='headings',
+        self.rotation_tree = ttk.Treeview(panel, columns=('strategy', 'preset', 'tower', 'objective', 'quota'), show='headings',
                                           height=5, selectmode='browse', style='Dashboard.Treeview')
         self.rotation_tree.heading('strategy', text='Strategy in run order')
+        self.rotation_tree.heading('preset', text='Exact preset')
         self.rotation_tree.heading('quota', text='Successes')
         self.rotation_tree.heading('tower', text='Slot 4')
         self.rotation_tree.heading('objective', text='Result objective')
         self.rotation_tree.column('strategy', minwidth=220)
+        self.rotation_tree.column('preset', width=155, minwidth=125, stretch=True)
         self.rotation_tree.column('tower', width=120, minwidth=95, stretch=False)
         self.rotation_tree.column('objective', width=130, minwidth=110, stretch=False)
         self.rotation_tree.column('quota', width=90, minwidth=70, stretch=False, anchor='center')
@@ -700,6 +702,13 @@ class App:
         quota = ttk.Spinbox(editor, from_=1, to=100, textvariable=self.rotation_quota, width=5)
         quota.pack(side='left')
         self.rotation_edit_controls.extend(((strategy_box, 'readonly'), (quota, 'normal')))
+        self.rotation_preset_row = tk.Frame(controls, bg=self.BG)
+        self._label(self.rotation_preset_row, 'Exact preset', color=self.MUTED).pack(side='left', padx=(0, 6))
+        self.rotation_preset = tk.StringVar()
+        preset = ttk.Entry(self.rotation_preset_row, textvariable=self.rotation_preset)
+        preset.pack(side='left', fill='x', expand=True)
+        self.rotation_edit_controls.append((preset, 'normal'))
+        self.rotation_preset_row.pack(fill='x', pady=(0, 7))
         self.rotation_slot4_row = tk.Frame(controls, bg=self.BG)
         self.rotation_slot4 = tk.StringVar()
         self.rotation_objective = tk.StringVar(value='Gems')
@@ -760,6 +769,7 @@ class App:
             self.rotation_slot4.set(next((label for label,tower in SLOT4_BY_LABEL.items()
                                          if (tower.key,tower.revision)==(leg.optional_tower_key,leg.optional_tower_revision)),''))
             self.rotation_objective.set('Gems + placed tower' if leg.objective=='gems_and_placement' else 'Gems')
+            self.rotation_preset.set(leg.preset_name or '')
             self._rotation_strategy_changed()
 
     def _render_rotation(self,index=None):
@@ -770,10 +780,13 @@ class App:
             tower_label=(f'{tower.perk} {tower.name}' if tower.perk else tower.name) if tower else '—'
             objective={'victory':'Victory','gems':'Gems','gems_and_placement':'Gems + placed tower'}[leg.objective]
             self.rotation_tree.insert('','end',iid=str(position),
-                                      values=(f'{position+1}. {profile.label}',tower_label,objective,leg.successful_runs))
+                                      values=(f'{position+1}. {profile.label}',leg.preset_name or 'Manual handoff',
+                                              tower_label,objective,leg.successful_runs))
         if index is not None and 0<=index<len(self.rotation_legs):
             self.rotation_tree.selection_set(str(index))
             self.rotation_tree.see(str(index))
+        if hasattr(self,'loadout_bindings'):
+            self._refresh_loadout_bindings()
 
     def _edit_rotation(self,action):
         if self.controller.running:
@@ -793,7 +806,8 @@ class App:
                 leg=LegConfig(profile.key,profile.revision,successful_runs=int(self.rotation_quota.get()),
                               optional_tower_key=tower.key if tower else None,
                               optional_tower_revision=tower.revision if tower else None,
-                              objective=objective)
+                              objective=objective,
+                              preset_name=self.rotation_preset.get().strip() or None)
             except (KeyError,ValueError):
                 self.rotation_error.set('Choose a strategy, 1–100 successes and a qualified slot-4 tower/objective when required.')
                 return
@@ -820,12 +834,63 @@ class App:
         self._render_rotation(index)
 
     def _build_loadouts(self, panel):
-        self._unavailable_card(
-            panel, 'Verified loadouts — unavailable',
-            'Preset binding is not enabled because ordered slot, perk and emptiness checks are not integrated. Equip manually and review the exact loadout shown in Single Strategy.',
-            (('Preset switching', 'No preset read, selection or writing is allowed.'),
-             ('Manual correction', 'The existing lobby verification gate remains the only safe path.'),
-             ('Inventory automation', 'Unavailable; visual portraits alone never prove equipment.')))
+        import tkinter as tk
+        from tkinter.scrolledtext import ScrolledText
+
+        card = tk.Frame(panel, bg=self.PANEL, padx=20, pady=18)
+        card.pack(fill='both', expand=True)
+        self._label(card, 'Configured rotation legs', size=17, bold=True).pack(anchor='w')
+        self._label(
+            card,
+            'The exact preset is optional. A blank preset keeps the existing manual handoff and lobby verification.',
+            color=self.MUTED, size=10, wraplength=760, justify='left').pack(anchor='w', pady=(5, 12))
+        self.loadout_bindings = tk.StringVar(value='No rotation legs are configured.')
+        self.loadout_bindings_text = ScrolledText(
+            card, height=8, wrap='word', bg=self.SUBTLE, fg=self.TEXT,
+            font=('Segoe UI', 10), relief='flat', bd=0,
+            highlightthickness=0, padx=12, pady=10, state='disabled')
+        self.loadout_bindings_text.pack(fill='both', expand=True)
+        self._label(
+            card,
+            'In Roblox, save each loadout in the game loadout editor with its five slots in order. '
+            'Then in Rotation, enter the same exact preset name.',
+            color=self.MUTED, size=9, wraplength=760, justify='left').pack(anchor='w', pady=(12, 8))
+        self._label(
+            card,
+            'Preset selection requires exact lobby verification and remains gated pending native qualification.',
+            color=self.ROSE, size=9, wraplength=760, justify='left').pack(anchor='w')
+        open_editor = self._button(card, 'Open Rotation editor',
+                                   lambda: self.notebook.select(self.views['rotation']))
+        open_editor.pack(anchor='w', pady=(12, 0))
+
+    def _loadout_binding_line(self, position, leg):
+        profile=STRATEGY_PROFILES[leg.strategy_key]
+        tower=OPTIONAL_TOWERS.get(leg.optional_tower_key)
+        tower_label=(f'{tower.perk} {tower.name}' if tower.perk else tower.name) if tower else None
+        slots=list(profile.loadout)
+        if profile.key=='hardcore_gems_xp' and tower_label:
+            slots[3]=tower_label
+        slot_text='  ·  '.join(f'{slot_number} {slot or "Empty"}'
+                               for slot_number,slot in enumerate(slots,1))
+        preset=leg.preset_name or 'Manual handoff (blank)'
+        return f'{position}. {profile.label}\nPreset: {preset}\nSlots: {slot_text}'
+
+    def _refresh_loadout_bindings(self):
+        if not hasattr(self,'loadout_bindings'):
+            return
+        if not self.rotation_legs:
+            text='No rotation legs are configured.'
+        else:
+            text='\n\n'.join(
+                self._loadout_binding_line(position,leg)
+                for position,leg in enumerate(self.rotation_legs,1))
+        self.loadout_bindings.set(text)
+        if hasattr(self,'loadout_bindings_text'):
+            readout=self.loadout_bindings_text
+            readout.configure(state='normal')
+            readout.delete('1.0','end')
+            readout.insert('1.0',text)
+            readout.configure(state='disabled')
 
     def _build_settings(self, panel):
         import tkinter as tk

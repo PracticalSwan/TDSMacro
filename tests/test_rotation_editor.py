@@ -6,9 +6,10 @@ import sys
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
+REPO_ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(REPO_ROOT/'src'))
 from tds_auto import app,registry
-
+from tds_auto.run_config import LegConfig
 
 class Value:
     def __init__(self,value=''):self.value=value
@@ -16,19 +17,118 @@ class Value:
     def set(self,value):self.value=value
 
 
+class Tree:
+    def __init__(self):self.rows={};self.selected=()
+    def selection(self):return self.selected
+    def delete(self,*items):self.rows={}
+    def get_children(self):return tuple(self.rows)
+    def insert(self,parent,index,**kwargs):self.rows[kwargs['iid']]=kwargs['values']
+    def selection_set(self,item):self.selected=(item,)
+    def see(self,item):pass
+
+
 class RotationEditorTests(unittest.TestCase):
     def panel(self):
         panel=app.App.__new__(app.App)
         panel.controller=SimpleNamespace(running=False)
-        panel.rotation_tree=SimpleNamespace(selection=lambda:())
+        panel.rotation_tree=Tree()
         panel.rotation_legs=[]
         panel.rotation_strategy=Value(app.XP_STRATEGY_LABEL)
         panel.rotation_quota=Value('2')
+        panel.rotation_preset=Value()
         panel.rotation_slot4=Value('Enforcer')
         panel.rotation_objective=Value('Gems + placed tower')
         panel.rotation_error=Value()
+        panel.run_mode=Value('single')
+        panel.repeat_rotation=Value(False)
+        panel.manual_rotation=Value(False)
+        panel.auto_recover=Value(True)
+        panel.loadout_bindings=Value()
+        panel.rotation_commands=object()
+        panel.rotation_slot4_row=SimpleNamespace(pack=lambda **kwargs:None,pack_forget=lambda:None)
+        panel.rotation_objective_selector=SimpleNamespace(configure=lambda **kwargs:None)
         panel._render_rotation=lambda index:None
         return panel
+
+    def live_panel(self):
+        panel=self.panel()
+        panel._render_rotation=app.App._render_rotation.__get__(panel)
+        return panel
+
+    def test_exact_preset_is_preserved_per_leg_and_round_trips(self):
+        panel=self.live_panel()
+        enforcer=replace(registry.OPTIONAL_TOWERS['enforcer'],qualified=True,xp_qualified=True)
+        with patch.object(registry,'OPTIONAL_TOWERS',{'enforcer':enforcer}), \
+                patch.object(app,'OPTIONAL_TOWERS',{'enforcer':enforcer}), \
+                patch.object(app,'SLOT4_BY_LABEL',{'Enforcer':enforcer}):
+            panel.rotation_preset.set('Golden 10 exact')
+            panel._edit_rotation('add')
+            self.assertEqual(panel.rotation_legs[0].preset_name,'Golden 10 exact')
+            self.assertEqual(panel.rotation_tree.rows['0'][1],'Golden 10 exact')
+            self.assertEqual(panel.rotation_tree.selected,('0',))
+
+            panel.rotation_preset.set('Hardcore Gems exact')
+            panel._edit_rotation('add')
+            self.assertEqual(panel.rotation_legs[1].preset_name,'Hardcore Gems exact')
+            panel.rotation_tree.selected=('0',)
+            panel._read_rotation_row(None)
+            self.assertEqual(panel.rotation_preset.get(),'Golden 10 exact')
+            panel.rotation_preset.set('Renamed Golden 10 exact')
+            panel._edit_rotation('update')
+            self.assertEqual(panel.rotation_legs[0].preset_name,'Renamed Golden 10 exact')
+            self.assertEqual(panel.rotation_legs[1].preset_name,'Hardcore Gems exact')
+
+            panel._edit_rotation('down')
+            self.assertEqual(
+                [leg.preset_name for leg in panel.rotation_legs],
+                ['Hardcore Gems exact','Renamed Golden 10 exact'])
+            self.assertEqual(panel.rotation_tree.rows['1'][1],'Renamed Golden 10 exact')
+            self.assertIn('Preset: Hardcore Gems exact',panel.loadout_bindings.get())
+
+    def test_blank_preset_remains_a_manual_readout(self):
+        panel=self.live_panel()
+        panel.rotation_strategy.set(app.DEFAULT_STRATEGY_LABEL)
+        panel.rotation_slot4.set('')
+        panel.rotation_objective.set('')
+        with patch.object(app,'SLOT4_BY_LABEL',{}), \
+                patch.object(app,'OPTIONAL_TOWERS',{}), \
+                patch.object(registry,'OPTIONAL_TOWERS',{}):
+            panel._edit_rotation('add')
+        self.assertIsNone(panel.rotation_legs[0].preset_name)
+        self.assertIn('Preset: Manual handoff (blank)',panel.loadout_bindings.get())
+
+    def test_invalid_or_stale_preset_binding_never_creates_a_leg(self):
+        panel=self.live_panel()
+        panel.rotation_preset.set('x'*65)
+        panel._edit_rotation('add')
+        self.assertEqual(panel.rotation_legs,[])
+        self.assertTrue(panel.rotation_error.get())
+
+    def test_headless_readout_updates_without_the_scrollable_widget(self):
+        panel=self.live_panel()
+        golden=registry.STRATEGY_PROFILES['golden_scout_ten']
+        panel.rotation_legs=[LegConfig(golden.key,golden.revision,preset_name='Owner exact')]
+        panel._refresh_loadout_bindings()
+        self.assertIn('Preset: Owner exact',panel.loadout_bindings.get())
+        self.assertIn('1. Golden Scout',panel.loadout_bindings.get())
+        self.assertIn('5 Empty',panel.loadout_bindings.get())
+
+    def test_stale_saved_strategy_still_requires_fresh_selection(self):
+        panel=self.panel()
+        def load_stale():
+            raise ValueError('Golden Scout 9 was retired. Select a supported variant explicitly.')
+
+        panel.start_error=None
+        panel.strategy=Value('')
+        panel.run_mode=Value('single')
+        panel.rotation_legs=[]
+        panel.repeat_rotation=Value(False)
+        panel.manual_rotation=Value(False)
+        panel.auto_recover=Value(False)
+        panel._render_rotation=lambda:None
+        panel._restore_saved_run_preferences(load_stale)
+        self.assertEqual(panel.strategy.get(),'')
+        self.assertIn('Golden Scout 9 was retired',panel.start_error)
 
     def test_add_and_update_keep_exact_profile_and_xp_objective(self):
         panel=self.panel()

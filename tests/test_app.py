@@ -53,6 +53,24 @@ class AppTests(unittest.TestCase):
             return self.preflight_window
         self.controller=Controller(self.root,launch,preflight=preflight)
 
+    def test_preset_binding_draft_remains_blocked_at_the_worker_gate(self):
+        from tds_auto.registry import STRATEGY_PROFILES
+        from tds_auto.run_config import LegConfig, RunConfig, resolve_worker_profile
+
+        golden=STRATEGY_PROFILES['golden_scout_ten']
+        hardcore=STRATEGY_PROFILES['hardcore_gems_three']
+        preset='owner exact preset'
+        valid=RunConfig('rotation',(
+            LegConfig(golden.key,golden.revision,successful_runs=2),
+                LegConfig(hardcore.key,hardcore.revision,preset_name=preset,objective='gems'),
+        ),repeat=True,manual_loadout_changes=True)
+        self.assertEqual(valid.legs[1].preset_name,preset)
+        with self.assertRaisesRegex(ValueError,'Preset switching requires positive lobby verification'):
+            resolve_worker_profile(valid)
+
+        with self.assertRaises(ValueError):
+            LegConfig(golden.key,golden.revision,preset_name='x'*65)
+
     def test_engine_enables_native_fault_logging_before_dispatch(self):
         from tds_auto.app import main
         calls=[]

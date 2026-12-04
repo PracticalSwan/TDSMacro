@@ -169,7 +169,7 @@ class LoadoutTests(unittest.TestCase):
         with Image.open(ROOT/'tests/fixtures/inventory_scout_hover_equip_native.png') as source:
             frame=source.copy()
         with patch('tds_auto.loadout._inventory_list_open',return_value=True):
-            self.assertEqual(inventory_action_point(frame,'equip'),(1254,685))
+            self.assertEqual(inventory_action_point(frame,'equip'),(1258,685))
             self.assertEqual(read_selected_tower(frame),('scout','equip'))
             ImageDraw.Draw(frame).rectangle((1195,643,1334,727),fill='black')
             self.assertIsNone(read_selected_tower(frame))
@@ -330,7 +330,9 @@ class LoadoutTests(unittest.TestCase):
         with patch('tds_auto.loadout.Observer') as observer:
             observer.return_value.observe.return_value.state='inventory_list'
             for name,action,point in (('boomerang_unequip_button_dec3.png','unequip',(1256,730)),
-                                      ('scout_equip_button_dec3.png','equip',(1257,686))):
+                                      ('scout_equip_button_dec3.png','equip',(1257,686)),
+                                      ('farm_equip_hover_button_dec4.png','equip',(1256,708)),
+                                      ('crook_equip_button_dec4.png','equip',(1257,708))):
                 with self.subTest(name=name):
                     frame=Image.new('RGB',(1920,991))
                     with Image.open(ROOT/'tests/fixtures'/name) as button:
