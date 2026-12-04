@@ -19,6 +19,7 @@ from .registry import OPTIONAL_TOWERS, STRATEGY_PROFILES
 from .run_config import (LegConfig, RunConfig, load_run_preferences, resolve_worker_profile,
                          save_run_preferences, worker_config_path)
 from .updates import CURRENT_VERSION, UpdateError, UpdateService
+from . import time_scale
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILES_BY_LABEL = {profile.label: profile for profile in STRATEGY_PROFILES.values()}
@@ -61,6 +62,21 @@ def run_control_states(running, *, stopping=False, finish_requested=False):
 
 def slot4_objectives(tower):
     return ('Gems','Gems + placed tower') if tower is not None and tower.qualified else ('Gems',)
+
+
+def ticket_status_text(data):
+    ticket=data.get('time_scale')
+    if not isinstance(ticket,dict):
+        return 'Time Scale tickets: off'
+    if ticket.get('requested') is not True:
+        return ('Tickets: off · debit pending from prior match' if ticket.get('pending_match')
+                else 'Time Scale tickets: off')
+    speed=ticket.get('actual_speed')
+    actual=f'{speed}×' if speed in (1,2) else 'unverified'
+    count=ticket.get('confirmed_uses',0)
+    state=ticket.get('state')
+    pending=' · debit pending' if ticket.get('pending_match') else ''
+    return f'Tickets: requested 2× · actual {actual} · {count} confirmed'+pending+(' · stopped' if state=='uncertain' else '')
 
 
 def dashboard_summary(data, strategy_label):
@@ -198,7 +214,8 @@ class Controller:
     def running(self):
         return self.worker is not None and self.worker.poll() is None
 
-    def start(self, strategy, auto_recover=True, cancelled=None, auto_equip=False, *, preference_path=None):
+    def start(self, strategy, auto_recover=True, cancelled=None, auto_equip=False, *, preference_path=None,
+              use_time_scale_tickets=False):
         if self.running:
             return False
         if strategy not in STRATEGIES:
@@ -211,7 +228,8 @@ class Controller:
                 'Slot 4 selection is not qualified for native use yet. '
                 'Choose a strategy without an optional tower.')
         config = RunConfig('single', (LegConfig(selected.key, selected.revision,
-                            objective='victory' if selected.mode == 'Easy' else 'gems'),),
+                            objective='victory' if selected.mode == 'Easy' else 'gems',
+                            use_time_scale_tickets=use_time_scale_tickets),),
                            auto_recover=auto_recover)
         return self.start_configuration(config,cancelled=cancelled,preference_path=preference_path)
 
@@ -421,6 +439,7 @@ class App:
         self.closing = False
         self.update_handoff = False
         self.run_mode = tk.StringVar(value='single')
+        self.ticket_report = tk.StringVar(value='Time Scale tickets: off')
         self.rotation_legs = []
         self.rotation_edit_controls = []
         self.updater = UpdateService(install_root=ROOT)
@@ -519,6 +538,7 @@ class App:
                 else:
                     self.strategy.set(saved.label)
                     leg = preferences.legs[0]
+                    if hasattr(self,'use_tickets'):self.use_tickets.set(leg.use_time_scale_tickets)
                     if leg.optional_tower_key is not None:
                         self.slot4.set(next(label for label,tower in SLOT4_BY_LABEL.items()
                                             if tower.key==leg.optional_tower_key))
@@ -611,6 +631,8 @@ class App:
         self.message = tk.StringVar(value='Ready — open the TDS lobby, then press F1.')
         self._label(panel, textvariable=self.message, justify='left', anchor='w',
                     color=self.MUTED, wraplength=820).pack(fill='x')
+        self._label(panel, textvariable=self.ticket_report, size=9,
+                    color=self.MUTED, wraplength=820).pack(fill='x',pady=(4,0))
 
     def _build_setup(self, panel, ttk):
         import tkinter as tk
@@ -708,6 +730,11 @@ class App:
         preset = ttk.Entry(self.rotation_preset_row, textvariable=self.rotation_preset)
         preset.pack(side='left', fill='x', expand=True)
         self.rotation_edit_controls.append((preset, 'normal'))
+        self.rotation_tickets=tk.BooleanVar(value=False)
+        self.rotation_ticket_toggle=ttk.Checkbutton(self.rotation_preset_row,text='2× tickets',
+                                                   variable=self.rotation_tickets)
+        self.rotation_ticket_toggle.pack(side='left',padx=(12,0))
+        self.rotation_edit_controls.append((self.rotation_ticket_toggle,'normal'))
         self.rotation_preset_row.pack(fill='x', pady=(0, 7))
         self.rotation_slot4_row = tk.Frame(controls, bg=self.BG)
         self.rotation_slot4 = tk.StringVar()
@@ -751,6 +778,7 @@ class App:
         self.rotation_tree.bind('<<TreeviewSelect>>', self._read_rotation_row)
 
     def _rotation_strategy_changed(self, _event=None):
+        self.refresh_ticket_controls(getattr(self.controller,'running',False))
         if self.rotation_strategy.get()==XP_STRATEGY_LABEL:
             self.rotation_slot4_row.pack(fill='x', pady=(0, 7), before=self.rotation_commands)
             choices=slot4_objectives(SLOT4_BY_LABEL.get(self.rotation_slot4.get()))
@@ -770,6 +798,7 @@ class App:
                                          if (tower.key,tower.revision)==(leg.optional_tower_key,leg.optional_tower_revision)),''))
             self.rotation_objective.set('Gems + placed tower' if leg.objective=='gems_and_placement' else 'Gems')
             self.rotation_preset.set(leg.preset_name or '')
+            if hasattr(self,'rotation_tickets'):self.rotation_tickets.set(leg.use_time_scale_tickets)
             self._rotation_strategy_changed()
 
     def _render_rotation(self,index=None):
@@ -779,6 +808,7 @@ class App:
             tower=OPTIONAL_TOWERS.get(leg.optional_tower_key)
             tower_label=(f'{tower.perk} {tower.name}' if tower.perk else tower.name) if tower else '—'
             objective={'victory':'Victory','gems':'Gems','gems_and_placement':'Gems + placed tower'}[leg.objective]
+            if leg.use_time_scale_tickets:objective+=' · 2×'
             self.rotation_tree.insert('','end',iid=str(position),
                                       values=(f'{position+1}. {profile.label}',leg.preset_name or 'Manual handoff',
                                               tower_label,objective,leg.successful_runs))
@@ -807,6 +837,7 @@ class App:
                               optional_tower_key=tower.key if tower else None,
                               optional_tower_revision=tower.revision if tower else None,
                               objective=objective,
+                              use_time_scale_tickets=self.rotation_tickets.get() if hasattr(self,'rotation_tickets') else False,
                               preset_name=self.rotation_preset.get().strip() or None)
             except (KeyError,ValueError):
                 self.rotation_error.set('Choose a strategy, 1–100 successes and a qualified slot-4 tower/objective when required.')
@@ -914,18 +945,43 @@ class App:
                     color=self.MUTED, size=10, wraplength=760,
                     justify='left').pack(anchor='w', pady=(12, 0))
         tickets = tk.Frame(card, bg=self.SUBTLE, padx=12, pady=9)
+        self.ticket_row=tickets
         tickets.pack(fill='x', pady=(16, 0))
-        self._label(tickets, '2× Time Scale Tickets — OFF and unavailable', size=11,
-                    bold=True).pack(anchor='w')
-        self._label(tickets, 'Ticket balance and spend semantics are not integrated. The worker will not send ticket input.',
+        self.use_tickets=tk.BooleanVar(value=False)
+        self.ticket_toggle=tk.Checkbutton(tickets,text='Use Time Scale Tickets (2×) for Golden Scout',
+            variable=self.use_tickets,bg=self.SUBTLE,fg=self.TEXT,selectcolor=self.FIELD,
+            activebackground=self.SUBTLE,activeforeground=self.TEXT,font=('Segoe UI',10),takefocus=True)
+        self.ticket_toggle.pack(anchor='w')
+        self._label(tickets, ('Uses one owned ticket after all 50 actions. No ticket or Robux purchases. '
+                    'Uncertain debits block further use. '+
+                    ('' if time_scale.GOLDEN_TICKETS_QUALIFIED else 'Awaiting native 2× acceptance.')),
                     color=self.MUTED, size=9, wraplength=740,
                     justify='left').pack(anchor='w', pady=(2, 0))
         compatibility = tk.Frame(card, bg=self.SUBTLE, padx=12, pady=9)
+        self.compatibility_row=compatibility
         compatibility.pack(fill='x', pady=(8, 0))
         self._label(compatibility, 'Supported baseline', size=11, bold=True).pack(anchor='w')
         self._label(compatibility, 'Windows 11 · official Roblox GDK · 1920×991 at 120 DPI · English UI · UI Scale Large · 1× unless a verified ticket feature is explicitly enabled.',
                     color=self.MUTED, size=9, wraplength=740,
                     justify='left').pack(anchor='w', pady=(2, 0))
+
+    def refresh_ticket_controls(self,running):
+        key=(running,getattr(self,'strategy',None).get() if hasattr(self,'strategy') else None,
+             getattr(self,'rotation_strategy',None).get() if hasattr(self,'rotation_strategy') else None,
+             time_scale.GOLDEN_TICKETS_QUALIFIED)
+        if getattr(self,'_ticket_control_key',None)==key:return
+        self._ticket_control_key=key
+        for variable,control,strategy in (
+                ('use_tickets','ticket_toggle','strategy'),
+                ('rotation_tickets','rotation_ticket_toggle','rotation_strategy')):
+            if not hasattr(self,control):continue
+            profile=PROFILES_BY_LABEL.get(getattr(self,strategy).get())
+            golden=profile is not None and profile.key=='golden_scout_ten'
+            if not golden:getattr(self,variable).set(False)
+            getattr(self,control).configure(state='normal' if golden and not running and time_scale.GOLDEN_TICKETS_QUALIFIED else 'disabled')
+            if variable=='use_tickets':
+                if golden:self.ticket_row.pack(fill='x',pady=(16,0),before=self.compatibility_row)
+                else:self.ticket_row.pack_forget()
 
     def _build_diagnostics_updates(self, panel, ttk):
         import tkinter as tk
@@ -1054,6 +1110,7 @@ class App:
             fg=self.BG if can_install else self.MUTED)
 
     def _strategy_changed(self, _event=None):
+        self.refresh_ticket_controls(getattr(self.controller,'running',False))
         if _event is not None:
             self.start_error = None
         selection = STRATEGIES.get(self.strategy.get())
@@ -1187,8 +1244,9 @@ class App:
                 started=self.controller.start_configuration(config,cancelled=cancelled,
                                                             preference_path=self.run_preference_path)
             else:
+                ticket_settings=({'use_time_scale_tickets':True} if hasattr(self,'use_tickets') and self.use_tickets.get() else {})
                 started=self.controller.start(self.strategy.get(),auto_recover=self.auto_recover.get(),
-                                              cancelled=cancelled,preference_path=self.run_preference_path)
+                                              cancelled=cancelled,preference_path=self.run_preference_path,**ticket_settings)
             if started:
                 self.message.set(self.controller.startup_message)
         except (OSError, ValueError, RuntimeError) as exc:
@@ -1266,6 +1324,7 @@ class App:
         speed = data.get('speed_scale')
         self.speed_display.set(
             f"{speed}×" if speed in (1, 2) else 'Pending')
+        if hasattr(self,'ticket_report'):self.ticket_report.set(ticket_status_text(data))
         self.progress_bar.configure(maximum=max(1,target),
                                     value=actions if isinstance(actions, int) else 0)
         if running:
@@ -1316,6 +1375,7 @@ class App:
         self.single_mode_button.configure(state=states.recovery)
         for control,idle_state in self.rotation_edit_controls:
             control.configure(state='disabled' if running else idle_state)
+        self.refresh_ticket_controls(running)
         self.refresh_diagnostics()
         if self.closing and not running:
             self.hotkeys.close()

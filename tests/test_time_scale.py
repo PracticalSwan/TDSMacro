@@ -321,6 +321,37 @@ class TimeScaleTests(unittest.TestCase):
             with self.subTest(duplicate=method), self.assertRaises(ValueError):
                 getattr(transaction, method)(*arguments)
 
+    def test_restart_restores_only_recorded_speed_and_settles_exact_debit(self):
+        self.pending_balance_transaction()
+        restored=time_scale.TicketGate.resume_balance(self.journal_path)
+        self.assertEqual(restored.state,'pending_balance')
+        self.assertEqual(restored.settle_balance(self.balance_observation(6),
+                                                 self.balance_observation(7)),'confirmed')
+        settled=time_scale.TicketGate.resume_balance(self.journal_path)
+        self.assertEqual(settled.state,'confirmed')
+        self.assertEqual(settled._speed_sample,7)
+        with self.assertRaises(ValueError):settled.reserve_input()
+
+    def test_restart_refuses_uncertain_input_and_malformed_or_changed_journals(self):
+        self.armed_transaction()
+        with self.assertRaisesRegex(ValueError,'uncertain'):
+            time_scale.TicketGate.resume_balance(self.journal_path)
+        invalid=[b'[]\n[]\n',b'{}\n{}\n',b'x'*8193]
+        for raw in invalid:
+            with self.subTest(raw=raw[:16]):
+                self.journal_path.write_bytes(raw)
+                with self.assertRaises(ValueError):
+                    time_scale.TicketGate.resume_balance(self.journal_path)
+
+    def test_restart_refuses_forged_speed_or_settlement_order(self):
+        self.pending_balance_transaction()
+        rows=self.journal_lines()
+        for field,value in [('first_sample_id',2),('last_sample_id',4),('speed','1x'),('match_id','other')]:
+            altered=[dict(row) for row in rows];altered[1][field]=value
+            self.journal_path.write_text(''.join(json.dumps(row)+'\n' for row in altered),encoding='utf-8')
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                time_scale.TicketGate.resume_balance(self.journal_path)
+
     def test_confirm_speed_rejects_invalid_speed_evidence(self):
         transaction = self.armed_transaction()
         invalid = [

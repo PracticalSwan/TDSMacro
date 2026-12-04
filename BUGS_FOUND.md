@@ -1,10 +1,22 @@
 # Bugs found — active TDS Macro defect register
 
+## December 5 ICT - game-update acceptance
+
+### BUG-072 - shifted Survival menu prevents current setup
+
+The fresh native open_play reached the holiday menu but the previous Easy/Hardcore caption bounds scored zero. Current labels are19px/18px lower while the Survival heading remains at its existing bounds. Register the current layout with the same three complete template images, unchanged .90 threshold and shared Golden/Hardcore transition guards. No new OCR or runtime images. A sanitized three-label fixture and each missing-anchor negative pass;73 observer/navigation checks pass. Native continuation passed Easy/Solo. Hardcore entry still needs current-update native proof.
+
+### BUG-073 - holiday voting room invalidates board-row and walking assumptions (open)
+
+The new brown/decorated headers fail the red-only distant four-banner detector. The current wooden platform fails neutral-stone support, fixed posts occlude boards, and a moving train crosses the approach. Native setup correctly stopped before walking, vote/Ready and purchases. Private camera surveys establish a four-span warm-label candidate; guarded short probes establish initial wood support. Current work must verify a clear, bounded approach and close-view exact titles, then vote/badge/Ready, for both modes. Do not run the old uninterrupted W2.8 approach on the changed room, guess board positions, weaken terrain/focus checks, change the pinned Wretched Front match route or add versionOCR. No release acceptance yet.
+
 ## December 4 16:58 ICT - afternoon maintenance audit
 
 ### BUG-070 - shared wide-border OCR artifact defeats valid Scout price
 
 The morning installed 3270439 session reconciles 46/57 credited victories (20,700 Coins), ten uncredited failures and one owner stop. Four quote/cash refusals and two pre-click placement refusals preceded input. Retained frames from attempts 004/0001, 005/0002, 010/0001 and 013/0001 reproduce wide raw AND inverted $2501 versus exact green mask $250, tight inverse $250 and full-height $250; all green price glyphs remain inside tight bounds. Existing majority consensus accepted the same gold-border artifact twice. Route a complete conflicting mask/majority through existing bounded tight and full-height checks, clearing the majority first. No added normal reads, repaired digits or changed price/affordability/camera guard. All four red native fixtures pass after correction; extra-slot and real green trailing-digit negatives reject. Two other quote-refusal frames are unavailable; no retrospective credit. Three count refusals occurred; two retained frames now resolve to 8 and 7 with Codex's capacity-independent source; one frame unavailable. One foreground stop correctly withheld input. Three lost post-vote title and one VIP prompt preparation stops recovered; no new alias, route or retry justified by current audit. All 14 recoveries reached lobby.
+
+Native acceptance: exact 8dfabfc frozen build completed a full 50-action 450-Coin victory and entered match 2 without recovery. The four saved price cases remain the exact regression evidence, not a claim of every possible border recurrence.
 
 ### BUG-071 - increasing maximum is irrelevant to placed count (owner decision)
 

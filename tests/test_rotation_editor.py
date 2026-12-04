@@ -36,6 +36,7 @@ class RotationEditorTests(unittest.TestCase):
         panel.rotation_strategy=Value(app.XP_STRATEGY_LABEL)
         panel.rotation_quota=Value('2')
         panel.rotation_preset=Value()
+        panel.rotation_tickets=Value(False)
         panel.rotation_slot4=Value('Enforcer')
         panel.rotation_objective=Value('Gems + placed tower')
         panel.rotation_error=Value()
@@ -54,6 +55,22 @@ class RotationEditorTests(unittest.TestCase):
         panel=self.panel()
         panel._render_rotation=app.App._render_rotation.__get__(panel)
         return panel
+
+    def test_golden_ticket_option_round_trips_per_leg_and_cannot_spill_into_hardcore(self):
+        panel=self.live_panel()
+        golden=registry.STRATEGY_PROFILES['golden_scout_ten']
+        panel.rotation_strategy.set(golden.label)
+        panel.rotation_tickets.set(True)
+        panel._edit_rotation('add')
+        self.assertTrue(panel.rotation_legs[0].use_time_scale_tickets)
+        self.assertIn('2×',panel.rotation_tree.rows['0'][3])
+        panel.rotation_tree.selection_set('0');panel.rotation_tickets.set(False)
+        panel._read_rotation_row(None)
+        self.assertTrue(panel.rotation_tickets.get())
+        panel.rotation_strategy.set(registry.STRATEGY_PROFILES['hardcore_gems_three'].label)
+        panel._edit_rotation('add')
+        self.assertEqual(len(panel.rotation_legs),1)
+        self.assertTrue(panel.rotation_error.get())
 
     def test_exact_preset_is_preserved_per_leg_and_round_trips(self):
         panel=self.live_panel()

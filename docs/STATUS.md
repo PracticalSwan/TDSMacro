@@ -1,4 +1,16 @@
-# Current project status - December 4, 2026 (Asia/Bangkok)
+# Current project status - December 5, 2026 (Asia/Bangkok)
+
+## December 5 ICT - current game update and ticket-first acceptance
+
+Owner prioritizes Golden-only 2x ticket completion and now owns Mecha Base, which joins slot-4 qualification but is not admitted. Fresh process inspection found no installed GUI/worker; the December 4 preview ended with user_stop, reporting25 victories /11,250 Coins /26 attempts /zero recoveries. Its last49-action attempt remains uncredited. Installation, rollback and prior948/55 CI/native50/replay evidence are preserved.
+
+The new game update changes the Survival menu and holiday voting room. Native Golden name/perk preflight and corrected Easy/Solo entry passed. Two ticket acceptance starts stopped before match purchases or ticket consumption: first on shifted menu labels, second on decorated board-row recognition. The shared menu now reuses its three existing caption templates at measured positions;73 observer/navigation checks pass. The wooden platform, fixed posts and moving train require a new measured voting approach. Camera-only survey and bounded short probes are private evidence; no holiday navigation or current-update full match is accepted yet. All affected Golden/Hardcore recognition boundaries must pass current-update native verification before release; do not replace working recognizers speculatively.
+
+Ticket runtime now connects the after50 activation hook to the existing one-ticket gate, separates2x proof from later N-1 settlement, and persists a pending fence in the existing settings directory across engine restarts. Eight fake-native adapter/journal tests and26 speed/gate checks pass; normal GUI/config requests remain gated until native receipts/replay/debits pass. Preset/runtime/recovery work remains preserved and unfinished. No v1.0 release, new installation or continuous running claim.
+
+## December 4 17:14 ICT - afternoon frozen native acceptance
+
+Exact `8dfabfc` [Windows CI 47311696713](https://github.com/PracticalSwan/TDSMacro/actions/runs/47311696713): 948 tests / 55 suites, frozen build passed. Local frozen package self-check passed, 170/170 UI asset hashes, 1,389 files, zero private/retired paths; installed SHA-256 `3174d77e5463e5199025caf8e7874de202f6c8918db44124b2761fc737d0f070`, previous morning preview preserved. Fresh native Golden preset Apply and full ordered/perk proof completed without preset writes. GUI 57208, worker 49456, session app_20261204_170242_740819: full 50-action Dead Ahead Easy Solo Victory, 442 seconds, 450 Coins, ten L4 Scouts, 40 E keys, 34 selection clicks, 1x. Receipt equals ledger. Automatic Play Again passed map vote/camera/price checks and started match 2; 4/50 confirmed at 17:14 ICT, zero recoveries, continuous mode and automatic recovery on, tickets off. No other input owner. No extended reliability claim or public release. Codex session/preset/recovery wiring remains unstaged.
 
 ## December 4 16:58 ICT - afternoon maintenance audit
 

@@ -169,11 +169,16 @@ class PresetPanel:
         if not re.fullmatch(r'[a-z ]{1,64}', target, re.ASCII) or target == 'search':
             raise StopRun('Native preset search supports exact English letter/space names.', kind='setup')
         first = self._read()
-        self.session.driver.wait(.15)
-        second = self._read()
-        if (first.query is None or first.query != second.query
-                or first.search_point is None or second.search_point is None):
-            raise StopRun('Loadouts search did not verify twice.', kind='setup')
+        deadline = self.session.now()+5
+        while True:
+            self.session.driver.wait(.15)
+            second = self._read()
+            if (first.query is not None and first.query == second.query
+                    and first.search_point is not None and second.search_point is not None):
+                break
+            if self.session.now() >= deadline:
+                raise StopRun('Loadouts search did not verify twice.', kind='setup')
+            first = second
         if second.query != target:
             def gate():
                 current = self._read()
@@ -198,7 +203,14 @@ class PresetPanel:
         self._apply_prepared = True
         def gate():
             current = self._read()
-            if current.query != target or not _same_row(row, current.row):
+            if not _same_row(row, current.row):
+                raise StopRun('The exact named Apply changed before input.', kind='setup')
+            if current.query != target:
+                # A blinking caret can make only the query unreadable. Keep
+                # input withheld until two literal query/row reads return;
+                # never repair text or repeat a selection/mutation.
+                current = PanelRead(target, None, self._stable_row(target, 'apply'))
+            if not _same_row(row, current.row):
                 raise StopRun('The exact named Apply changed before input.', kind='setup')
         self._click(row.point, gate)
         self._stable_row(target, 'equipped')

@@ -440,7 +440,8 @@ def restart_client(control,platform,report,*,locate=locate_client,close=close_cl
 
 def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_client,max_recoveries=3,
               idle_lobby_seconds=0,initial_expected=None,strategy_id='golden_scout',auto_equip=False,
-              strategy_profile=None,rotation=None,optional_tower_profile=None,objective=None):
+              strategy_profile=None,rotation=None,optional_tower_profile=None,objective=None,preset_name=None,
+              use_time_scale_tickets=None):
     from .hardcore_plan_v2 import is_hardcore_v2
 
     hardcore=is_hardcore_v2(strategy_id)
@@ -477,16 +478,24 @@ def supervise(output,platform,profile,*,attempt=None,restart=None,locate=locate_
         if active_leg is not None and active_leg.optional_tower_key is not None:
             from .registry import resolve_optional_tower
             active_optional=resolve_optional_tower(active_leg.optional_tower_key,active_leg.optional_tower_revision)
+        active_preset=preset_name
+        if active_leg is not None:
+            leg_preset=getattr(active_leg,'preset_name',None)
+            if preset_name is not None and preset_name!=leg_preset:
+                raise StopRun('The supervisor preset does not match the immutable rotation leg.',kind='strategy')
+            active_preset=leg_preset
         session=Session(driver,path,active_path,control=control,totals=totals,
                         strategy_id=active_strategy,auto_equip=auto_equip,strategy_profile=active_profile,
                         rotation=rotation,optional_tower_profile=active_optional,
-                        objective=active_leg.objective if active_leg is not None else objective)
+                        objective=active_leg.objective if active_leg is not None else objective,
+                        preset_name=active_preset,use_time_scale_tickets=use_time_scale_tickets)
         idle_pending=(idle_lobby_seconds and not context.get('idle_lobby_monitor_completed')
                       and not context.get('idle_lobby_disconnect_confirmed'))
         return session.run(continuous=True,idle_lobby_seconds=idle_lobby_seconds if idle_pending else 0)
     attempt=attempt or run_attempt
     def finish(result):
         result={**result,**totals,'recoveries':context['recoveries']}
+        if 'time_scale' in context:result['time_scale']=context['time_scale']
         if rotation is not None:
             result['rotation']=rotation.progress_data()
             active=STRATEGY_PROFILES[result['rotation']['strategy_key']]

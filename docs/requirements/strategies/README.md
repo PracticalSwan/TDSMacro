@@ -1,6 +1,6 @@
 # Strategy execution requirements
 
-**Status:** December 3 v1-integration retains the six-tab GUI, immutable configuration and exact-once receipt ledger. Enforcer and Operator are admitted explicit slot-4 profiles for manually equipped, Gem-counted runs; numeric XP OCR is not requested. Other optional profiles and slot-4 rotation await native qualification. Golden 10 to Hardcore Gems 3 has an opt-in manual lobby handoff; automatic presets still require positive ordered five-slot/perk readback. Native mixed acceptance and Golden-only ticket qualification remain open. Mecha Base is deferred, and public stable remains v0.5.5. See [current status](../../STATUS.md).
+**Status:** December 3 v1-integration retains the six-tab GUI, immutable configuration and exact-once receipt ledger. Enforcer and Operator are admitted explicit slot-4 profiles for manually equipped, Gem-counted runs; numeric XP OCR is not requested. Other optional profiles and slot-4 rotation await native qualification. Golden 10 to Hardcore Gems 3 has an opt-in manual lobby handoff; automatic presets still require positive ordered five-slot/perk readback. Native mixed acceptance and Golden-only ticket qualification remain open. Mecha Base is owned as of December 5 and awaits optional slot-4 qualification; public stable remains v0.5.5. See [current status](../../STATUS.md).
 
 Each selectable strategy has a separate requirement sheet:
 
@@ -42,4 +42,4 @@ Each selectable strategy has a separate requirement sheet:
 
 **v1.0 planning:** [Legacy consolidation](../../plans/2026-11-25-v1.0-legacy-consolidation.md) requires Golden 9 removal from all v1.0 executable paths; older preparation-only profiles are subject to dependency audit. Existing v0.x releases remain historical.
 
-Future [skin and speed compatibility](../../plans/2026-11-28-v1.0-skin-speed-performance.md): Golden-only 2x tickets explicit opt-in, Hardcore forced 1x. Current release remains 1x. Mecha Base deferred.
+Future [skin and speed compatibility](../../plans/2026-11-28-v1.0-skin-speed-performance.md): Golden-only 2x tickets explicit opt-in, Hardcore forced 1x. Current release remains 1x. Mecha Base is owned and awaits qualification.

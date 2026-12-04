@@ -101,7 +101,7 @@ class RotationRuntimeTests(unittest.TestCase):
             output=Path(temp)
             config=RunConfig.from_dict({'version':1,'mode':'rotation','legs':[
                 {'strategy_key':'golden_scout_ten','strategy_revision':1},
-                {'strategy_key':'golden_scout_ten','strategy_revision':1},
+                {'strategy_key':'golden_scout_ten','strategy_revision':1,'use_time_scale_tickets':True},
             ]})
             journal=RotationJournal(output/'rotation.jsonl','rotation_test',config)
             first=resolve_strategy('golden_scout_ten',1)
@@ -120,6 +120,7 @@ class RotationRuntimeTests(unittest.TestCase):
             session.transition=transition
 
             def playback(path,driver,folder,**kwargs):
+                self.assertEqual('speed_activation' in kwargs,journal.progress.leg_index==1)
                 actions=len(session.strategy.steps)
                 digest=session.profile['strategy_sha256']
                 count=10
@@ -135,7 +136,9 @@ class RotationRuntimeTests(unittest.TestCase):
                     return receipt
                 return SimpleNamespace(profile=session.profile,output=folder,play=play)
 
-            with patch('tds_auto.session.Playback',side_effect=playback):
+            with patch('tds_auto.session.Playback',side_effect=playback), \
+                    patch('tds_auto.ticket_runtime.GoldenTickets',return_value=SimpleNamespace(
+                        actual_speed=None,pending=None,summary=lambda:{'requested':True,'actual_speed':None})):
                 result=session.run(continuous=True)
             self.assertEqual(result['status'],'rotation_complete')
             self.assertEqual(result['wins'],2)
@@ -145,3 +148,15 @@ class RotationRuntimeTests(unittest.TestCase):
                                     ('map','golden_scout_ten'),('play',50)])
             records=[json.loads(row) for row in (output/'rotation.jsonl').read_text(encoding='utf-8').splitlines()]
             self.assertEqual([entry['strategy_key'] for entry in records],['golden_scout_ten'] * 2)
+
+    def test_disabled_leg_retains_pending_debit_without_reporting_a_ticket_request(self):
+        session=Session.__new__(Session);session.strategy_id='golden_scout'
+        runtime=SimpleNamespace(pending=object(),summary=lambda:{'requested':True,'actual_speed':2,
+            'pending_match':'previous','confirmed_uses':0})
+        session.control=SimpleNamespace(context={},golden_tickets=runtime)
+        session.configure_tickets(False)
+        self.assertFalse(session.control.context['time_scale']['requested'])
+        self.assertIsNone(session.control.context['time_scale']['actual_speed'])
+        self.assertEqual(session.control.context['time_scale']['pending_match'],'previous')
+        runtime.pending=None;session.configure_tickets(False)
+        self.assertNotIn('time_scale',session.control.context)

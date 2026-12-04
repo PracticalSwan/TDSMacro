@@ -24,7 +24,9 @@ from .maps import Board,read_boards,find_target,read_headers,visible_target,vip_
 from .navigation import Navigator,MENU_ROUTE,HARDCORE_MENU_ROUTE
 from .hardcore_plan_v2 import PLAN_ID as PLAN_V2_ID,XP_PLAN_ID as PLAN_V2_XP_ID,is_hardcore_v2,load_hardcore_plan_v2
 from .hardcore_vision import wretched_match_ready,wretched_price
+from .loadout_proof import AUTHORIZED_SCOPE,CausalLoadoutProver,LoadoutProofPlan
 from .observer import Observer,ink
+from .preset_panel import PresetPanel
 from .phase1 import capture,locate_roblox,BlankCapture,Window
 from .resources import LocalOCR,HudReader,parse_cash
 from .run import Playback,ROOT
@@ -93,7 +95,7 @@ class Session:
 
     def __init__(self,driver,output,profile_path=None,read_frame=None,now=time.monotonic,control=None,totals=None,
                  strategy_id='golden_scout',auto_equip=False,strategy_profile=None,rotation=None,
-                 optional_tower_profile=None,objective=None):
+                 optional_tower_profile=None,objective=None,preset_name=None,use_time_scale_tickets=None):
         self.auto_equip=bool(auto_equip)
         self.driver=driver
         self.output=Path(output)
@@ -105,6 +107,25 @@ class Session:
         self.optional_tower_profile=optional_tower_profile
         self.objective=objective
         self.rotation=rotation
+        leg_preset=None
+        if rotation is not None:
+            leg_preset=getattr(rotation.config.legs[rotation.progress.leg_index],'preset_name',None)
+            if preset_name is not None and preset_name!=leg_preset:
+                raise StopRun('The supplied preset does not match the immutable rotation leg.',kind='strategy')
+            preset_name=leg_preset
+        if preset_name is not None and self.auto_equip:
+            raise StopRun('Auto Equip cannot authorize configured preset switching.',kind='setup')
+        if preset_name is not None and strategy_profile is None:
+            raise StopRun('A preset requires an exact configured strategy profile.',kind='setup')
+        self.preset_name=preset_name
+        if rotation is not None:
+            leg_tickets=rotation.config.legs[rotation.progress.leg_index].use_time_scale_tickets
+            if use_time_scale_tickets is not None and use_time_scale_tickets!=leg_tickets:
+                raise StopRun('The ticket request does not match the immutable rotation leg.',kind='strategy')
+            use_time_scale_tickets=leg_tickets
+        if use_time_scale_tickets is None:
+            use_time_scale_tickets=False
+        self.configure_tickets(use_time_scale_tickets)
         self._rotation_preflight=False
         self.check_strategy_profile(profile_path)
         if strategy_id=='golden_scout':
@@ -128,6 +149,22 @@ class Session:
         self.driver.before_click=self.click_gate
         self.board_index=None
         self.totals=totals if totals is not None else {"attempts":0,"matches_completed":0,"wins":0,"coins_total":0}
+
+    def configure_tickets(self,requested):
+        if type(requested) is not bool or (requested and self.strategy_id!='golden_scout'):
+            raise StopRun('Time Scale tickets require an explicit Golden-only request.',kind='setup')
+        self.use_time_scale_tickets=requested
+        if requested and not hasattr(self.control,'golden_tickets'):
+            from .ticket_runtime import GoldenTickets
+            self.control.golden_tickets=GoldenTickets()
+        runtime=getattr(self.control,'golden_tickets',None)
+        if requested:
+            runtime.actual_speed=None
+            self.control.context['time_scale']=runtime.summary()
+        elif runtime is not None and runtime.pending is not None:
+            self.control.context['time_scale']={**runtime.summary(),'requested':False,'actual_speed':None}
+        else:
+            self.control.context.pop('time_scale',None)
 
     def check_strategy_profile(self, profile_path):
         profile=getattr(self,'strategy_profile',None)
@@ -176,7 +213,34 @@ class Session:
         tower=getattr(self,'optional_tower_profile',None)
         current=(tower.key,tower.revision) if tower is not None else (None,None)
         return (rotation.current_profile().loadout!=self.strategy_profile.loadout
-                or (leg.optional_tower_key,leg.optional_tower_revision)!=current)
+                or (leg.optional_tower_key,leg.optional_tower_revision)!=current
+                or getattr(leg,'preset_name',None)!=getattr(self,'preset_name',None))
+
+    def _apply_preset_and_prove(self):
+        try:
+            panel=PresetPanel(self,self.output/'preset_transactions.jsonl')
+            panel.open()
+            panel.apply(self.preset_name)
+            panel.close()
+            optional=getattr(self,'optional_tower_profile',None)
+            optional_key=optional.key if optional is not None else None
+            plan=LoadoutProofPlan.for_strategy(self.strategy_profile.key,optional_key)
+            prover=CausalLoadoutProver(self,self.navigator,self.output/'loadout_proof.jsonl',
+                                       scope=AUTHORIZED_SCOPE)
+            observed=prover.prove(plan)
+            required=dict(plan.required)
+            expected=tuple(required.get(slot,'') for slot in range(1,6))
+            if observed!=expected:
+                raise StopRun(f'The loadout proof did not match the configured profile: expected {expected}, observed {observed}.',kind='failure')
+            self.status('preset_loadout_proved',preset_name=self.preset_name,loadout=observed)
+        except StopRun as exc:
+            if exc.kind in {'user_stop','window_changed','storage','strategy'}:
+                raise
+            raise StopRun(f'Configured preset setup failed: {exc}',kind='setup') from exc
+        except RuntimeError as exc:
+            # A raw OCR failure after Apply is also an uncertain transaction,
+            # never an invitation for the supervisor to apply it again.
+            raise StopRun(f'Configured preset setup failed: {exc}',kind='setup') from exc
 
     def select_next_golden_leg(self,rotation,result):
         self._rotation_preflight=False
@@ -190,6 +254,7 @@ class Session:
                 raise StopRun(str(exc),kind='setup') from exc
             raise
         self.strategy_profile=profile
+        self.configure_tickets(rotation.config.legs[rotation.progress.leg_index].use_time_scale_tickets)
         self.profile_path=ROOT/profile.profile_path
         self.check_strategy_profile(self.profile_path)
         self.profile,self.strategy=load_golden_profile(self.profile_path)
@@ -199,10 +264,10 @@ class Session:
         self.prepare_camera()
         self._rotation_preflight=True
 
-    def wait_for_manual_loadout(self, result):
-        """Park at a verified lobby and require explicit continuation in Roblox."""
+    def wait_for_loadout(self, result, *, manual):
+        """Reach a verified lobby; manual handoffs also await explicit resume."""
         profile = self.rotation.current_profile()
-        if not self.rotation.config.manual_loadout_changes:
+        if manual and not self.rotation.config.manual_loadout_changes:
             raise StopRun('The next loadout requires positive lobby verification.', kind='setup')
         route = 'return_victory' if self.strategy_profile.mode == 'Easy' else 'return_lobby'
         self._rotation_preflight = False
@@ -214,28 +279,43 @@ class Session:
         except StopRun as exc:
             if exc.kind in {'user_stop', 'window_changed', 'storage', 'strategy'}:
                 raise
-            raise StopRun(f'Manual rotation could not verify the lobby: {exc}', kind='setup') from exc
+            raise StopRun(f'Rotation could not verify the lobby: {exc}', kind='setup') from exc
 
-        pause = self.control.path / 'pause'
-        platform = self.driver.platform
-        while True:
-            pause.touch(exist_ok=True)
-            self.status('waiting_for_loadout', next_strategy_key=profile.key,
-                        required_loadout=list(profile.loadout))
-            while self.control.paused():
-                if self.input_stop_requested() or platform.stop_requested():
-                    raise StopRun('Stopped while waiting for a manual loadout change.', kind='user_stop')
-                platform.sleep(.1)
-            try:
-                first = self.observer.observe(self.frame()).state
-                self.driver.wait(.25)
-                second = self.observer.observe(self.frame()).state
-            except StopRun as exc:
-                if exc.kind != 'focus_lost':
-                    raise
-                continue
-            if first == second == 'lobby':
-                return profile
+        if not manual:
+            leg = self.rotation.config.legs[self.rotation.progress.leg_index]
+            self.status('preset_handoff_lobby_verified', next_strategy_key=profile.key,
+                        preset_name=getattr(leg,'preset_name',None))
+            return profile
+
+        if manual:
+            pause = self.control.path / 'pause'
+            platform = self.driver.platform
+            while True:
+                pause.touch(exist_ok=True)
+                self.status('waiting_for_loadout', next_strategy_key=profile.key,
+                            required_loadout=list(profile.loadout))
+                while self.control.paused():
+                    if self.input_stop_requested() or platform.stop_requested():
+                        raise StopRun('Stopped while waiting for a manual loadout change.', kind='user_stop')
+                    platform.sleep(.1)
+                try:
+                    first = self.observer.observe(self.frame()).state
+                    self.driver.wait(.25)
+                    second = self.observer.observe(self.frame()).state
+                except StopRun as exc:
+                    if exc.kind != 'focus_lost':
+                        raise
+                    continue
+                if first == second == 'lobby':
+                    return profile
+    def wait_for_manual_loadout(self, result):
+        return self.wait_for_loadout(result,manual=True)
+
+    def wait_for_preset_loadout(self, result):
+        leg=self.rotation.config.legs[self.rotation.progress.leg_index]
+        if getattr(leg,'preset_name',None) is None:
+            raise StopRun('Preset handoff requires an exact configured preset.',kind='setup')
+        return self.wait_for_loadout(result,manual=False)
 
     def input_stop_requested(self):
         # F2 remains immediate; the separate graceful request becomes an input
@@ -283,6 +363,9 @@ class Session:
         profile=getattr(self,'strategy_profile',None)
         if profile is not None:
             data.update(strategy_key=profile.key,strategy_revision=profile.revision)
+        preset_name=getattr(self,'preset_name',None)
+        if preset_name is not None:
+            data['preset_name']=preset_name
         if getattr(self,'objective',None) is not None:
             data['objective']=self.objective
         rotation=getattr(self,'rotation',None)
@@ -353,6 +436,7 @@ class Session:
             self.allowed.update({'inventory_list','inventory_list_2192','inventory_search_2192'})
         if name in {'easy','hardcore'}:
             self.allowed.add('survival_menu_2200')
+            self.allowed.add('survival_menu_current')
         if name=='solo':
             self.allowed.add('squad_easy_2203')
         self.status(name)
@@ -585,7 +669,7 @@ class Session:
         opened=self.transition('open_play')
         if opened=='play_menu':
             return self.transition('survival')
-        if opened in {'survival_menu','survival_menu_2200'}:
+        if opened in {'survival_menu','survival_menu_2200','survival_menu_current'}:
             return opened
         raise StopRun(f'Play did not reach a verified Survival menu: {opened}.',kind='setup')
 
@@ -594,19 +678,23 @@ class Session:
             raise StopRun('Auto Equip unavailable: the current UI does not expose five explicit EMPTY labels. Equip manually.', kind='setup')
         self.lobby()
         inventory=self.transition('open_inventory')
-        if inventory in INVENTORY_LIST_STATES:
-            self.transition('scout_details')
-        deadline=self.now()+5
-        stable=0
-        while self.now()<deadline:
-            frame=self.frame()
-            stable=stable+1 if verify_inventory(frame) is None else 0
-            if stable>=2:
-                self.save_frame(frame,'loadout_identity.png')
-                break
-            self.driver.wait(.2)
+        if getattr(self,'preset_name',None) is not None:
+            self.allowed=set(INVENTORY_LIST_STATES)
+            self._apply_preset_and_prove()
         else:
-            raise StopRun('Equipped Scout/Golden label/slot-1 perk not confirmed; skin portraits are not checked.',kind='setup')
+            if inventory in INVENTORY_LIST_STATES:
+                self.transition('scout_details')
+            deadline=self.now()+5
+            stable=0
+            while self.now()<deadline:
+                frame=self.frame()
+                stable=stable+1 if verify_inventory(frame) is None else 0
+                if stable>=2:
+                    self.save_frame(frame,'loadout_identity.png')
+                    break
+                self.driver.wait(.2)
+            else:
+                raise StopRun('Equipped Scout/Golden label/slot-1 perk not confirmed; skin portraits are not checked.',kind='setup')
         self.transition('close_inventory')
         self.lobby()
         self.enter_survival_menu()
@@ -645,32 +733,35 @@ class Session:
         if inventory not in INVENTORY_LIST_STATES:
             raise StopRun(f'Hardcore inventory did not open: {inventory}.',kind='setup')
         self.allowed=set(INVENTORY_LIST_STATES)
-        observed=[]
-        optional=getattr(self,'optional_tower_profile',None)
-        required=tuple(self.hardcore_plan.required_loadout)
-        if optional is not None:
-            required+=((4,optional.name),)
-        for slot,tower in required:
-            target=tower.casefold()
-            self.status('hardcore_tower_search',tower=tower,slot=slot)
-            detail=self.navigator.search_tower(target)
-            if detail!=(target,'unequip'):
-                raise StopRun(f'{tower} must be manually equipped and positively searched.',kind='setup')
-            # search_tower already requires two stable exact name/action reads.
-            # Only a separate perk fact needs new observations here.
-            if slot==4 and optional.perk=='Golden':
-                for attempt in range(2):
-                    if verify_inventory(self.frame()) is not None:
-                        raise StopRun('The configured slot-4 Scout requires a verified Golden perk.',kind='setup')
-                    if attempt==0:self.driver.wait(.15)
-            if target=='crook boss' and is_hardcore_v2(self.strategy_id):
-                perk_evidence=self.navigator.verify_regular_crook_boss()
-                self.status('hardcore_regular_crook_verified', evidence=perk_evidence)
-            observed.append(target)
-        self.save_frame(self.frame(),'hardcore_loadout_identity.png')
-        self.status('hardcore_inventory_verified',equipped_names=observed,
-                    equip_actions=0,slot_order='pending_in_match_text_verification',
-                    occupancy_graphics_authoritative=False)
+        if getattr(self,'preset_name',None) is not None:
+            self._apply_preset_and_prove()
+        else:
+            observed=[]
+            optional=getattr(self,'optional_tower_profile',None)
+            required=tuple(self.hardcore_plan.required_loadout)
+            if optional is not None:
+                required+=((4,optional.name),)
+            for slot,tower in required:
+                target=tower.casefold()
+                self.status('hardcore_tower_search',tower=tower,slot=slot)
+                detail=self.navigator.search_tower(target)
+                if detail!=(target,'unequip'):
+                    raise StopRun(f'{tower} must be manually equipped and positively searched.',kind='setup')
+                # search_tower already requires two stable exact name/action reads.
+                # Only a separate perk fact needs new observations here.
+                if slot==4 and optional.perk=='Golden':
+                    for attempt in range(2):
+                        if verify_inventory(self.frame()) is not None:
+                            raise StopRun('The configured slot-4 Scout requires a verified Golden perk.',kind='setup')
+                        if attempt==0:self.driver.wait(.15)
+                if target=='crook boss' and is_hardcore_v2(self.strategy_id):
+                    perk_evidence=self.navigator.verify_regular_crook_boss()
+                    self.status('hardcore_regular_crook_verified', evidence=perk_evidence)
+                observed.append(target)
+            self.save_frame(self.frame(),'hardcore_loadout_identity.png')
+            self.status('hardcore_inventory_verified',equipped_names=observed,
+                        equip_actions=0,slot_order='pending_in_match_text_verification',
+                        occupancy_graphics_authoritative=False)
         self.transition('close_inventory')
         self.lobby()
         self.enter_survival_menu()
@@ -733,7 +824,7 @@ class Session:
                 self.driver.wait(.15)
             else:
                 self.save_frame(self.frame(),f'hardcore_hotbar_slot_{slot}_unverified.png')
-                raise StopRun(f'Native name tooltip at slot {slot} did not verify twice.',kind='setup')
+                raise StopRun(f'Solo Ready/zero count or native name tooltip at slot {slot} did not verify twice.',kind='setup')
 
         optional=None
         selected_profile=getattr(self,'optional_tower_profile',None)
@@ -1536,7 +1627,11 @@ class Session:
             outcome=session.run_profile(matches,repeat_route,prepare_only,continuous)
             if outcome['status']!='rotation_switch':
                 return outcome
-            profile=session.wait_for_manual_loadout(outcome['matches'][-1])
+            leg=rotation.config.legs[rotation.progress.leg_index]
+            if getattr(leg,'preset_name',None) is None:
+                profile=session.wait_for_manual_loadout(outcome['matches'][-1])
+            else:
+                profile=session.wait_for_preset_loadout(outcome['matches'][-1])
             progress=rotation.progress
             path=self.output/f'rotation_loop_{progress.loop_index+1:03d}_leg_{progress.leg_index+1:03d}'
             path.mkdir()
@@ -1546,7 +1641,8 @@ class Session:
             session=Session(self.driver,path,rotation.root/profile.profile_path,
                             now=self.now,read_frame=self.capture,control=self.control,totals=self.totals,
                             strategy_id=profile.engine_id,strategy_profile=profile,rotation=rotation,
-                            optional_tower_profile=optional,objective=leg.objective)
+                            optional_tower_profile=optional,objective=leg.objective,
+                            preset_name=leg.preset_name)
             self.active_session=session
 
     def run_profile(self,matches,repeat_route,prepare_only,continuous):
@@ -1582,12 +1678,30 @@ class Session:
             self.check_strategy_profile(self.profile_path)
             self.totals['attempts']+=1
             match_number=self.totals['attempts']
-            self.status('playing',match=match_number,continuous=continuous)
             full_evidence=not continuous or index<2
+            ticket_settings={}
+            if getattr(self,'use_time_scale_tickets',False):
+                runtime=self.control.golden_tickets
+                runtime.actual_speed=None
+                def ticket_status(actual=None):
+                    if actual is not None:runtime.actual_speed=actual
+                    summary=runtime.summary()
+                    self.control.context['time_scale']=summary
+                    return summary
+                def activate(playback):
+                    try:
+                        return runtime.activate(playback,f'match_{match_number}')
+                    finally:
+                        ticket_status()
+                ticket_settings['speed_activation']=activate
+                ticket_settings['speed_status']=ticket_status
+                ticket_status()
+            self.status('playing',match=match_number,continuous=continuous)
             playback=Playback(self.profile_path,self.driver,self.output/f'match_{index+1:04}',
                 notify=lambda data:self.status('playing',match=match_number,progress=data,
                                                speed_scale=data.get('speed_scale')),pause=self.pause,
-                full_evidence=full_evidence,latest_path=None if full_evidence else self.output/'latest.png')
+                full_evidence=full_evidence,latest_path=None if full_evidence else self.output/'latest.png',
+                **ticket_settings)
             if playback.profile['strategy_sha256']!=self.profile['strategy_sha256']:
                 raise StopRun('Strategy changed during this session; no new-match playback sent.')
             result=playback.play(operations=len(self.strategy.steps),start_waves=True,wait_result=True)
@@ -1620,6 +1734,7 @@ class Session:
             results=results[-20:]
             summary={'status':result['status'],**self.totals,'matches':results,
                 'continuous':continuous,'all_requested_matches_won':not continuous and index==matches and self.totals['wins']==matches}
+            if 'time_scale' in result:summary['time_scale']=result['time_scale']
             if state=='victory' and not credited:
                 summary['status']='stopped'
             for field in ('stop_kind','reason'):
@@ -1737,6 +1852,8 @@ def main(argv=None):
     optional_tower_profile=None
     config=None
     configured_objective=None
+    configured_preset=None
+    configured_tickets=False
     if args.run_config_sha256 is not None:
         if (args.profile is not None or args.strategy is not None or args.auto_recover or args.auto_equip
                 or args.idle_lobby_seconds or args.repeat_route!='play-again' or not args.continuous):
@@ -1746,6 +1863,8 @@ def main(argv=None):
             config,strategy_profile=load_worker_config(worker_config_path(args.output),args.run_config_sha256,root=ROOT)
             leg=config.legs[0]
             configured_objective=leg.objective
+            configured_preset=leg.preset_name if config.mode=='single' else None
+            configured_tickets=leg.use_time_scale_tickets if config.mode=='single' else False
             if leg.optional_tower_key is not None:
                 optional_tower_profile=resolve_optional_tower(leg.optional_tower_key,leg.optional_tower_revision)
         except ValueError as exc:
@@ -1788,10 +1907,13 @@ def main(argv=None):
         if args.auto_recover:
             _write_session_pointer(args.output)
             from .recovery import supervise
+            preset_settings={'preset_name':configured_preset} if configured_preset is not None else {}
+            if configured_tickets:preset_settings['use_time_scale_tickets']=True
             result=supervise(args.output,platform,args.profile,idle_lobby_seconds=args.idle_lobby_seconds,
                              initial_expected=expected_window,strategy_id=args.strategy,auto_equip=args.auto_equip,
                              strategy_profile=strategy_profile,rotation=rotation,
-                             optional_tower_profile=optional_tower_profile,objective=configured_objective)
+                             optional_tower_profile=optional_tower_profile,objective=configured_objective,
+                             **preset_settings)
             if (config is not None and config.mode=='single' and configured_objective=='gems_and_placement'
                     and not (type(result.get('xp_placement_cycles')) is int and result['xp_placement_cycles']>0)):
                 return 2
@@ -1800,9 +1922,12 @@ def main(argv=None):
         driver.check()
         if (driver.expected.width,driver.expected.height,driver.expected.dpi)!=(1920,991,120):
             raise StopRun(f'Roblox client is {driver.expected.width}x{driver.expected.height} at {driver.expected.dpi} DPI; this profile requires 1920x991 at 120 DPI (125% scaling), windowed mode.')
+        preset_settings={'preset_name':configured_preset} if configured_preset is not None else {}
+        if configured_tickets:preset_settings['use_time_scale_tickets']=True
         session=Session(driver,args.output,args.profile,strategy_id=args.strategy,auto_equip=args.auto_equip,
                         strategy_profile=strategy_profile,rotation=rotation,
-                        optional_tower_profile=optional_tower_profile,objective=configured_objective)
+                        optional_tower_profile=optional_tower_profile,objective=configured_objective,
+                        **preset_settings)
         _write_session_pointer(args.output)
         result=session.run(args.matches,args.repeat_route,args.prepare_only,args.continuous,args.idle_lobby_seconds)
         getattr(session,'active_session',session).status(result['status'],result=result)

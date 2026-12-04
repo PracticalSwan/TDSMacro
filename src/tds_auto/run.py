@@ -118,7 +118,7 @@ def reward_scroll_point(frame, location):
 class Playback:
     """One prepared match. Navigation and repeat policy belong to session.py."""
     def __init__(self,profile_path,driver,output,notify=None,pause=None,full_evidence=True,latest_path=None,
-                 speed_activation=None):
+                 speed_activation=None,speed_status=None):
         self.profile_path=Path(profile_path)
         self.profile,self.strategy=load_golden_profile(profile_path)
         self.driver,self.window=driver,driver.expected
@@ -134,7 +134,9 @@ class Playback:
         self.notify=notify or (lambda data: print(json.dumps(data),flush=True))
         self.pause=pause or (lambda read: None)
         self.speed_activation=speed_activation
+        self.speed_status=speed_status
         self.expected_speed=None
+        self.completed_actions=0
 
     def check_speed(self,frame):
         if self.expected_speed is not None and read_golden_speed(frame)!=self.expected_speed:
@@ -266,6 +268,7 @@ class Playback:
             if speed_scale!=1:
                 raise StopRun('Ticket activation requires a fresh verified 1x match.')
             self.expected_speed=1
+            if self.speed_status is not None:self.speed_status(1)
         self.save_evidence(initial,'initial.png')
         def hover_selection(point):
             frame=self.frame()
@@ -279,6 +282,7 @@ class Playback:
         old_gate=self.driver.before_click
         self.driver.before_click=self.click_gate
         def save(current):
+            self.completed_actions=current.next_step
             data={'strategy_sha256':self.profile['strategy_sha256'],'pid':self.window.pid,'progress':asdict(current)}
             write_json(self.output/'progress.json',data)
             if self.full_evidence:
@@ -369,6 +373,7 @@ class Playback:
         result['progress']=asdict(progress)
         result.update(selection_clicks=runner.selection_clicks, upgrade_keys=runner.upgrade_keys)
         result['speed_scale'] = speed_scale
+        if self.speed_status is not None:result['time_scale']=self.speed_status()
         result['strategy_sha256']=self.profile['strategy_sha256']
         result['modifier_scope']='Observed current account only; active modifiers may change income and win timing.'
         write_json(self.output/'result.json',result)

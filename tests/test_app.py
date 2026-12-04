@@ -30,6 +30,34 @@ class Worker:
 
 
 class AppTests(unittest.TestCase):
+    def test_ticket_request_is_bound_to_golden_snapshot_and_checks_qualification_before_focus(self):
+        from tds_auto.registry import STRATEGY_PROFILES
+        from tds_auto.run_config import load_worker_config,worker_config_path
+        golden=STRATEGY_PROFILES['golden_scout_ten'].label
+        hardcore=STRATEGY_PROFILES['hardcore_gems_three'].label
+        with self.assertRaises(ValueError):self.controller.start(hardcore,use_time_scale_tickets=True)
+        with self.assertRaisesRegex(ValueError,'natively qualified'):
+            self.controller.start(golden,use_time_scale_tickets=True)
+        self.assertEqual(self.events,[])
+        with patch('tds_auto.time_scale.GOLDEN_TICKETS_QUALIFIED',True):
+            self.assertTrue(self.controller.start(golden,use_time_scale_tickets=True))
+            command=self.commands[0]
+            digest=command[command.index('--run-config-sha256')+1]
+            config,_=load_worker_config(worker_config_path(self.controller.output),digest)
+        self.assertTrue(config.legs[0].use_time_scale_tickets)
+
+    def test_ticket_readout_distinguishes_speed_from_confirmed_debits(self):
+        from tds_auto.app import ticket_status_text
+        text=ticket_status_text({'time_scale':{'requested':True,'actual_speed':2,
+            'confirmed_uses':0,'state':'pending_balance','pending_match':'first'}})
+        self.assertIn('actual 2×',text)
+        self.assertIn('0 confirmed',text)
+        self.assertIn('debit pending',text)
+        self.assertIn('off · debit pending',ticket_status_text({'time_scale':{
+            'requested':False,'pending_match':'previous'}}))
+        self.assertIn('unverified',ticket_status_text({'time_scale':{
+            'requested':True,'actual_speed':None,'confirmed_uses':1,'state':'uncertain'}}))
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

@@ -31,6 +31,8 @@ class World:
         self.reads=0
         self.change_button=False
         self.button_shift=0
+        self.pending_queries=[]
+        self.caret_at_apply=False
 
     def check(self):
         if self.stopped:raise StopRun('Stop.',kind='user_stop')
@@ -44,7 +46,8 @@ class World:
             elif not self.unresolved:action='equipped'
         point=(1145,394) if action=='equipped' else (1154+self.button_shift,394)
         row=panel.PresetRow(self.name,action,point,(1160,450))
-        return panel.PanelRead(self.query,(1062+(6 if self.search_jitter and self.reads%2 else 0),317),row)
+        query=self.pending_queries.pop(0) if self.pending_queries else self.query
+        return panel.PanelRead(query,(1062+(6 if self.search_jitter and self.reads%2 else 0),317),row)
 
     def wait(self,seconds):self.check();self.clock+=seconds
     def move(self,*point):self.check();self.events.append(('move',point))
@@ -57,6 +60,8 @@ class World:
         self.check()
         if self.changed and point[1]==394:self.name='different preset'
         if self.change_button and point[1]==394:self.button_shift=6
+        if self.caret_at_apply and point[1]==394:
+            self.pending_queries=[self.query+'l',self.query,self.query]
         if self.before_click:self.before_click()
         self.check();self.events.append(('click',point))
         if point[1]==394:self.after_click=True
@@ -82,6 +87,10 @@ class PresetPanelTests(unittest.TestCase):
             with Image.open(root/'fixtures/preset_search_caret_native_roi.png') as query:
                 caret.paste(query,panel.SEARCH[:2])
             self.assertEqual(panel.read_panel(caret,LocalOCR()).query,'golden scout')
+            with Image.open(root/'fixtures/preset_search_hardcore_caret_native_roi.png') as query:
+                caret.paste(query,panel.SEARCH[:2])
+            # A shorter caret fails the existing mask; never repair its text.
+            self.assertEqual(panel.read_panel(caret,LocalOCR()).query,'hardcore gemsl')
             empty=frame.copy()
             with Image.open(root/'fixtures/preset_search_empty_native_roi.png') as query:
                 empty.paste(query,panel.SEARCH[:2])
@@ -129,6 +138,16 @@ class PresetPanelTests(unittest.TestCase):
         world,target=self.make(query='hardcore gems',search_jitter=True)
         self.assertEqual(target.apply('golden scout'),'applied')
         self.assertEqual(sum(event[0]=='text' for event in world.events),1)
+
+    def test_blinking_query_at_actual_apply_waits_for_literal_reads_without_reclicking(self):
+        world,target=self.make(caret_at_apply=True)
+        self.assertEqual(target.apply('golden scout'),'applied')
+        self.assertEqual([event for event in world.events if event[0]=='click'],[('click',(1154,394))])
+
+    def test_initial_query_transition_is_passive_until_two_matching_reads(self):
+        world,target=self.make(pending_queries=['golden scout','golden scoutl','golden scout','golden scout'])
+        self.assertEqual(target.apply('golden scout'),'applied')
+        self.assertFalse(any(event[0]=='text' for event in world.events))
 
     def test_failed_clear_sends_no_text_or_apply(self):
         world,target=self.make(query='hardcore gems',fail_clear=True)

@@ -1852,6 +1852,7 @@ class SessionTests(unittest.TestCase):
         from tds_auto.strategy import Step
         playback=object.__new__(Playback)
         playback.speed_activation=None
+        playback.speed_status=None
         playback.expected_speed=None
         playback.driver=self.driver;playback.window=self.driver.expected
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}

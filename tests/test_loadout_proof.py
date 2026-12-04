@@ -220,6 +220,9 @@ class LoadoutProofTests(unittest.TestCase):
         base=proof.LoadoutProofPlan.for_strategy('hardcore_gems_xp','military_base')
         self.assertEqual(base.required[-1],(4,'military base'))
         self.assertIsNone(base.perk_for(4))
-        for name in ('scout','military base','mecha_base'):
+        mecha=proof.LoadoutProofPlan.for_strategy('hardcore_gems_xp','mecha_base')
+        self.assertEqual(mecha.required[-1],(4,'mecha base'))
+        self.assertIsNone(mecha.perk_for(4))
+        for name in ('scout','military base','mecha base'):
             with self.subTest(name=name),self.assertRaises(StopRun):
                 proof.LoadoutProofPlan.for_strategy('hardcore_gems_xp',name)

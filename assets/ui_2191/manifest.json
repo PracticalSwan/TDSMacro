@@ -582,6 +582,35 @@
           "inventory_items_caption_dec3.png"
         ]
       }
+    ],
+    "survival_menu_current": [
+      {
+        "file": "survival_menu_2200_title.png",
+        "box": [
+          100,
+          108,
+          202,
+          136
+        ]
+      },
+      {
+        "file": "survival_menu_2200_easy.png",
+        "box": [
+          114,
+          528,
+          172,
+          555
+        ]
+      },
+      {
+        "file": "survival_menu_2200_hardcore.png",
+        "box": [
+          115,
+          816,
+          212,
+          848
+        ]
+      }
     ]
   }
 }

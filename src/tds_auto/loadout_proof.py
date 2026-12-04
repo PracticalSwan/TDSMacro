@@ -23,7 +23,7 @@ from .registry import OPTIONAL_TOWERS
 
 AUTHORIZED_SCOPE = "owner_authorized_loadout_proof"
 CORE_LOADOUT = ((1, "boomerang"), (2, "crook boss"), (3, "farm"))
-PROOF_OPTIONAL_KEYS = frozenset({"golden_scout", "operator", "juggernaut", "enforcer", "kingpin", "military_base"})
+PROOF_OPTIONAL_KEYS = frozenset({"golden_scout", "operator", "juggernaut", "enforcer", "kingpin", "military_base", "mecha_base"})
 XP_TOWERS = frozenset(OPTIONAL_TOWERS[key].name.casefold() for key in PROOF_OPTIONAL_KEYS)
 
 

@@ -85,6 +85,7 @@ class RunTests(unittest.TestCase):
         self.path=Path(directory.name)
         playback=Playback.__new__(Playback)
         playback.expected_speed=None
+        playback.speed_status=None
         playback.driver=SimpleNamespace(before_click=None,check=lambda:None,
                                         wait=lambda seconds:None,move=lambda x,y:None)
         playback.window=SimpleNamespace(dpi=120,pid=12345)
@@ -118,10 +119,13 @@ class RunTests(unittest.TestCase):
             speed_reads.append(frame)
             return 1 if len(speed_reads)==1 else 2
         def activate(current):
+            self.assertEqual(current.completed_actions,50)
             callback_states.append((len(speed_reads),view['state']))
             view['state']='victory'
             return 2
         playback.speed_activation=activate
+        playback.speed_status=lambda actual=None: {'requested':True,'actual_speed':actual or 2,
+                                                   'confirmed_uses':0,'state':'pending_balance'}
         progress=Progress()
 
         def sequence(strategy,runner,active,map_point,operations,before,checkpoint):
@@ -132,6 +136,7 @@ class RunTests(unittest.TestCase):
             active.next_step=len(strategy.steps)
             active.count=10
             active.levels={tower:4 for tower in range(1,11)}
+            checkpoint(active)
 
         with patch.object(run_module,'run_sequence',side_effect=sequence), \
              patch.object(run_module,'read_normal_speed',return_value=True), \
@@ -143,6 +148,10 @@ class RunTests(unittest.TestCase):
         self.assertEqual(result['status'],'victory',result)
         self.assertTrue(result['full_strategy_verified'])
         self.assertEqual(result['progress']['next_step'],50)
+        import json
+        self.assertEqual(result['time_scale']['state'],'pending_balance')
+        self.assertEqual(json.loads((self.path/'result.json').read_text(encoding='utf-8'))['time_scale'],
+                         result['time_scale'])
 
     def test_confirmed_result_before_final_wait_never_activates_a_ticket(self):
         playback,view=self.speed_playback()

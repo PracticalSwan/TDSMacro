@@ -47,8 +47,8 @@ jobs:
         run: |
           .\.venv\Scripts\python.exe -m compileall -q src tests tds_launcher.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($suite in @('strategy','registry','run_config','worker_config','worker_config_objective','rotation_journal','rotation_runtime','rotation_editor','time_scale','graceful_stop','phase1','control','navigation','observer','maps','match','run','app','updates','diagnostics','golden_v031','session','status','recovery','recovery_objective',
-                                'calibration','vertical_profile','loadout','loadout_proof','preset_panel','inventory_xp','tower_xp_session','xp_objective','hotbar','efficiency','resources','results','hardcore_plan','hardcore_candidate_v2','hardcore_early_boomerang',
+          foreach ($suite in @('strategy','registry','run_config','worker_config','worker_config_objective','rotation_journal','rotation_runtime','rotation_editor','time_scale','ticket_runtime','graceful_stop','phase1','control','navigation','observer','maps','match','run','app','updates','diagnostics','golden_v031','session','status','recovery','recovery_objective',
+                                'calibration','vertical_profile','loadout','loadout_proof','preset_panel','preset_runtime_wiring','inventory_xp','tower_xp_session','xp_objective','hotbar','efficiency','resources','results','hardcore_plan','hardcore_candidate_v2','hardcore_early_boomerang',
                                 'hardcore_camera_checkpoint08','hardcore_camera_wave28','bottom_hud_cash_simple','hardcore_cash_brace',
                                 'hardcore_hud_fastpath','hardcore_f5_hover','hardcore_route_readback','hardcore_wave14_ocr','hardcore_f10_preview',
                                 'hardcore_inventory_notification','hardcore_route04',

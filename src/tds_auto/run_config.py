@@ -244,7 +244,9 @@ def resolve_worker_profile(config, *, root=ROOT):
     """Share worker readiness checks with the GUI before it requests focus."""
     for leg in config.legs:
         if leg.use_time_scale_tickets:
-            raise ValueError('Time Scale ticket controls have not been natively qualified.')
+            from .time_scale import GOLDEN_TICKETS_QUALIFIED
+            if not GOLDEN_TICKETS_QUALIFIED:
+                raise ValueError('Time Scale ticket controls have not been natively qualified.')
         if leg.preset_name is not None:
             raise ValueError('Preset switching requires positive lobby verification of all five ordered slots and required perks.')
         if config.mode == 'single' and leg.successful_runs != 1:

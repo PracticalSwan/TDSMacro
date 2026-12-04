@@ -38,7 +38,8 @@ class NavigationTests(unittest.TestCase):
         def read():
             nonlocal last
             last = next(sequence, last)
-            fixture = ("survival_menu_2200_labels.png" if last == "survival_menu_2200" else
+            fixture = ("survival_menu_dec5_native.png" if last == "survival_menu_current" else
+                       "survival_menu_2200_labels.png" if last == "survival_menu_2200" else
                        "squad_hardcore.png" if last == "squad_hardcore" else
                        "inventory_search_shell_2192.png" if last == "inventory_search_2192" else f"{last}.png")
             path = ROOT / "tests/fixtures" / fixture
@@ -86,11 +87,13 @@ class NavigationTests(unittest.TestCase):
                 self.assertEqual(self.platform.events,[])
 
     def test_new_survival_layout_skips_obsolete_play_menu_step(self):
-        nav=self.nav(['lobby','lobby','survival_menu_2200','survival_menu_2200',
-                      'survival_menu_2200','survival_menu_2200','squad_hardcore','squad_hardcore'])
-        self.assertEqual(nav.step('open_play'),'survival_menu_2200')
-        self.assertEqual(nav.step('hardcore'),'squad_hardcore')
-        self.assertEqual(self.platform.events.count(('left_down',)),2)
+        for state in ('survival_menu_2200','survival_menu_current'):
+            with self.subTest(state=state):
+                self.platform=FakeOS()
+                nav=self.nav(['lobby','lobby',state,state,state,state,'squad_hardcore','squad_hardcore'])
+                self.assertEqual(nav.step('open_play'),state)
+                self.assertEqual(nav.step('hardcore'),'squad_hardcore')
+                self.assertEqual(self.platform.events.count(('left_down',)),2)
 
     def test_modern_easy_squad_is_accepted_before_the_existing_solo_input(self):
         from types import SimpleNamespace
@@ -117,6 +120,7 @@ class NavigationTests(unittest.TestCase):
         from tds_auto.session import Session
         for observed,expected in (
             ('survival_menu_2200',['open_play']),
+            ('survival_menu_current',['open_play']),
             ('play_menu',['open_play','survival']),
         ):
             with self.subTest(observed=observed):
@@ -126,7 +130,7 @@ class NavigationTests(unittest.TestCase):
                     calls.append(name)
                     return observed if name=='open_play' else 'survival_menu'
                 session.transition=transition
-                self.assertIn(session.enter_survival_menu(),{'survival_menu','survival_menu_2200'})
+                self.assertIn(session.enter_survival_menu(),{'survival_menu','survival_menu_2200','survival_menu_current'})
                 self.assertEqual(calls,expected)
 
     def test_wrong_start_unknown_or_wrong_mode_sends_no_input(self):

@@ -17,6 +17,14 @@ class ObserverTests(unittest.TestCase):
         self.assertIsNotNone(Observer, "visual observer is not implemented")
         self.observer = Observer(ROOT / "assets" / "ui_2191" / "manifest.json")
 
+    def test_current_survival_menu_reuses_three_complete_native_labels(self):
+        with Image.open(ROOT/'tests/fixtures/survival_menu_dec5_native.png') as source:
+            frame=source.copy()
+        self.assertEqual(self.observer.observe(frame).state,'survival_menu_current')
+        for box in ((100,108,202,136),(114,528,172,555),(115,816,212,848)):
+            missing=frame.copy();missing.paste('black',box)
+            self.assertEqual(self.observer.observe(missing).state,'unknown')
+
 
     def test_native_restart_hover_requires_both_defeat_anchors(self):
         frame=Image.open(ROOT/'tests/fixtures/hardcore_restart_hover_dec3_native.png')

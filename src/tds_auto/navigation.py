@@ -262,9 +262,10 @@ class Navigator:
         targets={target}
         if name=='open_play':
             # A retained Survival tab can bypass the older Play category view.
-            targets.update({'survival_menu','survival_menu_2200'})
+            targets.update({'survival_menu','survival_menu_2200','survival_menu_current'})
         if name in {'easy','hardcore'}:
             sources.add('survival_menu_2200')
+            sources.add('survival_menu_current')
         if name=='easy':
             targets.add('squad_easy_2203')
         if name=='solo':

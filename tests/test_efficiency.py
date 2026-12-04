@@ -29,6 +29,7 @@ class EfficiencyTests(unittest.TestCase):
     def test_partial_strategy_never_activates_a_ticket_or_adds_action_observations(self):
         platform=FakeOS();playback=Playback.__new__(Playback)
         playback.expected_speed=None
+        playback.speed_status=None
         playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
         playback.strategy=SimpleNamespace(steps=(Step('SpawnTower',(855,330,1,1)),))
@@ -67,6 +68,7 @@ class EfficiencyTests(unittest.TestCase):
     def test_one_frame_is_classified_once_and_still_returns_its_live_state(self):
         playback=Playback.__new__(Playback);playback.observer=Observer()
         playback.expected_speed=None
+        playback.speed_status=None
         with Image.open(ROOT/'tests/fixtures/in_match.png') as image:frame=image.copy()
         playback.frame=lambda:frame;playback.profile={'slot':1};playback.preview_point=None
         playback.camera=SimpleNamespace(check=lambda f:True)
@@ -84,6 +86,7 @@ class EfficiencyTests(unittest.TestCase):
         platform=FakeOS();playback=Playback.__new__(Playback)
         playback.speed_activation=None
         playback.expected_speed=None
+        playback.speed_status=None
         playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
         playback.strategy=SimpleNamespace(steps=(Step('SpawnTower',(855,330,1,1)),))
@@ -111,6 +114,7 @@ class EfficiencyTests(unittest.TestCase):
         from unittest.mock import Mock
         platform=FakeOS();playback=Playback.__new__(Playback)
         playback.speed_activation=None;playback.expected_speed=None
+        playback.speed_status=None
         playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
         playback.strategy=SimpleNamespace(steps=());playback.output=self.path;playback.full_evidence=False
@@ -148,6 +152,7 @@ class EfficiencyTests(unittest.TestCase):
         platform=FakeOS();playback=Playback.__new__(Playback)
         playback.speed_activation=None
         playback.expected_speed=None
+        playback.speed_status=None
         playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
         playback.strategy=SimpleNamespace(steps=(Step('SpawnTower',(855,330,1,1)),))
@@ -192,6 +197,7 @@ class EfficiencyTests(unittest.TestCase):
         platform=FakeOS();playback=Playback.__new__(Playback)
         playback.speed_activation=None
         playback.expected_speed=None
+        playback.speed_status=None
         playback.driver=GuardedInput(platform.window,platform);playback.window=platform.window
         playback.profile={'slot':1,'dpi':120,'strategy_sha256':'test'}
         playback.strategy=SimpleNamespace(steps=());playback.output=self.path;playback.full_evidence=False

@@ -19,6 +19,7 @@ _CONTEXT_ID = re.compile(r'[A-Za-z0-9_-]{1,128}\Z', re.ASCII)
 _BALANCE_SOURCES = frozenset({'locked_prompt', 'lobby_inventory'})
 GOLDEN_SPEED_BOX = (559, 956, 586, 977)
 HARDCORE_SPEED_BOX = (644, 956, 671, 977)
+GOLDEN_TICKETS_QUALIFIED = False
 
 
 @lru_cache(maxsize=1)
@@ -69,9 +70,9 @@ def read_golden_speed(frame):
     return matches[0] if len(matches) == 1 else None
 
 
-def golden_speed_unlocked(frame):
+def golden_speed_unlocked(frame, *, recognized_speed=None):
     """Require the native green control fill alongside a recognized speed label."""
-    if read_golden_speed(frame) is None:
+    if (read_golden_speed(frame) if recognized_speed is None else recognized_speed) is None:
         return False
     r, g, b = frame.convert('RGB').getpixel((543, 931))
     return g > 100 and g > r*1.5 and g > b*1.15
@@ -142,6 +143,53 @@ class TicketGate:
         self._authorized_sample = None
         self._speed_sample = None
         self._expected_balance = None
+
+    @classmethod
+    def resume_balance(cls, path):
+        """Restore only a durable speed proof; an uncertain input is never retried."""
+        path = Path(path)
+        if not re.fullmatch(r'ticket_[A-Za-z0-9_-]{1,128}\.jsonl', path.name, re.ASCII):
+            raise ValueError('Invalid pending ticket journal path.')
+        with path.open('rb') as stream:
+            raw = stream.read(8193)
+            signature = cls._file_signature(os.fstat(stream.fileno()))
+        if len(raw) > 8192 or cls._file_signature(path.stat()) != signature:
+            raise ValueError('Pending ticket evidence is too large or changed.')
+        rows = [json.loads(line) for line in raw.decode('utf-8').splitlines()]
+        if len(rows) not in (2, 3) or any(type(row) is not dict for row in rows):
+            raise ValueError('The previous ticket input is uncertain; no further spend.')
+        before, speed = rows[:2]
+        match = before.get('match_id')
+        if (set(before) != {'event','match_id','strategy_key','balance','cost','last_sample_id'}
+                or before['event'] != 'before_input' or before['strategy_key'] != 'golden_scout_ten'
+                or not isinstance(match, str) or not _MATCH_ID.fullmatch(match)
+                or path.name != f'ticket_{match}.jsonl'
+                or type(before['balance']) is not int or not 1 <= before['balance'] <= 999999
+                or type(before['cost']) is not int or before['cost'] != 1
+                or type(before['last_sample_id']) is not int or before['last_sample_id'] < 0
+                or set(speed) != {'event','match_id','speed','first_sample_id','last_sample_id'}
+                or speed['event'] != 'speed_verified' or speed['match_id'] != match or speed['speed'] != '2x'
+                or type(speed['first_sample_id']) is not int or type(speed['last_sample_id']) is not int
+                or not before['last_sample_id'] < speed['first_sample_id'] < speed['last_sample_id']):
+            raise ValueError('The pending ticket speed journal is invalid.')
+        gate = cls('golden_scout_ten', match, requested=True, evidence_dir=path.parent)
+        gate._signature = signature
+        gate._speed_sample = speed['last_sample_id']
+        gate._expected_balance = before['balance'] - 1
+        gate.state = 'pending_balance'
+        if len(rows) == 3:
+            settled = rows[2]
+            if (set(settled) != {'event','match_id','context_id','source','balance','first_sample_id','last_sample_id'}
+                    or settled['event'] != 'balance_settled' or settled['match_id'] != match
+                    or type(settled['context_id']) is not str or not _CONTEXT_ID.fullmatch(settled['context_id'])
+                    or settled['source'] not in _BALANCE_SOURCES
+                    or type(settled['balance']) is not int or settled['balance'] != gate._expected_balance
+                    or type(settled['first_sample_id']) is not int or type(settled['last_sample_id']) is not int
+                    or not gate._speed_sample < settled['first_sample_id'] < settled['last_sample_id']):
+                raise ValueError('The pending ticket settlement journal is invalid.')
+            gate.state = 'confirmed'
+            gate._speed_sample = settled['last_sample_id']
+        return gate
 
     def _matching(self, first, second, *, after=False):
         if (type(first) is not SpeedObservation or type(second) is not SpeedObservation
