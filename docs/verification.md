@@ -1,5 +1,10 @@
 # Verification
 
+## December 4 16:58 ICT - afternoon independent ledger and regression audit
+
+Morning frozen session app_20261204_061127_536252: all 46 credited matches match individual JSON and ledger, 450 Coins each, 50/50, ten L4, 40 E, Dead Ahead Easy wave20, 1x; ten uncredited failures and one owner stop. Recovery ledger confirms 14 fresh lobbies. Four exact quote-refusal crops reproduce $2501 in both wide views vs $250 in complete green/tight/full-height; all four red regressions and trailing-green-digit negative fail before BUG-070 and pass after. Existing extra-price safeguards and all resource/hotbar/run/efficiency/Hardcore candidate checks: 124 tests / 23.781s OK. Current root resources/hotbar/preset-wiring pre-correction: 61 tests / 18.823s OK. Capacity-independent reader retained from Codex's current tested source, no extra runtime templates. Latest qualification receipt pair is not two full core matches; only second verifies all 75 core actions plus X1, 19 levels and two nonzero damage observations. Pending session/preset/recovery changes excluded from maintenance snapshot. Exact 0b6e5fb CI 47294027469 passed. New native qualification and hosted CI pending.
+
+
 ## December 4 ICT — loadout proof and native panel integration
 
 - `PYTHONPATH=src;tests`, project `.venv` unittest `test_preset_panel test_loadout test_navigation test_loadout_proof`: **103 tests / 22.973 seconds / OK**, after the one-read inverse button change. New native Farm/Crook crops preserve complete captions, opposite-action and erased-text negatives. Earlier ink-only candidate was rejected after Crook split lettering; it is not retained as a fallback.

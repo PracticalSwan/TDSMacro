@@ -2,6 +2,9 @@
 
 ## v1.0 integration in progress
 
+- Replace changing capacity-dependent count recognition with owner-approved placed digits/slash matcher, reusing existing reference glyphs, thresholds and distinct-bound consensus (BUG-071). Correct shared wide-border Scout quote artifacts by routing a conflicting complete green quote through existing independent tight checks (BUG-070).
+
+
 - Add the guarded existing-preset selector and runtime-only full-five sentinel proof, exact per-leg GUI bindings and scrollable loadout readout. Reuse inventory search/caret readers, bind every equipment action to a fresh exact name/button, require positive ordered/perk postconditions and causal vacancies, and make transactions one-shot. Automatic worker switching remains gated pending mixed native acceptance.
 - Resolve stale indexed/action captions with the existing bounded passive transition window (OBS-065), and replace the single standard button read with native inverse polarity for Farm/Crook hover (BUG-068), preserving button tolerance and no input retry.
 - Admit only complete native /44 fractions and their whole-glyph bank alongside the existing /40, /43 and /46 paths; preserve batched scoring, branch count limits and strict OCR consensus. Native and saved-frame timing measurements are recorded in verification.

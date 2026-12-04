@@ -1,5 +1,10 @@
 # Current project status - December 4, 2026 (Asia/Bangkok)
 
+## December 4 16:58 ICT - afternoon maintenance audit
+
+Installed 3270439 morning session independently reconciled: 46 full Golden victories / 20,700 Coins, 57 attempts, ten uncredited failures and final six-action owner stop, 14 successful guarded lobby recoveries. Four retained quote failures establish shared wide-border $2501 noise; BUG-070 corrects existing consensus without additional normal reads. The owner's placed-count-only direction is implemented by Codex's capacity-independent reader, independently regression-tested and isolated with the price correction (BUG-071). Combined 124 checks pass. Exact 0b6e5fb Windows CI 47294027469 passed; new snapshot requires its own CI and frozen/native acceptance. Codex completed native Golden-Hardcore-Golden preset proof roundtrip; automatic worker wiring remains uncommitted and unqualified for mixed matches. Latest Golden optional-tower qualification shows two wave-30 / 137-Gem results with X1 placed: first 74 core actions, C5 L2 (not full qualification); second 75 core plus X1, 19 final levels, damage 78/80. Do not admit solely from this partial pair. Enforcer/Operator admitted; Juggernaut reserve-limited, Kingpin/Military Base pending, tickets and final release pending. No numeric XP or version OCR. Public stable v0.5.5 unchanged.
+
+
 ## December 4 ICT — resumed v1.0 acceptance
 
 The active goal continues from `3270439` / `d39fa90`, preserving the uncommitted /44 bank, loadout proof and GUI preset bindings. Fresh inspection found the GUI still open but its Golden worker stopped with `user_stop`: 46 reported victories / 20,700 Coins / 57 attempts / 14 recoveries; these totals were not independently reconciled again. The final six-action attempt remains uncredited. The installed preview and rollback are unchanged. One guarded native qualification owner is testing preset selection and fresh causal slot/perk proof at the verified lobby; requery actual state before input.

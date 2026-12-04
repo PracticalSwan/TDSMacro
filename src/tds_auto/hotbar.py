@@ -33,7 +33,12 @@ def read_hotbar(frame,slot=1):
         parsed=[parse_cash(value) for value in values if value.startswith('$')]
         agreed={value for value in parsed if value is not None and parsed.count(value)>=2}
         price=next(iter(agreed)) if len(agreed)==1 else None
-        if price is None:
+        # A wide raw/inverted consensus can share the same gold-border
+        # artifact. A complete conflicting green quote requires the existing
+        # independent tight and full-height checks, never a majority vote.
+        masked = parse_cash(values[1]) if values[1].startswith('$') else None
+        if price is None or (masked is not None and masked != price):
+            price = None
             # A bright equipped-slot border can clip the default reads.
             # Check two bounded alternatives and reject any conflicting quote.
             tight = frame.crop((733, 947, 790, 973)).convert('RGB')

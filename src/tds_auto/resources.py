@@ -30,16 +30,47 @@ def bottom_hud_cash_digits(text):
     return int(digits) if 1 <= len(digits) <= 7 else None
 
 
-def _count_fraction(text):
-    # These complete capacities have native HUD evidence. Do not infer a cap
-    # from a clipped suffix or accept arbitrary denominators.
-    match = re.fullmatch(r"\s*([0-9]{1,2})\s*/\s*(40|43|44|46)\s*", text, flags=re.ASCII)
-    return tuple(map(int,match.groups())) if match and int(match.group(1)) <= int(match.group(2)) else None
-
-
 def parse_count(text):
-    fraction=_count_fraction(text)
-    return fraction[0] if fraction is not None else None
+    # Only the placed numeral is gameplay state. The slash identifies this
+    # counter; its changing maximum is neither parsed nor recorded.
+    match=re.fullmatch(r'\s*([0-9]{1,2})\s*/[^/]*',text,flags=re.ASCII)
+    return int(match.group(1)) if match else None
+
+
+def _placed_count_prefixes(mask):
+    """Normalize the placed digits and slash; ignore every maximum glyph.
+
+    Native white glyphs occupy separate column runs. Try the one- and
+    two-digit prefixes, retaining the slash's exact shape in the existing
+    Dice comparison. Translation and spacing do not encode a capacity.
+    """
+    pixels=np.asarray(mask)!=0
+    columns=np.flatnonzero(pixels.any(axis=0))
+    if not len(columns):
+        return {},None
+    runs=np.split(columns,np.flatnonzero(np.diff(columns)>1)+1)
+    pieces=[pixels[:,run[0]:run[-1]+1] for run in runs]
+    prefixes={}
+    for digits in (1,2):
+        if len(pieces)<digits+1:
+            continue
+        selected=pieces[:digits+1]
+        width=sum(piece.shape[1] for piece in selected)+2*digits
+        if width>32:
+            continue
+        joined=np.zeros((pixels.shape[0],width),dtype=bool)
+        left=0
+        for piece in selected:
+            joined[:,left:left+piece.shape[1]]=piece
+            left+=piece.shape[1]+2
+        rows=np.flatnonzero(joined.any(axis=1))
+        if not len(rows) or rows[-1]-rows[0]+1>34:
+            continue
+        normalized=np.zeros((34,32),dtype=np.uint8)
+        normalized[:rows[-1]-rows[0]+1,:width]=joined[rows[0]:rows[-1]+1]*255
+        prefixes[digits]=Image.fromarray(normalized)
+    origin=(int(columns[0]),int(np.flatnonzero(pieces[0].any(axis=1))[0]))
+    return prefixes,origin
 
 
 def parse_level(text):
@@ -207,10 +238,23 @@ class HudReader:
             with Image.open(path) as image:
                 self.level_templates.setdefault(int(path.stem.split("_")[-1]),[]).append(ink(image))
         self.count_templates={}
+        origins={}
+        seen=set()
         for path in (Path(__file__).resolve().parents[2]/'assets/ui_2191').glob('count_*.png'):
             count = int(path.stem.split('_')[-1])
             with Image.open(path) as image:
-                self.count_templates.setdefault(count,[]).append(ink(image))
+                prefixes,origin=_placed_count_prefixes(ink(image))
+                template=prefixes.get(len(str(count)))
+            if template is None:
+                raise ValueError(f'Invalid placed-count reference: {path.name}.')
+            origins.setdefault(count,[]).append(origin)
+            identity=(count,template.tobytes())
+            if identity not in seen:
+                seen.add(identity)
+                self.count_templates.setdefault(count,[]).append(template)
+        self._count_origin_bounds={count:(min(x for x,_ in points)-1,max(x for x,_ in points)+1,
+                                          min(y for _,y in points)-1,max(y for _,y in points)+1)
+                                   for count,points in origins.items()}
         entries=[(count,np.asarray(template).ravel()!=0)
                  for count,templates in self.count_templates.items() for template in templates]
         self._count_labels=np.asarray([count for count,_ in entries])
@@ -230,16 +274,17 @@ class HudReader:
         return None
 
     def count_from_pixels(self,frame):
-        # Fixed HUD text, independent of portraits/skins. Matching the complete
-        # fraction verifies its observed capacity as well as the numerator. OCR remains
-        # the fallback for values outside the known glyph samples.
-        glyphs=[ink(frame.crop((1274+dx,940+dy,1370+dx,974+dy)))
-                for dx in (-1,0,1) for dy in (-1,0,1)]
+        # Same fixed HUD and immutable batched Dice matcher. Match only the
+        # placed digits plus their slash, with no maximum-specific references.
+        prefixes,origin=_placed_count_prefixes(ink(frame.crop((1274,940,1370,974))))
+        glyphs=list(prefixes.values())
         scores=self._count_scores(glyphs)
         # Keep larger counts in the comparison so they cannot masquerade as 10.
         if (len(scores)>=2 and scores[0][1]<=self.pixel_count_limit
                 and scores[0][0]>=.97 and scores[0][0]-scores[1][0]>=.03):
-            return scores[0][1]
+            left,right,top,bottom=self._count_origin_bounds[scores[0][1]]
+            if origin is not None and left<=origin[0]<=right and top<=origin[1]<=bottom:
+                return scores[0][1]
         return None
 
     def _count_scores(self,glyphs):
@@ -303,64 +348,33 @@ class HudReader:
         cash=str(value) if value is not None else ''
         count=self.count_from_pixels(frame)
         if count is None:
-            # Keep the original /40 OCR path. Other supported capacities
-            # needs agreement from separate bounds, not a single plausible digit.
-            observed=set()
-            matching_bounds={}
-            views=[((1274,940,1370,974),False),((1274,940,1370,974),True)]
+            # Reuse the existing bounded views. Require the same placed numeral
+            # from two distinct bounds; maximum text never participates. Stop
+            # on a readable placed-count conflict rather than adding fallbacks.
+            views=[((1274,940,1370,974),(False,True))]
             if self.wave_total==45:
-                views.extend((((1274,944,1344,969),False),((1270,934,1354,977),False)))
-            for box,inverted in views:
-                view=frame.crop(box)
-                if inverted:
-                    view=ImageOps.invert(view.convert('RGB'))
-                fraction=_count_fraction(self.ocr.read(view))
-                if fraction is not None:
-                    observed.add(fraction)
-                    matching_bounds.setdefault(fraction,set()).add(box)
-                    if fraction[1]==40 and len(observed)==1:
-                        count=fraction[0]
+                views.extend((((1274,944,1344,969),(False,)),((1270,934,1354,977),(False,))))
+            views.extend((((1260,930,1415,987),(False,True)),
+                          ((1273,941,1340,971),(False,True) if self.wave_total==20 else (False,))))
+            if self.wave_total==20:
+                views.append(((1270,934,1354,977),(False,True)))
+            observed=set();matching_bounds=set()
+            for box,polarities in views:
+                crop=frame.crop(box)
+                for inverted in polarities:
+                    view=ImageOps.invert(crop.convert('RGB')) if inverted else crop
+                    placed=parse_count(self.ocr.read(view))
+                    if placed is not None:
+                        observed.add(placed)
+                        matching_bounds.add(box)
+                    if len(observed)>1:
                         break
-            # Golden can also have /43 with both initial bounds unreadable.
-            # Only enter the existing broad fallback after the fast path fails.
-            if count is None:
-                broad=frame.crop((1260,930,1415,987)).convert('RGB')
-                for view in (broad,ImageOps.invert(broad)):
-                    fraction=_count_fraction(self.ocr.read(view))
-                    if fraction is not None:
-                        observed.add(fraction)
-                        matching_bounds.setdefault(fraction,set()).add((1260,930,1415,987))
-                # Golden's broad count can also lose the slash. Reuse existing
-                # distinct HUD bounds only on an unresolved non-/40 read; stop on
-                # disagreement and stop reading as soon as two bounds agree.
-                if self.wave_total==20 and len(observed)<=1 and all(cap!=40 for _,cap in observed):
-                    for box in ((1273,941,1340,971),(1270,934,1354,977)):
-                        if len(observed)==1 and len(matching_bounds[next(iter(observed))])>=2:
-                            break
-                        crop=frame.crop(box).convert('RGB')
-                        for view in (crop,ImageOps.invert(crop)):
-                            fraction=_count_fraction(self.ocr.read(view))
-                            if fraction is not None:
-                                observed.add(fraction)
-                                matching_bounds.setdefault(fraction,set()).add(box)
-                            if len(observed)>1 or (len(observed)==1 and len(matching_bounds[next(iter(observed))])>=2):
-                                break
-                        if len(observed)>1:
-                            break
-                    if len(observed)==1:
-                        fraction=next(iter(observed))
-                        if fraction[1]!=40 and len(matching_bounds[fraction])>=2:
-                            count=fraction[0]
-                if count is None and len(observed)==1 and not (self.wave_total==20 and next(iter(observed))[1]!=40):
-                    candidate,capacity=next(iter(observed))
-                    box=(1273,941,1340,971) if capacity!=40 else (1274,943,1360,972)
-                    # Existing complete reads from two distinct bounds already
-                    # prove the full fraction. Do not veto that same-frame agreement with a
-                    # redundant third crop whose edge can lose the slash.
-                    agreed=(capacity!=40 and len(matching_bounds[(candidate,capacity)])>=2)
-                    if (agreed or ((capacity!=40 or candidate==19)
-                            and _count_fraction(self.ocr.read(frame.crop(box)))==(candidate,capacity))):
-                        count=candidate
+                if len(observed)>1:
+                    break
+                if len(matching_bounds)>=2:
+                    candidate=next(iter(observed))
+                    count=candidate if candidate<=self.pixel_count_limit else None
+                    break
         title_crop = frame.crop(self.title_box)
         title = self.ocr.read(title_crop)
         if self.wave_total == 45 and title not in self.tower_names:

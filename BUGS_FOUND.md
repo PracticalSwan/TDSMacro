@@ -1,5 +1,16 @@
 # Bugs found — active TDS Macro defect register
 
+## December 4 16:58 ICT - afternoon maintenance audit
+
+### BUG-070 - shared wide-border OCR artifact defeats valid Scout price
+
+The morning installed 3270439 session reconciles 46/57 credited victories (20,700 Coins), ten uncredited failures and one owner stop. Four quote/cash refusals and two pre-click placement refusals preceded input. Retained frames from attempts 004/0001, 005/0002, 010/0001 and 013/0001 reproduce wide raw AND inverted $2501 versus exact green mask $250, tight inverse $250 and full-height $250; all green price glyphs remain inside tight bounds. Existing majority consensus accepted the same gold-border artifact twice. Route a complete conflicting mask/majority through existing bounded tight and full-height checks, clearing the majority first. No added normal reads, repaired digits or changed price/affordability/camera guard. All four red native fixtures pass after correction; extra-slot and real green trailing-digit negatives reject. Two other quote-refusal frames are unavailable; no retrospective credit. Three count refusals occurred; two retained frames now resolve to 8 and 7 with Codex's capacity-independent source; one frame unavailable. One foreground stop correctly withheld input. Three lost post-vote title and one VIP prompt preparation stops recovered; no new alias, route or retry justified by current audit. All 14 recoveries reached lobby.
+
+### BUG-071 - increasing maximum is irrelevant to placed count (owner decision)
+
+Codex's observed /47 failures and owner's 15:41 ICT direction supersede capacity-specific recognition. Reuse the completed placed-digit-plus-slash normalization and batched score, not new capacity templates; ignore maximum suffix, retain spatial bounds, .97/.03 thresholds, strategy count limits and distinct-bound placed-number agreement. Retained regression fixtures are evidence only. Earlier 115-test run failed on two fixture expectations; latest source passes 43 resource checks and combined 124 checks (23.781s) with price correction. No unfinished session, recovery or preset-panel wiring included in this maintenance snapshot. Codex's 65-case paired component benchmark reports 62/65 to 65/65 exact reads, p95 5.307 to 1.068ms; not a whole-match speedup.
+
+
 ## December 4 ICT — v1.0 loadout transaction acceptance
 
 ### BUG-068 — native Farm hover and Crook action polarity

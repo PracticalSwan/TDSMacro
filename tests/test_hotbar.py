@@ -37,6 +37,27 @@ class HotbarTests(unittest.TestCase):
             frame.paste(price,(833,947))
         self.assertFalse(read_hotbar(frame).valid)
 
+    def test_native_wide_consensus_cannot_override_complete_green_quote(self):
+        from tds_auto.hotbar import Hotbar, read_hotbar
+        for attempt in (4,5,10,13):
+            with self.subTest(attempt=attempt):
+                frame=Image.new('RGB',(1920,991))
+                with Image.open(ROOT/f'tests/fixtures/golden_hotbar_wide_border_dec4_{attempt}.png') as crop:
+                    frame.paste(crop,(729,944))
+                self.assertEqual(read_hotbar(frame),Hotbar(True,250))
+                with Image.open(ROOT/'assets/ui_2191/hotbar_price_1.png') as price:
+                    frame.paste(price,(833,947))
+                self.assertFalse(read_hotbar(frame).valid)
+
+    def test_wide_consensus_conflict_with_green_tail_cannot_authorize_price(self):
+        from unittest.mock import Mock, patch
+        from tds_auto.hotbar import Hotbar, read_hotbar
+        frame=Image.new('RGB',(1920,991))
+        ImageDraw.Draw(frame).rectangle((790,950,792,970),fill=(0,255,0))
+        ocr=Mock();ocr.read.side_effect=['$2501','$250','$2501','$250','$250']
+        with patch('tds_auto.hotbar.LocalOCR',return_value=ocr):
+            self.assertEqual(read_hotbar(frame),Hotbar(False))
+
     def test_tight_quote_cannot_discard_a_price_digit_in_the_wide_crop(self):
         from unittest.mock import Mock, patch
         from tds_auto.hotbar import Hotbar, read_hotbar

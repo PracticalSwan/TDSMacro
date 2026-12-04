@@ -30,18 +30,20 @@ class ResourceTests(unittest.TestCase):
     def test_native_count_three_reuses_complete_agreement_from_distinct_bounds(self):
         frame=Image.open(ROOT/'tests/fixtures/hardcore_count3_dec3_native.png')
         reader=HudReader(hardcore=True)
-        self.assertIsNone(reader.count_from_pixels(frame))
+        self.assertEqual(reader.count_from_pixels(frame),3)
         calls=[]
         original=reader.ocr.read
         def read(crop):
             calls.append(crop.size)
             return original(crop)
         reader.ocr.read=read
-        self.assertEqual(reader.read(frame).tower_count,3)
+        with patch.object(reader,'count_from_pixels',return_value=None):
+            self.assertEqual(reader.read(frame).tower_count,3)
         self.assertNotIn((67,30),calls,'Two existing bounds must avoid the redundant slash-clipping read.')
         missing=frame.copy()
         missing.paste((0,0,0),(1301,930,1415,987))
-        self.assertIsNone(HudReader(hardcore=True).read(missing).tower_count)
+        self.assertEqual(HudReader(hardcore=True).count_from_pixels(missing),3)
+        self.assertEqual(HudReader(hardcore=True).read(missing).tower_count,3)
 
     def test_native_farm_placement_requires_the_current_complete_level_zero_glyph(self):
         with Image.open(ROOT/'tests/fixtures/hardcore_farm_level0_dec3_native.png') as source:
@@ -55,13 +57,15 @@ class ResourceTests(unittest.TestCase):
         missing=frame.copy();missing.paste('black',(92,451,101,473))
         self.assertIsNone(reader.level_from_pixels(missing))
 
-    def test_native_zero43_whole_fraction_retains_strict_pixel_evidence(self):
+    def test_native_zero43_prefix_keeps_component_rejection_and_ignores_capacity(self):
         for name in ('hardcore_ready_dec3_native.png','hardcore_ready_dec3_relaunch_native.png'):
             with Image.open(ROOT/'tests/fixtures'/name) as source:
                 frame=source.copy()
             for reader in (HudReader(),HudReader(hardcore=True)):
                 self.assertEqual(reader.count_from_pixels(frame),0)
-                for box in ((1274,940,1289,974),(1300,940,1370,974)):
+                maximum=frame.copy();maximum.paste('black',(1304,940,1370,974))
+                self.assertEqual(reader.count_from_pixels(maximum),0)
+                for box in ((1274,940,1289,974),(1294,940,1304,974)):
                     missing=frame.copy();missing.paste('black',box)
                     with self.subTest(frame=name,missing=box):
                         self.assertIsNone(reader.count_from_pixels(missing))
@@ -103,32 +107,57 @@ class ResourceTests(unittest.TestCase):
                 result = reader.read(frame)
                 self.assertEqual((result.cash, result.tower_count), (cash, count))
 
-    def test_golden_pixel_count_ten_requires_the_complete_registered_fraction(self):
+    def test_whole_counter_bank_ignores_maxima_and_keeps_pixel_limits(self):
         golden,hardcore=HudReader(),HudReader(hardcore=True)
-        for value in (9,10,11,18):
-            with self.subTest(value=value):
-                frame=Image.new('RGB',(1920,991))
-                with Image.open(ROOT/'assets/ui_2191'/f'count_{value}.png') as glyphs:
-                    frame.paste(glyphs,(1274,940))
-                self.assertEqual(golden.count_from_pixels(frame),value if value<=10 else None)
-                self.assertEqual(hardcore.count_from_pixels(frame),value)
+        for path in sorted((ROOT/'assets/ui_2191').glob('count_*.png')):
+            expected=int(path.stem.split('_')[-1])
+            frame=Image.new('RGB',(1920,991))
+            with Image.open(path) as glyphs:
+                frame.paste(glyphs,(1274,940))
+            with self.subTest(reference=path.name):
+                self.assertEqual(golden.count_from_pixels(frame),
+                                 expected if expected<=10 else None)
+                self.assertEqual(hardcore.count_from_pixels(frame),
+                                 expected if expected<=18 else None)
+                maximum=frame.copy()
+                maximum.paste('black',(1304 if expected<10 else 1315,940,1370,974))
+                self.assertEqual(golden.count_from_pixels(maximum),
+                                 expected if expected<=10 else None)
+                self.assertEqual(hardcore.count_from_pixels(maximum),
+                                 expected if expected<=18 else None)
+                numeral=frame.copy()
+                numeral.paste('black',(1281 if expected<10 else 1282,940,
+                                       1294 if expected<10 else 1304,974))
+                slash=frame.copy()
+                slash.paste('black',(1294 if expected<10 else 1304,940,
+                                     1304 if expected<10 else 1309,974))
+                for reader in (golden,hardcore):
+                    self.assertIsNone(reader.count_from_pixels(numeral))
+                    self.assertIsNone(reader.count_from_pixels(slash))
+
+    def test_shifted_count_ten_rejects_unjustified_native_origin_drift(self):
+        golden=HudReader()
         with Image.open(ROOT/'assets/ui_2191/count_10.png') as glyphs:
             frame=Image.new('RGB',(1920,991))
-            frame.paste(glyphs,(1274,940))
-            frame.paste('black',(1301,943,1310,971))
-            self.assertNotEqual(golden.count_from_pixels(frame),10)
-            frame=Image.new('RGB',(1920,991))
             frame.paste(glyphs,(1280,940))
-            self.assertNotEqual(golden.count_from_pixels(frame),10)
+        self.assertIsNone(golden.count_from_pixels(frame))
 
     def test_native_optional_tower_count_requires_both_crops_to_read_19_over_40(self):
         frame=Image.new('RGB',(1920,991))
         with Image.open(ROOT/'tests/fixtures/v052_hardcore_optional_count19.png') as counter:
             frame.paste(counter,(1260,930))
         reader=HudReader(hardcore=True)
+        self.assertIsNone(reader.count_from_pixels(frame),
+                          'The default Hardcore profile stops at 18.')
+        reader.pixel_count_limit=19
+        self.assertEqual(reader.count_from_pixels(frame),19)
         self.assertEqual(reader.read(frame).tower_count,19)
-        frame.paste('black',(1315,942,1370,974))
-        self.assertIsNone(reader.read(frame).tower_count)
+        maximum=frame.copy();maximum.paste('black',(1315,942,1370,974))
+        self.assertEqual(reader.count_from_pixels(maximum),19)
+        self.assertEqual(reader.read(maximum).tower_count,19)
+        slash=frame.copy();slash.paste('black',(1305,942,1309,974))
+        self.assertIsNone(reader.count_from_pixels(slash))
+        self.assertIsNone(reader.read(slash).tower_count)
 
     def test_selected_level_and_next_cost_change_after_upgrade(self):
         reader = HudReader()
@@ -225,16 +254,22 @@ class ResourceTests(unittest.TestCase):
         self.assertFalse(hovered_scout_at(frame,(500,500),ocr))
 
     def test_native_hardcore_nineteen_requires_exact_fraction_and_agreeing_views(self):
-        from unittest.mock import patch
         frame=Image.new('RGB',(1920,991))
         with Image.open(ROOT/'tests/fixtures/hardcore_count19_native_roi.png') as crop:
             frame.paste(crop,(1260,930))
         reader=HudReader(hardcore=True)
+        reader.pixel_count_limit=19
+        self.assertEqual(reader.count_from_pixels(frame),19)
         self.assertEqual(reader.read(frame).tower_count,19)
-        missing=frame.copy();missing.paste('black',(1306,943,1340,974))
-        self.assertIsNone(reader.read(missing).tower_count)
+        maximum=frame.copy();maximum.paste('black',(1315,943,1370,974))
+        self.assertEqual(reader.count_from_pixels(maximum),19)
+        self.assertEqual(reader.read(maximum).tower_count,19)
+        slash=frame.copy();slash.paste('black',(1305,943,1309,974))
+        self.assertIsNone(reader.count_from_pixels(slash))
+        self.assertIsNone(reader.read(slash).tower_count)
         original=reader.ocr.read
-        with patch.object(reader.ocr,'read',side_effect=lambda image:
+        with patch.object(reader,'count_from_pixels',return_value=None), \
+             patch.object(reader.ocr,'read',side_effect=lambda image:
                           '18 / 40' if image.size==crop.size and image.tobytes()==crop.tobytes()
                           else original(image)):
             self.assertIsNone(reader.read(frame).tower_count)
@@ -245,16 +280,20 @@ class ResourceTests(unittest.TestCase):
         self.assertIsNone(result.tower_count)
         self.assertIsNone(result.level)
 
-    def test_golden_native_nine_count_requires_full_glyph_and_capacity(self):
+    def test_golden_native_nine_count_ignores_maximum_and_rejects_missing_slash(self):
         frame=Image.new('RGB',(1920,991))
         with Image.open(ROOT/'tests/fixtures/golden_nine_of43_native_roi.png') as crop:
             frame.paste(crop,(1260,930))
         r=HudReader()
         self.assertEqual(r.count_from_pixels(frame),9)
-        invalid=frame.copy()
-        invalid.paste('black',(1308,940,1342,974))
-        self.assertIsNone(r.count_from_pixels(invalid))
-        self.assertIsNone(r.read(invalid).tower_count)
+        maximum=frame.copy()
+        maximum.paste('black',(1308,940,1342,974))
+        self.assertEqual(r.count_from_pixels(maximum),9)
+        self.assertEqual(r.read(maximum).tower_count,9)
+        slashless=frame.copy()
+        slashless.paste('black',(1294,940,1304,974))
+        self.assertIsNone(r.count_from_pixels(slashless))
+        self.assertIsNone(r.read(slashless).tower_count)
 
     def test_golden_wave15_uses_two_complete_matching_native_crops(self):
         frame=Image.new('RGB',(1920,991))
@@ -278,15 +317,18 @@ class ResourceTests(unittest.TestCase):
         reader=HudReader()
         with patch.object(reader,'count_from_pixels',return_value=None):
             self.assertEqual(reader.read(frame).tower_count,2)
-            clipped=frame.copy()
-            clipped.paste('black',(1307,940,1341,974))
-            self.assertIsNone(reader.read(clipped).tower_count)
             broad=ImageOps.invert(frame.crop((1260,930,1415,987)).convert('RGB'))
             original=reader.ocr.read
             with patch.object(reader.ocr,'read',side_effect=lambda image:
                               '3/43' if image.size==broad.size and image.tobytes()==broad.tobytes()
                               else original(image)):
                 self.assertIsNone(reader.read(frame).tower_count)
+
+        # Erasing the maximum can also hide the slash from OCR. The normal
+        # pixel path still positively reads the complete numeral/slash prefix.
+        clipped=frame.copy();clipped.paste('black',(1307,940,1341,974))
+        self.assertEqual(reader.count_from_pixels(clipped),2)
+        self.assertEqual(reader.read(clipped).tower_count,2)
 
     def test_native_43_capacity_requires_the_complete_observed_fraction(self):
         frame=Image.new('RGB',(1920,991))
@@ -302,59 +344,51 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(reader.read(frame).tower_count,10)
         broad=ImageOps.invert(frame.crop((1260,930,1415,987)).convert('RGB'))
         original=reader.ocr.read
-        for conflict in ('11/43','10/40'):
-            with patch.object(reader,'count_from_pixels',return_value=None), \
-                 patch.object(reader.ocr,'read',side_effect=lambda image:
-                              conflict if image.size==broad.size and image.tobytes()==broad.tobytes()
-                              else original(image)):
-                self.assertIsNone(reader.read(frame).tower_count)
-        for text,value in (('0/43',0),('19 / 43',19),('43/43',43)):
-            self.assertEqual(parse_count(text),value)
-        for text in ('44/43','19/41','19/42','19/4','19/4S','19 43','19/43 40'):
-            self.assertIsNone(parse_count(text))
+        with patch.object(reader,'count_from_pixels',return_value=None), \
+             patch.object(reader.ocr,'read',side_effect=lambda image:
+                          '11/43' if image.size==broad.size and image.tobytes()==broad.tobytes()
+                          else original(image)):
+            self.assertIsNone(reader.read(frame).tower_count)
+        with patch.object(reader,'count_from_pixels',return_value=None), \
+             patch.object(reader.ocr,'read',side_effect=lambda image:
+                          '10/40' if image.size==broad.size and image.tobytes()==broad.tobytes()
+                          else original(image)):
+            self.assertEqual(reader.read(frame).tower_count,10,
+                             'The same placed count agrees across changing maxima.')
 
     def test_native_juggernaut_zero44_and_complete_capacity_remain_exact(self):
-        for text,value in (('0/44',0),('19 / 44',19),('44/44',44)):
-            self.assertEqual(parse_count(text),value)
-        for text in ('45/44','19/42','19/4','O/44','19/44 43'):
-            self.assertIsNone(parse_count(text))
         frame=Image.new('RGB',(1920,991))
         with Image.open(ROOT/'tests/fixtures/hardcore_zero_of44_native_roi.png') as source:
             frame.paste(source,(1260,930))
         reader=HudReader(hardcore=True)
         self.assertEqual(reader.count_from_pixels(frame),0)
-        for missing in ((1274,940,1289,974),(1300,940,1370,974)):
+        maximum=frame.copy();maximum.paste('black',(1304,940,1370,974))
+        self.assertEqual(reader.count_from_pixels(maximum),0)
+        for missing in ((1282,940,1294,974),(1294,940,1304,974)):
             incomplete=frame.copy();incomplete.paste('black',missing)
             self.assertIsNone(reader.count_from_pixels(incomplete))
 
-    def test_whole_native_44_bank_preserves_strategy_limits_and_missing_suffix_rejection(self):
-        hardcore=HudReader(hardcore=True);golden=HudReader()
-        for count in range(1,19):
-            frame=Image.new('RGB',(1920,991))
-            with Image.open(ROOT/'assets/ui_2191'/f'count_44_{count}.png') as glyph:
-                frame.paste(glyph,(1274,940))
-            with self.subTest(count=count):
-                self.assertEqual(hardcore.count_from_pixels(frame),count)
-                self.assertEqual(golden.count_from_pixels(frame),count if count<=10 else None)
-                frame.paste('black',(1300,940,1370,974))
-                self.assertIsNone(hardcore.count_from_pixels(frame))
-
-    def test_golden_count43_recovers_when_both_initial_views_are_blank(self):
+    def test_golden_count43_ocr_fallback_agrees_across_changing_maxima(self):
         frame=Image.new('RGB',(1920,991))
         with Image.open(ROOT/'tests/fixtures/golden_count7_of43_native_roi.png') as crop:
             frame.paste(crop,(1260,930))
         reader=HudReader()
-        self.assertIsNone(reader.count_from_pixels(frame))
-        self.assertEqual(reader.read(frame).tower_count,7)
+        self.assertEqual(reader.count_from_pixels(frame),7)
+        with patch.object(reader,'count_from_pixels',return_value=None):
+            self.assertEqual(reader.read(frame).tower_count,7)
         broad=ImageOps.invert(frame.crop((1260,930,1415,987)).convert('RGB'))
         original=reader.ocr.read
-        for conflict in ('8/43','7/40'):
-            with patch.object(reader.ocr,'read',side_effect=lambda image:
-                              conflict if image.size==broad.size and image.tobytes()==broad.tobytes()
-                              else original(image)):
-                self.assertIsNone(reader.read(frame).tower_count)
-        frame.paste('black',(1301,930,1415,987))
-        self.assertIsNone(reader.read(frame).tower_count)
+        with patch.object(reader,'count_from_pixels',return_value=None), \
+             patch.object(reader.ocr,'read',side_effect=lambda image:
+                          '8/43' if image.size==broad.size and image.tobytes()==broad.tobytes()
+                          else original(image)):
+            self.assertIsNone(reader.read(frame).tower_count)
+        with patch.object(reader,'count_from_pixels',return_value=None), \
+             patch.object(reader.ocr,'read',side_effect=lambda image:
+                          '7/40' if image.size==broad.size and image.tobytes()==broad.tobytes()
+                          else original(image)):
+            self.assertEqual(reader.read(frame).tower_count,7,
+                             'A changed maximum does not change the placed count.')
 
     def test_native_golden_zero46_requires_complete_fraction(self):
         frame=Image.new('RGB',(1920,991))
@@ -363,16 +397,46 @@ class ResourceTests(unittest.TestCase):
         for reader in (HudReader(),HudReader(hardcore=True)):
             self.assertEqual(reader.count_from_pixels(frame),0)
             self.assertEqual(reader.read(frame).tower_count,0)
-            for box in ((1274,940,1289,974),(1300,940,1370,974)):
+            maximum=frame.copy();maximum.paste('black',(1304,940,1370,974))
+            self.assertEqual(reader.count_from_pixels(maximum),0)
+            self.assertEqual(reader.read(maximum).tower_count,0)
+            for box in ((1282,940,1294,974),(1294,940,1304,974)):
                 missing=frame.copy();missing.paste('black',box)
                 self.assertIsNone(reader.count_from_pixels(missing))
                 self.assertIsNone(reader.read(missing).tower_count)
-        self.assertEqual(parse_count('0/46'),0)
-        self.assertEqual(parse_count('46/46'),46)
-        for text in ('47/46','0/45','0/47','O/46','0 46'):
-            self.assertIsNone(parse_count(text))
 
-    def test_golden_saved_count_failures_require_distinct_complete_bounds(self):
+    def test_native_hardcore_golden_zero47_requires_the_complete_observed_fraction(self):
+        for name in ('hardcore_golden_zero47_native_roi.png','hardcore_golden_zero47_compact_native_roi.png'):
+            frame=Image.new('RGB',(1920,991))
+            with Image.open(ROOT/'tests/fixtures'/name) as crop:
+                frame.paste(crop,(1260,930))
+            for reader in (HudReader(),HudReader(hardcore=True)):
+                self.assertEqual(reader.count_from_pixels(frame),0)
+                self.assertEqual(reader.read(frame).tower_count,0)
+                maximum=frame.copy();maximum.paste('black',(1304,940,1370,974))
+                self.assertEqual(reader.count_from_pixels(maximum),0)
+                self.assertEqual(reader.read(maximum).tower_count,0)
+                for box in ((1282,940,1294,974),(1294,940,1304,974)):
+                    missing=frame.copy();missing.paste('black',box)
+                    self.assertIsNone(reader.count_from_pixels(missing))
+                    self.assertIsNone(reader.read(missing).tower_count)
+
+    def test_native_sixteen47_whole_glyph_retains_ocr_conflict_and_strategy_limits(self):
+        frame=Image.new('RGB',(1920,991))
+        with Image.open(ROOT/'tests/fixtures/hardcore_count16_of47_native_roi.png') as crop:
+            frame.paste(crop,(1260,930))
+        reader=HudReader(hardcore=True)
+        self.assertEqual(reader.count_from_pixels(frame),16)
+        self.assertEqual(reader.read(frame).tower_count,16)
+        self.assertIsNone(HudReader().count_from_pixels(frame))
+        with patch.object(reader,'count_from_pixels',return_value=None):
+            self.assertIsNone(reader.read(frame).tower_count)
+        for box in ((1274,940,1300,974),(1304,940,1370,974)):
+            missing=frame.copy();missing.paste('black',box)
+            self.assertIsNone(reader.count_from_pixels(missing))
+            self.assertIsNone(reader.read(missing).tower_count)
+
+    def test_golden_saved_counts_ignore_erased_maxima_and_reject_missing_slash(self):
         for attempt, count in ((4,4),(5,3),(6,7),(11,7),(13,7)):
             frame=Image.new('RGB',(1920,991))
             with Image.open(ROOT/f'tests/fixtures/golden_count_dec4_{attempt}_{count}_roi.png') as crop:
@@ -381,7 +445,11 @@ class ResourceTests(unittest.TestCase):
             with self.subTest(attempt=attempt):
                 self.assertEqual(reader.read(frame).tower_count,count)
                 erased=frame.copy(); erased.paste('black',(1301,930,1415,987))
-                self.assertIsNone(reader.read(erased).tower_count)
+                self.assertEqual(reader.count_from_pixels(erased),count)
+                self.assertEqual(reader.read(erased).tower_count,count)
+                slashless=frame.copy();slashless.paste('black',(1294,930,1304,987))
+                self.assertIsNone(reader.count_from_pixels(slashless))
+                self.assertIsNone(reader.read(slashless).tower_count)
 
     def test_golden_unresolved_count_needs_independent_bounds_and_rejects_conflicts(self):
         frame=Image.new('RGB',(1920,991))
@@ -393,16 +461,12 @@ class ResourceTests(unittest.TestCase):
                 if view.size==(84,43): return wide
                 return ''
             with self.subTest(wide=wide), patch.object(reader,'count_from_pixels',return_value=None), patch.object(reader.ocr,'read',side_effect=read):
-                self.assertEqual(reader.read(frame).tower_count,7 if wide=='7/43' else None)
+                self.assertEqual(reader.read(frame).tower_count,
+                                 7 if wide in ('7/43','7/40') else None,
+                                 'Only a placed-count conflict remains a rejection.')
 
-    def test_whole_native_43_glyphs_keep_count_limits_and_reject_the_false_fourteen(self):
-        hardcore=HudReader(hardcore=True);golden=HudReader()
-        for count in range(20):
-            frame=Image.new('RGB',(1920,991))
-            with Image.open(ROOT/'assets/ui_2191'/f'count_43_{count}.png') as glyph:
-                frame.paste(glyph,(1274,940))
-            self.assertEqual(hardcore.count_from_pixels(frame),count if count<=18 else None)
-            self.assertEqual(golden.count_from_pixels(frame),count if count<=10 else None)
+    def test_native_count_twelve_rejects_ocr_conflict_without_pixel_evidence(self):
+        hardcore=HudReader(hardcore=True)
         frame=Image.new('RGB',(1920,991))
         with Image.open(ROOT/'tests/fixtures/hardcore_twelve_of43_native_roi.png') as source:
             frame.paste(source,(1260,930))
@@ -418,10 +482,17 @@ class ResourceTests(unittest.TestCase):
         self.assertEqual(parse_cash("$1,250"), 1250)
         self.assertEqual(parse_cash("$0"), 0)
 
-    def test_tower_count_rejects_other_limits_or_overflow(self):
-        self.assertEqual(parse_count("1 / 40"), 1)
-        for text in ("41/40", "1/6", "I/40", "40", ""):
-            self.assertIsNone(parse_count(text))
+    def test_placed_count_parser_ignores_dynamic_capacity_and_rejects_bad_placed(self):
+        for text,value in (
+            ('1 / 40',1),('16/9999',16),('16/',16),('16/garbage',16),
+            ('0/43',0),('19 / 43',19),('43/43',43),('45/44',45),
+            ('19/42',19),('19/4',19),('19/4S',19),('0/46',0),('46/46',46),
+            ('0/48',0),('19/47',19),('19/47 43',19),
+        ):
+            self.assertEqual(parse_count(text),value,text)
+        for text in ('O/anything','bare16','16/43/44','16//43','I/40','40','',
+                     '/43','O/47','19 43'):
+            self.assertIsNone(parse_count(text),text)
 
     def test_level_parser_requires_explicit_label(self):
         self.assertEqual(parse_level("Level: 1"), 1)
