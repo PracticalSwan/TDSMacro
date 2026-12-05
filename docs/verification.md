@@ -1,5 +1,11 @@
 # Verification
 
+## December 5 20:48 ICT - follow-up verification
+
+- Exact hosted Windows checks for `8d52c8bd100c797e9620c6769e3718e454a0a3dd`: run 47526626927 completed success, including frozen build. Not acceptance of the subsequent near-target change.
+- Native source session `app_20261205_203802_835373`: attempt 002 cleared holiday rail, VIP selector and return; `approach_09/10` isolated lateral correction onto yellow rim. New `test_holiday_near_target_avoids_unnecessary_lateral_step_into_pad_rim` failed before (A emitted) and passed after (W, no relaxed floor proof); holiday session subset 26/26 passed. Actual post-change route not yet verified.
+- Attempts 003/004 stopped before crossing at static-entry/blocked-to-clear timeout; final session stopped at three relaunches, 0 credited matches. No fourth relaunch, frozen promotion, new install, ticket spend, or release.
+
 ## December 5 20:33 ICT - independent holiday maintenance regression
 
 - `test_projected_holiday_row_cannot_authorize_spawn_sidestep`: before fix, the fake controller emitted A on projected three-panel geometry; after excluding projected rows and clearing stationary proof after camera movement, it passes. Camera subset 16/16 passed.

@@ -2,6 +2,8 @@
 
 ## v1.0 integration in progress
 
+- Holiday near-board positioning (OBS-076): avoid a needless lateral correction within 80 px of the target while retaining the existing bilateral footing and exact vote guards; native follow-up required.
+
 - Holiday maintenance (OBS-076): require consecutive real four-panel camera confirmations before walking, correct measured rail staging and VIP rim/caption variants with bounded pixel checks, and reuse one recovery observer across fresh samples. Saved-frame and fake-controller regressions cover the corrected cases. Golden current-update replay and final installation remain qualification gates; no stable release.
 
 - Holiday compatibility (BUG-074/075, OBS-076): recognize decorated physical boards, wood/snow/ice and the striped VIP-pad border; use guarded rail clearance and a stable landing before walking. Reuse exact VIP prompts and selector anchors, bind the actual card click to fresh proof, and require the complete target, exact Vote and unique badge before Ready. One full Golden 1x victory is verified; uninterrupted revised-route replay and Hardcore acceptance remain pending. No release or continuous-running claim.

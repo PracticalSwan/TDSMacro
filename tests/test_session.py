@@ -1925,6 +1925,20 @@ class SessionTests(unittest.TestCase):
         self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','W')])
         self.assertNotIn(('key_down','E'),self.platform.events)
 
+    def test_holiday_near_target_avoids_unnecessary_lateral_step_into_pad_rim(self):
+        from tds_auto.maps import Board
+        self.state='map_vote'
+        # Reproduce the last safe approach geometry: target x=885, corridor established.
+        boxes=((785,270,985,310),(1055,270,1255,310),(1325,270,1525,310),(1595,270,1795,310))
+        target=Board(1,boxes[0],'Dead Ahead')
+        with patch('tds_auto.session._holiday_header_boxes',return_value=boxes), \
+             patch('tds_auto.session.voting_floor',side_effect=[True,True,False]), \
+             patch('tds_auto.session.vote_prompt',return_value=False):
+            with self.assertRaises(StopRun):
+                self.session.approach_holiday_target(target)
+        # The next forward sample may still fail; never relax floor proof.
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','W'),('key_down','W')])
+
     def test_holiday_clipped_initial_view_cannot_skip_the_four_board_corridor_proof(self):
         from tds_auto.maps import Board
         self.state='map_vote'

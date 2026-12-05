@@ -1780,7 +1780,7 @@ class Session:
                 # Reach the snow corridor in front of the machine's circular
                 # pad before lateral alignment toward either outer board.
                 self.driver.key('W',.10)
-            elif abs(error)>70:
+            elif abs(error)>80:
                 if not voting_floor(frame,for_strafe=True,holiday=True):
                     raise StopRun('Both snow margins are required for holiday board alignment.')
                 self.driver.key('A' if error<0 else 'D',min(.20,max(.06,abs(error)/950)))
