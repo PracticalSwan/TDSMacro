@@ -367,7 +367,7 @@ class SessionTests(unittest.TestCase):
              patch('tds_auto.session.voting_floor',side_effect=floor), \
              patch.object(self.session,'wait_state'):
             self.session.vote_target(target)
-        self.assertEqual(floor_calls,[(True,True,'Wretched Front')])
+        self.assertEqual(floor_calls,[(True,True,'Wretched Front')]*2)
         keys=[event for event in self.platform.events if event[0]=='key_down']
         self.assertEqual(keys,[('key_down','E'),('key_down','S'),('key_down','D')])
         self.assertEqual(self.platform.events.count(('left_down',)),1)
@@ -460,6 +460,28 @@ class SessionTests(unittest.TestCase):
             duration=self.session.approach_vip()
         self.assertAlmostEqual(duration,.30)
         self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','D')]*2)
+
+    def test_holiday_vip_prompt_may_settle_without_any_unsafe_step(self):
+        from tds_auto.maps import voting_floor, _vip_prompt_evidence
+        self.state='map_vote'
+        self.session.holiday_voting=True
+        frames=[]
+        for name in ('animating','settled','settled'):
+            with Image.open(ROOT/f'tests/fixtures/holiday_vip_{name}_dec5_roi.png') as source:
+                frame=source.copy();frame.info['state']='map_vote';frames.append(frame)
+        self.assertFalse(voting_floor(frames[0],for_strafe=True,holiday=True))
+        self.assertFalse(_vip_prompt_evidence(frames[0],holiday=True)['confirmed'])
+        self.assertTrue(_vip_prompt_evidence(frames[1],holiday=True)['confirmed'])
+        self.session.capture=lambda:frames.pop(0)
+        self.assertEqual(self.session.approach_vip(),0)
+        self.assertFalse(any(e[0]=='key_down' for e in self.platform.events))
+
+    def test_holiday_vip_lost_snow_without_prompt_never_walks(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        with patch('tds_auto.session.voting_floor',return_value=False),              patch('tds_auto.session._vip_prompt_evidence',return_value=vip_evidence(False,.90)):
+            with self.assertRaisesRegex(StopRun,'snow margins'):
+                self.session.approach_vip()
+        self.assertFalse(any(e[0]=='key_down' for e in self.platform.events))
 
     def test_missing_vip_prompt_never_sends_e_or_walks_past_the_budget(self):
         self.state='map_vote'
@@ -651,7 +673,7 @@ class SessionTests(unittest.TestCase):
         self.session.face_boards=lambda:None
         self.session.boards=lambda:next(boards)
         boards=iter((unknown,target))
-        self.session.wait_state=lambda *args:None
+        self.session.wait_state=lambda target,*args:setattr(self,'state',target)
         self.session.approach_vip=lambda:.6
         self.session.vote_target=lambda target:None
         self.driver.before_click=None
@@ -1610,6 +1632,239 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.platform.events.count(('right_down',)),1)
         self.assertFalse(any(e[0]=='key_down' for e in self.platform.events))
         self.assertNotIn(('left_down',),self.platform.events)
+
+    def test_holiday_crossing_waits_for_clearance_and_stationary_snow_landing(self):
+        frames={}
+        for stage in ('rail_clear','rail_blocked','landing','landing_occluded'):
+            with Image.open(ROOT/f'tests/fixtures/holiday_{stage}_dec5_roi.png') as source:
+                frames[stage]=source.copy()
+            frames[stage].info['state']='map_vote'
+        sequence=iter([frames['rail_blocked']]+[frames['rail_clear']]*2+[frames['landing_occluded']]+[frames['landing']]*2)
+        self.session.capture=lambda:next(sequence)
+        self.session.cross_holiday_rail()
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],
+                         [('key_down','W'),('key_down','SPACE')])
+        self.assertNotIn(('left_down',),self.platform.events)
+        self.assertEqual(self.session.phase,'holiday_landing_verified')
+
+    def test_holiday_crossing_releases_forward_input_on_stop_during_jump(self):
+        self.state='map_vote'
+        original=self.driver.wait
+        def wait(seconds):
+            if seconds==.45:
+                raise StopRun('Stop requested',kind='user_stop')
+            return original(seconds)
+        self.driver.wait=wait
+        with patch('tds_auto.session.holiday_rail_entry',return_value=True), \
+             patch('tds_auto.session.holiday_landing_clear',side_effect=[False,True,True]):
+            with self.assertRaisesRegex(StopRun,'Stop requested'):
+                self.session.cross_holiday_rail()
+        self.assertEqual(self.platform.events[-1],('key_up','W'))
+        self.assertNotIn(('key_down','SPACE'),self.platform.events)
+
+    def test_holiday_rail_approach_rejects_missing_platform_before_input(self):
+        self.state='map_vote'
+        with self.assertRaisesRegex(StopRun,'wooden margins'):
+            self.session.stage_holiday_rail()
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_staging_stops_at_the_observed_pose_before_the_step_bound(self):
+        self.state='map_vote'
+        with patch('tds_auto.session.holiday_platform',return_value=True),patch('tds_auto.session.holiday_rail_entry',side_effect=[False,False,True]):
+            self.session.stage_holiday_rail()
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A'),('key_down','W')])
+
+    def test_holiday_staging_already_at_entry_sends_no_movement(self):
+        self.state='map_vote'
+        with patch('tds_auto.session.holiday_platform',return_value=True),patch('tds_auto.session.holiday_rail_entry',return_value=True):
+            self.session.stage_holiday_rail()
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_staging_exhaustion_never_sends_a_fifth_forward_step(self):
+        self.state='map_vote'
+        with patch('tds_auto.session.holiday_platform',return_value=True),patch('tds_auto.session.holiday_rail_entry',return_value=False):
+            with self.assertRaisesRegex(StopRun,'within the wooden platform'):
+                self.session.stage_holiday_rail()
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')]+[('key_down','W')]*4)
+
+    def test_holiday_partial_row_only_authorizes_a_small_camera_search(self):
+        with Image.open(ROOT/'tests/fixtures/holiday_spawn_dec5_roi.png') as source:
+            frame=source.copy()
+        frame.paste('black',(0,240,855,315))
+        frame.paste('black',(835,680,875,735))
+        frame.paste('black',(1045,680,1085,735))
+        frame.info['state']='map_vote';self.session.capture=lambda:frame
+        with self.assertRaisesRegex(StopRun,'board row'):
+            self.session.face_boards()
+        self.assertFalse(self.session.holiday_voting)
+        deltas=[e[1] for e in self.platform.events if e[0]=='relative']
+        self.assertLessEqual(self.platform.events.count(('right_down',)),24)
+        self.assertTrue(deltas)
+        self.assertLessEqual(max(abs(delta) for delta in deltas),6)
+        self.assertFalse(any(e[0]=='key_down' for e in self.platform.events))
+
+    def test_holiday_lane_observes_pause_before_any_input(self):
+        with patch.object(self.session,'pause',side_effect=StopRun('paused')), \
+             patch.object(self.session,'frame') as frame:
+            with self.assertRaisesRegex(StopRun,'paused'):
+                self.session.advance_holiday_lane()
+        frame.assert_not_called()
+        self.assertEqual(self.platform.events,[])
+
+    def test_post_occlusion_keeps_the_measured_camera_correction_direction(self):
+        with Image.open(ROOT/'tests/fixtures/holiday_spawn_dec5_roi.png') as source:
+            frame=source.copy()
+        shifted=frame.copy();shifted.paste('black',(0,240,1920,315))
+        shifted.paste(frame.crop((400,240,1920,315)),(0,240))
+        missing=shifted.copy();missing.paste('black',(0,240,1920,315))
+        changed=missing.copy()
+        shifted.info['state']=missing.info['state']='map_vote';changed.info['state']='unknown'
+        sequence=iter((shifted,missing,changed));self.session.capture=lambda:next(sequence,changed)
+        with self.assertRaisesRegex(StopRun,'Map-vote state changed'):
+            self.session.face_boards()
+        self.assertEqual(self.platform.events.count(('right_down',)),2)
+        self.assertEqual(sum(e[1] for e in self.platform.events if e[0]=='relative'),-80)
+        self.assertFalse(any(e[0]=='key_down' for e in self.platform.events))
+
+    def test_vote_badge_view_clear_rechecks_floor_before_ready(self):
+        from tds_auto.maps import Board
+        self.state='map_vote';self.session.allowed={'map_vote'}
+        frame=Image.new('RGB',(1920,991));frame.info['state']='map_vote'
+        target=Board(2,(780,237,1042,277),'Dead Ahead')
+        with patch.object(self.session,'approach_target',return_value=(frame,target)), \
+             patch('tds_auto.session.visible_target',return_value=target), \
+             patch.object(self.session,'vote_count',side_effect=[None,1]), \
+             patch('tds_auto.session.voting_floor',side_effect=[True,False]):
+            with self.assertRaisesRegex(StopRun,'after clearing the badge'):
+                self.session.vote_target(target)
+        self.assertEqual(self.platform.events.count(('key_down','D')),1)
+        self.assertNotIn(('left_down',),self.platform.events)
+
+    def test_holiday_full_row_sidestep_is_not_repeated_during_rail_staging(self):
+        with Image.open(ROOT/'tests/fixtures/holiday_spawn_dec5_roi.png') as source:
+            before=source.copy()
+        after=before.copy();after.paste('black',(0,240,1920,315));after.paste(before.crop((0,240,1896,315)),(24,240))
+        for frame in (before,after):frame.info['state']='map_vote'
+        sequence=iter((before,before,after,after));self.session.capture=lambda:next(sequence,after)
+        self.session.face_boards()
+        self.assertTrue(self.session._holiday_entry_lateral)
+        with patch('tds_auto.session.holiday_rail_entry',return_value=True):
+            self.session.stage_holiday_rail()
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_holiday_staging_after_sidestep_has_only_four_forward_steps(self):
+        self.state='map_vote';self.session._holiday_entry_lateral=True
+        with patch('tds_auto.session.holiday_platform',return_value=True),patch('tds_auto.session.holiday_rail_entry',return_value=False):
+            with self.assertRaisesRegex(StopRun,'within the wooden platform'):
+                self.session.stage_holiday_rail()
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','W')]*4)
+
+    def test_camera_projection_requires_a_unique_match_to_a_previously_seen_four_panel_row(self):
+        from tds_auto.session import _camera_row_projection
+        previous=((740,303),(860,303),(980,303),(1100,303))
+        boxes=((715,293,795,313),(835,293,915,313),(955,293,1035,313))
+        projected=_camera_row_projection(previous,boxes,(-20,0))
+        self.assertEqual(projected,((755,303),(875,303),(995,303),(1115,303)))
+        self.assertIsNone(_camera_row_projection(None,boxes,(-20,0)))
+        self.assertIsNone(_camera_row_projection(previous,boxes,(100,0)))
+        missing_middle=(boxes[0],boxes[2],(1075,293,1155,313))
+        self.assertIsNone(_camera_row_projection(previous,missing_middle,(-20,0)))
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_crossing_requires_observed_blockage_before_clearance(self):
+        self.state='map_vote'
+        with patch('tds_auto.session.holiday_rail_entry',return_value=True),patch('tds_auto.session.holiday_landing_clear',return_value=True):
+            with self.assertRaisesRegex(StopRun,'blocked-to-clear'):
+                self.session.cross_holiday_rail()
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_landing_waits_for_two_stationary_views_after_transient_motion(self):
+        with Image.open(ROOT/'tests/fixtures/holiday_landing_dec5_roi.png') as source:
+            first=source.copy()
+        moved=first.copy();moved.paste('black',(0,240,1920,315));moved.paste(first.crop((0,240,1914,309)),(6,245))
+        for frame in (first,moved):frame.info['state']='map_vote'
+        sequence=iter([first]*3+[first,moved,moved]);self.session.capture=lambda:next(sequence,moved)
+        with patch('tds_auto.session.holiday_rail_entry',return_value=True), \
+             patch('tds_auto.session.holiday_landing_clear',side_effect=[False,True,True]):
+            self.session.cross_holiday_rail()
+        self.assertEqual(self.session.phase,'holiday_landing_verified')
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','W'),('key_down','SPACE')])
+
+    def test_holiday_vip_selector_is_not_opened_without_a_return_plan(self):
+        from tds_auto.maps import Board
+        self.session.boards=lambda:tuple(Board(i,(0,0,100,20),'Other') for i in range(1,5))
+        self.session.approach_vip=lambda:0
+        with patch.object(self.session,'override_dead_ahead') as override:
+            with self.assertRaisesRegex(StopRun,'return plan'):
+                self.session.choose_holiday_board('Dead Ahead')
+        override.assert_not_called()
+        self.assertEqual(self.platform.events,[])
+
+    def test_vip_card_actual_pregate_rejects_changed_card_and_restores_guard(self):
+        self.state='map_vote'
+        self.session.wait_state=lambda target,*args:setattr(self,'state',target)
+        previous=self.driver.before_click
+        with patch('tds_auto.session.vip_target_matches',side_effect=[True,True,False]), \
+             patch.object(self.driver,'key',wraps=self.driver.key) as key:
+            with self.assertRaisesRegex(StopRun,'Exact VIP card changed'):
+                self.session.override_dead_ahead()
+        self.assertIs(self.driver.before_click,previous)
+        self.assertEqual(self.platform.events.count(('left_down',)),1,'Only the search field click is allowed.')
+        self.assertEqual(sum(call.args==('E',.8) for call in key.call_args_list),1)
+
+    def test_holiday_positioning_uses_geometry_until_exact_vote_and_fresh_name(self):
+        from tds_auto.maps import Board
+        self.state='map_vote'
+        boxes=((680,270,840,310),(930,270,1090,310),(1180,270,1340,310),(1430,270,1590,310))
+        ready=((850,270,1050,310),(1140,270,1340,310),(1430,270,1630,310),(1720,270,1920,310))
+        current=Board(1,ready[0],'Dead Ahead')
+        with patch('tds_auto.session._holiday_header_boxes',side_effect=[boxes,ready]),patch('tds_auto.session.voting_floor',return_value=True), \
+             patch('tds_auto.session.vote_prompt',side_effect=[False,True]),patch('tds_auto.session.visible_target',return_value=current) as title:
+            _,verified=self.session.approach_holiday_target(current)
+        self.assertEqual((verified.index,verified.title),(1,'Dead Ahead'))
+        self.assertEqual(title.call_count,1)
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','W')])
+        self.assertNotIn(('key_down','E'),self.platform.events)
+
+    def test_holiday_clipped_initial_view_cannot_skip_the_four_board_corridor_proof(self):
+        from tds_auto.maps import Board
+        self.state='map_vote'
+        with patch('tds_auto.session._holiday_header_boxes',return_value=((800,270,1000,310),)*3), \
+             patch('tds_auto.session.visible_target') as title:
+            with self.assertRaisesRegex(StopRun,'Four physical'):
+                self.session.approach_holiday_target(Board(1,(800,270,1000,310),'Dead Ahead'))
+        title.assert_not_called()
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_positioning_never_votes_from_geometry_without_a_fresh_title(self):
+        from tds_auto.maps import Board
+        self.state='map_vote'
+        boxes=((850,270,1050,310),(1140,270,1340,310),(1430,270,1630,310),(1720,270,1920,310))
+        with patch('tds_auto.session._holiday_header_boxes',return_value=boxes),patch('tds_auto.session.voting_floor',return_value=True), \
+             patch('tds_auto.session.vote_prompt',return_value=True),patch('tds_auto.session.visible_target',return_value=None):
+            with self.assertRaises(StopRun):
+                self.session.approach_holiday_target(Board(1,boxes[0],'Dead Ahead'))
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_inverse_exit_requires_same_session_walk_and_a_fresh_machine_prompt(self):
+        self.state='map_vote'
+        with self.assertRaisesRegex(StopRun,'same-session'):
+            self.session.exit_holiday_vip(.3)
+        self.session._holiday_vip_steps=2
+        with patch('tds_auto.session._holiday_header_boxes',return_value=((0,0,100,20),)*4), \
+             patch('tds_auto.session._vip_prompt_evidence',return_value=vip_evidence(False,.92)):
+            with self.assertRaisesRegex(StopRun,'machine-return'):
+                self.session.exit_holiday_vip(.3)
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_inverse_exit_stops_after_first_step_if_surface_is_unknown(self):
+        self.state='map_vote';self.session._holiday_vip_steps=3
+        with patch('tds_auto.session._holiday_header_boxes',return_value=((0,0,100,20),)*4), \
+             patch('tds_auto.session._vip_prompt_evidence',return_value=vip_evidence(True,.96)), \
+             patch('tds_auto.session.voting_floor',return_value=False):
+            with self.assertRaisesRegex(StopRun,'each return step'):
+                self.session.exit_holiday_vip(.45)
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
 
     def test_missing_board_row_stops_without_any_walk_or_vote(self):
         self.state='map_vote'

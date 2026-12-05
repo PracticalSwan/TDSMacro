@@ -1,5 +1,6 @@
 """Read-only identification of the four physical vote-board headers."""
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from PIL import Image
 import cv2
@@ -15,11 +16,12 @@ class Board:
     title: str
 
 
-def voting_floor(frame,require_both=True,for_strafe=False,map_name='Dead Ahead'):
+def voting_floor(frame,require_both=True,for_strafe=False,map_name='Dead Ahead',*,holiday=False,vip=False):
     """Flat voting walkway beside both feet in the verified third-person view."""
     if frame.size!=(1920,991):
         return False
     supported=0
+    margins=[]
     # Wretched Front uses the same neutral stone, rendered darker in the
     # current map-vote lighting. Keep the Dead Ahead threshold unchanged.
     minimum=45 if map_name=='Wretched Front' else 80
@@ -28,11 +30,67 @@ def voting_floor(frame,require_both=True,for_strafe=False,map_name='Dead Ahead')
     # A sideways step needs ten more pixels of stone toward the feet. The
     # original support regions still govern edge correction and lost-floor stop.
     bottom=735 if for_strafe else 725
-    for box in ((835,680,875,bottom),(1045,680,1085,bottom)):
-        pixels=np.asarray(frame.crop(box).convert('RGB')).astype(np.int16)
+    for index,box in enumerate(((835,680,875,bottom),(1045,680,1085,bottom))):
+        extended=holiday and vip and for_strafe and index==1
+        pixels=np.asarray(frame.crop((1020,680,1120,bottom) if extended else box).convert('RGB')).astype(np.int16)
+        if holiday:
+            # The outside landing is blue-lit snow. Keep both independent
+            # margins mandatory; the wooden entry platform is a different phase.
+            red,green,blue=(pixels[:,:,i] for i in range(3))
+            neutral=(pixels.max(axis=2)-pixels.min(axis=2)<30)&(pixels.min(axis=2)>80)
+            snow=((red>90)&(green>=red)&(green-red<65)&(blue>=green)
+                  &(blue-green<70)&(blue-red<130)&(blue>145))
+            # The flat lane in front of the boards is deeper blue ice, distinct
+            # from the snow landing and dark blue machinery beside it.
+            ice=((red>=90)&(red<180)&(green>=140)&(green<205)&(blue>=210)
+                 &(green-red>=35)&(green-red<=75)&(blue-green>=55)
+                 &(blue-green<=100)&(blue-red>=90)&(blue-red<=165))
+            surface=neutral|snow|ice
+            supported+=int((surface[:,25:65] if extended else surface).mean()>=.70)
+            if vip:
+                margins.append((pixels,surface))
+            continue
         stone=(pixels.max(axis=2)-pixels.min(axis=2)<chroma_limit)&(pixels.min(axis=2)>minimum)
         supported+=int(stone.mean()>=support_fraction)
+    if holiday:
+        return supported==2 or (vip and for_strafe and _holiday_vip_border(frame,margins))
     return supported==2 if require_both else supported>=1
+
+
+def _holiday_vip_border(frame,margins):
+    """The thin machine-pad border, bound to two independently striped floor patches."""
+    if len(margins)!=2:
+        return False
+    # The curved rim enters the right contact on approach and the left contact
+    # on return. The other contact must remain ordinary verified floor.
+    left_border=margins[0][1].mean()<.70
+    other=margins[1][1][:,25:65] if left_border else margins[0][1]
+    if other.mean()<.70:
+        return False
+    pixels,snow=margins[0 if left_border else 1]
+    red,green,blue=(pixels[:,:,i] for i in range(3))
+    border=(red>180)&(green<100)&(blue<110)&(red>2*green)&(red>2*blue)
+    # The right context starts 25 pixels inside the physical foot margin and
+    # can contain the avatar's hand. The left crop is already the exact contact.
+    support=(snow|border) if left_border else (snow|border)[:,25:]
+    contact=(snow|border) if left_border else (snow|border)[:,25:65]
+    width=40 if left_border else 100
+    if pixels.shape[1]!=width or not (snow.mean()>=.40 and .10<=border.mean()<=.60
+            and support.mean()>=.95 and contact.mean()>=.95):
+        return False
+    widths=border.sum(axis=1)
+    rows=widths>5
+    centers=(border*np.arange(width)).sum(axis=1)/np.maximum(widths,1)
+    if rows.mean()<.90 or np.percentile(widths,95)>(30 if left_border else 50) or np.ptp(centers[rows])<2:
+        return False
+    # The observed pad has light stripes which vary predominantly in red.
+    # A red prop/train or plain snow alone cannot establish this surface.
+    for box in ((1340,835,1400,875),(1460,835,1520,875)):
+        sample=np.asarray(frame.crop(box).convert('RGB')).astype(np.int16)
+        contrast=np.percentile(sample,95,axis=(0,1))-np.percentile(sample,5,axis=(0,1))
+        if (sample.min(axis=2)>140).mean()<.95 or not (contrast[0]>=14 and contrast[1]<=10 and contrast[2]<=10):
+            return False
+    return True
 
 
 def title_matches(text,name='Dead Ahead'):
@@ -41,10 +99,23 @@ def title_matches(text,name='Dead Ahead'):
     return bool(re.search(r'(?<![a-z])'+phrase+r'(?:[il])?(?![a-z])',text.casefold()))
 
 
-def spawn_board_row(frame):
+def spawn_board_row(frame,*,holiday=False,diagnostics=None):
     """Locate the distant four-banner row before walking; no map identity implied."""
     if frame.size!=(1920,991):
         return None
+    if holiday:
+        panels=_holiday_header_boxes(frame,camera=True)
+        boxes=[((x1+x2)/2,(y1+y2)/2,x2-x1) for x1,y1,x2,y2 in panels]
+        partial=(len(boxes)==3 and all(55<=b[2]<=180 for b in boxes)
+                 and all(60<=right[0]-left[0]<=200 for left,right in zip(boxes,boxes[1:])))
+        if diagnostics is not None:
+            diagnostics['partial_row']=partial
+            diagnostics['panels']=panels
+        if (len(boxes)!=4 or any(not 55<=b[2]<=180 for b in boxes)
+                or any(not 60<=right[0]-left[0]<=200 for left,right in zip(boxes,boxes[1:]))
+                or max(b[2] for b in boxes)>1.7*min(b[2] for b in boxes)):
+            return None
+        return tuple(sum(b[i] for b in boxes)/4 for i in (0,1))
     pixels=np.asarray(frame.crop((0,240,1920,320)).convert('RGB')).astype(np.float32)
     red,green,blue=(pixels[:,:,i] for i in range(3))
     mask=np.uint8((red>170)&(red>green*1.4)&(red>blue*1.4))*255
@@ -68,25 +139,129 @@ def spawn_board_row(frame):
     return tuple(sum(b[i] for b in boxes)/4 for i in (0,1))
 
 
-def read_headers(frame,after_vote=False):
+def _holiday_header_boxes(frame,*,camera=False):
+    """Measured brown caption panels; red garlands and vertical poles are excluded."""
+    pixels=np.asarray(frame.crop((0,240,1920,315)).convert('RGB')).astype(np.float32)
+    red,green,blue=(pixels[:,:,i] for i in range(3))
+    mask=np.uint8((red>110)&(green>red*.25)&(red>green*1.3)&(red>blue*1.6)&(blue>red*.15))*255
+    if camera:
+        # At spawn a wooden post can join a caption's warm pixels above the
+        # panel. The lower caption band still exposes all four physical panels.
+        # Full-height title/entry reads retain their original region.
+        mask[:45]=0
+    # Join gaps in the letter row horizontally, without joining the title to
+    # differently coloured thumbnail art below it.
+    mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((1,11),np.uint8))
+    mask=cv2.morphologyEx(mask,cv2.MORPH_OPEN,np.ones((1,25),np.uint8))
+    # The outlined lettering splits a single panel into overlapping upper and
+    # lower strips. Join only the measured vertical gap inside this title band.
+    mask=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((7,1),np.uint8))
+    contours,_=cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+    boxes=[]
+    for contour in contours:
+        x,y,w,h=cv2.boundingRect(contour)
+        clipped=x+w==frame.width
+        if 0<x and x+w<=frame.width and 60<=w<=450 and 10<=h<=75 and (1 if clipped else 2.5)<=w/h<=18:
+            boxes.append((x,y+240,x+w,y+240+h))
+    # Disconnected parts of one panel can have overlapping bounds even after
+    # the letter-gap join. Merge only that overlap, never adjacent boards.
+    merged=[]
+    for box in sorted(boxes):
+        matches=[]
+        for index,other in enumerate(merged):
+            horizontal=min(box[2],other[2])-max(box[0],other[0])
+            vertical=min(box[3],other[3])-max(box[1],other[1])
+            height=max(box[3],other[3])-min(box[1],other[1])
+            clipped=max(box[2],other[2])==frame.width
+            if (horizontal>=.8*min(box[2]-box[0],other[2]-other[0])
+                    and (vertical>0 or (clipped and -15<=vertical<=0)) and height<=75):
+                matches.append(index)
+        parts=[box]+[merged[index] for index in matches]
+        merged=[other for index,other in enumerate(merged) if index not in matches]
+        merged.append((min(b[0] for b in parts),min(b[1] for b in parts),max(b[2] for b in parts),max(b[3] for b in parts)))
+    boxes=merged
+    boxes.sort()
+    if not 1<=len(boxes)<=4 or max((b[1]+b[3])/2 for b in boxes)-min((b[1]+b[3])/2 for b in boxes)>12:
+        return ()
+    return tuple(boxes)
+
+
+def holiday_platform(frame):
+    """Both wooden margins at the measured rail-entry staging pose."""
+    if frame.size!=(1920,991):
+        return False
+    for box in ((835,680,875,735),(1045,680,1085,735)):
+        pixels=np.asarray(frame.crop(box).convert('RGB')).astype(np.int16)
+        red,green,blue=(pixels[:,:,i] for i in range(3))
+        wood=(red>80)&(green>30)&(blue>15)&(red>green*1.4)&(red>blue*1.4)
+        if wood.mean()<.70:
+            return False
+    return True
+
+
+def holiday_rail_entry(frame):
+    """Four static panels certify the measured staging pose, even behind a train."""
+    if not holiday_platform(frame):
+        return False
+    boxes=_holiday_header_boxes(frame)
+    if len(boxes)!=4:
+        return False
+    # Contour edges depend on the current map lettering. Use the physical
+    # panel centers/spacing at the observed wood staging distance instead.
+    centers=[(box[0]+box[2])/2 for box in boxes]
+    gaps=sorted(right-left for left,right in zip(centers,centers[1:]))
+    return (1000<=sum(centers)/4<=1025
+            and 125<=gaps[1]<=150 and gaps[0]>=100 and gaps[-1]<=180
+            and all(297<=(box[1]+box[3])/2<=307 and 308<=box[3]<=315 for box in boxes))
+
+
+def holiday_crossing(frame):
+    """The verified entry pose and two independent clear snow landing regions."""
+    if not holiday_rail_entry(frame):
+        return False
+    return holiday_landing_clear(frame)
+
+
+def holiday_landing_clear(frame):
+    """Both previously measured forward landing regions, without a pose reread."""
+    if frame.size!=(1920,991):
+        return False
+    # The left rail bends into y=490..520 at the aligned staging pose.
+    # Sample the visible landing above it so fixed track cannot mask a
+    # blocked-to-clear train transition.
+    for box in ((835,435,875,490),(1020,435,1070,520)):
+        pixels=np.asarray(frame.crop(box).convert('RGB')).astype(np.int16)
+        red,green,blue=(pixels[:,:,i] for i in range(3))
+        neutral=(pixels.max(axis=2)-pixels.min(axis=2)<30)&(pixels.min(axis=2)>80)
+        snow=((red>90)&(green>=red)&(green-red<65)&(blue>=green)
+              &(blue-green<70)&(blue-red<130)&(blue>145))
+        if (neutral|snow).mean()<.70:
+            return False
+    return True
+
+
+def read_headers(frame,after_vote=False,*,holiday=False):
     """Visible headers for tracking while walking; indices are view-relative."""
     if frame.size!=(1920,991):
         return ()
     # Backing away after the vote lowers the ribbon. Keep normal navigation's
     # narrow band; only the post-vote title check needs the taller region.
     bottom=390 if after_vote else 315
-    pixels=np.asarray(frame.crop((0,180,1920,bottom)).convert('RGB')).astype(np.float32)
-    red,green,blue=(pixels[:,:,i] for i in range(3))
-    mask=np.uint8((red>170)&(red>green*1.4)&(red>blue*1.4))*255
-    # Same header band; restore client y coordinates after contour detection.
-    contours,_=cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
-    boxes=[]
-    for contour in contours:
-        x,y,w,h=cv2.boundingRect(contour)
-        # The Wretched Front voting room uses narrower board ribbons at the
-        # closer 1920x991 view; retain them so four-board indices stay physical.
-        if w>100 and h>20 and cv2.contourArea(contour)>1000:
-            boxes.append((x,y+180,x+w,y+180+int(h*.66)))
+    if holiday:
+        boxes=_holiday_header_boxes(frame)
+    else:
+        pixels=np.asarray(frame.crop((0,180,1920,bottom)).convert('RGB')).astype(np.float32)
+        red,green,blue=(pixels[:,:,i] for i in range(3))
+        mask=np.uint8((red>170)&(red>green*1.4)&(red>blue*1.4))*255
+        # Same header band; restore client y coordinates after contour detection.
+        contours,_=cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+        boxes=[]
+        for contour in contours:
+            x,y,w,h=cv2.boundingRect(contour)
+            # The Wretched Front voting room uses narrower board ribbons at the
+            # closer 1920x991 view; retain them so four-board indices stay physical.
+            if w>100 and h>20 and cv2.contourArea(contour)>1000:
+                boxes.append((x,y+180,x+w,y+180+int(h*.66)))
     if after_vote and len(boxes)>4:
         # The taller band can include red thumbnail artwork. Fall back only
         # to a complete, aligned row in the original header band.
@@ -99,6 +274,14 @@ def read_headers(frame,after_vote=False):
     def read_title(box):
         x1,y1,x2,y2=box
         sample=frame.crop(box)
+        if holiday:
+            # White outlines defeat raw OCR on the new brown panels. Reuse
+            # the existing dark-glyph threshold, once per title, without aliases.
+            pixels=np.asarray(sample.convert('RGB'))
+            mask=np.uint8(pixels.max(axis=2)<100)*255
+            if holiday_dead_ahead_title(mask):
+                return 'Dead Ahead'
+            return ocr.read(Image.fromarray(mask))
         text=ocr.read(sample)
         if not (title_matches(text) or title_matches(text,'Wretched Front')):
             inset=round(sample.width*.09)
@@ -138,9 +321,48 @@ def read_headers(frame,after_vote=False):
                  for index,box in enumerate(sorted(boxes),1))
 
 
-def read_boards(frame):
+def _holiday_title_glyphs(mask):
+    """The two full word silhouettes, excluding decorations touching the crop."""
+    joined=cv2.morphologyEx(mask,cv2.MORPH_CLOSE,np.ones((1,3),np.uint8))
+    contours,_=cv2.findContours(joined,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+    words=[]
+    for contour in contours:
+        x,y,w,h=cv2.boundingRect(contour)
+        if cv2.contourArea(contour)>20 and y>0 and y+h<mask.shape[0] and 5<=h<=25 and 1.5<=w/h<=12:
+            words.append((x,y,w,h))
+    words.sort()
+    if len(words)!=2:
+        return None
+    left,right=words
+    if not (.70<=left[2]/right[2]<=.90 and 1<=right[0]-left[0]-left[2]<=max(left[3],right[3])
+            and abs(left[1]-right[1])<=3 and max(left[3],right[3])<=1.35*min(left[3],right[3])):
+        return None
+    x=min(word[0] for word in words);y=min(word[1] for word in words)
+    x2=max(word[0]+word[2] for word in words);y2=max(word[1]+word[3] for word in words)
+    if abs((x+x2)/2-mask.shape[1]/2)>mask.shape[1]*.12:
+        return None
+    resized=cv2.resize(mask[y:y2,x:x2],(128,24),interpolation=cv2.INTER_AREA)
+    # Normalize one-pixel antialiasing differences after perspective resize;
+    # both complete words and the unchanged correlation threshold still apply.
+    return cv2.GaussianBlur(resized,(3,3),0)
+
+
+@lru_cache(maxsize=1)
+def _holiday_dead_ahead_reference():
+    with Image.open(Path(__file__).resolve().parents[2]/'assets/ui_2191/holiday_dead_ahead_title.png') as source:
+        return cv2.GaussianBlur(np.asarray(source.convert('L')),(3,3),0)
+
+
+def holiday_dead_ahead_title(mask):
+    """Full native title pixels through the holiday bow; no OCR substitutions."""
+    glyphs=_holiday_title_glyphs(mask)
+    return (glyphs is not None and
+            float(cv2.matchTemplate(glyphs,_holiday_dead_ahead_reference(),cv2.TM_CCOEFF_NORMED)[0,0])>=.75)
+
+
+def read_boards(frame,*,holiday=False):
     """Only a complete view establishes physical board positions 1..4."""
-    boards=read_headers(frame)
+    boards=read_headers(frame,holiday=True) if holiday else read_headers(frame)
     if len(boards)!=4:
         return ()
     widths=[board.box[2]-board.box[0] for board in boards]
@@ -151,9 +373,10 @@ def read_boards(frame):
     return boards
 
 
-def visible_target(frame,name='Dead Ahead',after_vote=False,diagnostics=None):
+def visible_target(frame,name='Dead Ahead',after_vote=False,diagnostics=None,*,holiday=False):
     # Wretched Front ribbons sit lower when the camera is close to the board.
-    boards=read_headers(frame,after_vote=after_vote or name=='Wretched Front')
+    options={'holiday':True} if holiday else {}
+    boards=read_headers(frame,after_vote=after_vote or name=='Wretched Front',**options)
     if diagnostics is not None:
         # Persist only expected map-name tokens, never arbitrary OCR text.
         tokens={token for board in boards for token in re.findall(r'[a-z]+',board.title.casefold())
@@ -228,24 +451,27 @@ def map_vote_screen(frame):
     )
 
 
-def _vip_prompt_evidence(frame):
+def _vip_prompt_evidence(frame,*,holiday=False):
     """Return the decision plus non-identifying template/caption scalars."""
     if frame.size!=(1920,991):
         return {'confirmed':False,'keycap_score':None,'literal_caption':False}
     with Image.open(Path(__file__).resolve().parents[2]/'assets/ui_2191/interaction_e.png') as source:
         template=np.asarray(source.convert('L'))
     # The native E keycap sits just below y=700 at the last safe VIP step.
-    crop=frame.crop((900,340,1720,755))
+    top,bottom=(340,930) if holiday else (340,755)
+    crop=frame.crop((900,top,1720,bottom))
     scores=cv2.matchTemplate(np.asarray(crop.convert('L')),template,cv2.TM_CCOEFF_NORMED)
     _,score,_,(x,y)=cv2.minMaxLoc(scores)
     score=round(float(score),5)
     if score<.93:
         return {'confirmed':False,'keycap_score':score,'literal_caption':False}
-    x+=900;y+=340
-    label=frame.crop((x-80,y+55,x+180,y+105))
+    x+=900;y+=top
+    label=frame.crop((x-60,y+58,x+140,y+96) if holiday else (x-80,y+55,x+180,y+105))
     ocr=LocalOCR()
     if any(''.join(ocr.read(sample).casefold().split())=='overridemap' for sample in (label,ink(label))):
         return {'confirmed':True,'keycap_score':score,'literal_caption':True}
+    if holiday:
+        return {'confirmed':False,'keycap_score':score,'literal_caption':False}
     # On the late-step layout, nearby prompt text distorts whole-line OCR.
     # Keep both words literal and anchored to the detected E keycap.
     override=frame.crop((x-65,y+55,x+45,y+90))

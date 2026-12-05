@@ -104,6 +104,15 @@ class ObserverTests(unittest.TestCase):
         self.assertLess(observed.scores['squad_hardcore'],.90)
         self.assertEqual(observed.state,'squad_easy')
 
+    def test_holiday_vip_selector_requires_two_tabs_and_exact_exit_caption(self):
+        for name in ('menu','menu_shadow'):
+            with Image.open(ROOT/f'tests/fixtures/holiday_vip_{name}_dec5_roi.png') as source:
+                frame=source.copy()
+            self.assertEqual(self.observer.observe(frame).state,'vip_maps',name)
+            for box in ((629,263,701,288),(784,263,857,288),(745,820,1175,850)):
+                missing=frame.copy();missing.paste('black',box)
+                self.assertNotEqual(self.observer.observe(missing).state,'vip_maps')
+
     def test_current_vip_selector_keeps_all_three_existing_anchor_checks(self):
         samples = (((629,263,701,288),'all_maps'), ((784,263,857,288),'normal'),
                    ((757,827,1164,846),'exit'))

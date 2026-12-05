@@ -9,6 +9,144 @@ except ImportError:
     read_boards=None
 
 class MapTests(unittest.TestCase):
+    def test_native_post_vote_full_title_survives_resized_glyph_antialiasing(self):
+        from tds_auto.maps import visible_target
+        with Image.open(ROOT/'tests/fixtures/holiday_post_vote_title_dec5_roi.png') as frame:
+            target=visible_target(frame,'Dead Ahead',after_vote=True,holiday=True)
+            self.assertIsNotNone(target)
+            self.assertEqual((target.index,target.title),(1,'Dead Ahead'))
+
+    def test_clipped_outer_caption_parts_keep_the_four_physical_panels(self):
+        from tds_auto.maps import _holiday_header_boxes,visible_target
+        with Image.open(ROOT/'tests/fixtures/holiday_near_split_clipped_dec5_roi.png') as frame:
+            boxes=_holiday_header_boxes(frame)
+            self.assertEqual(len(boxes),4)
+            self.assertEqual(boxes[-1],(1848,240,1920,306))
+            target=visible_target(frame,'Dead Ahead',holiday=True)
+            self.assertIsNotNone(target)
+            self.assertEqual((target.index,target.title),(1,'Dead Ahead'))
+
+    def test_spawn_camera_excludes_post_above_caption_without_changing_title_reader(self):
+        from tds_auto.maps import _holiday_header_boxes,spawn_board_row,read_boards
+        for name in ('holiday_spawn_post_dec5_roi.png','holiday_post_caption_join_dec5_roi.png'):
+            with Image.open(ROOT/'tests/fixtures'/name) as frame:
+                self.assertEqual(len(_holiday_header_boxes(frame)),3,name)
+                self.assertEqual(len(_holiday_header_boxes(frame,camera=True)),4,name)
+                self.assertIsNotNone(spawn_board_row(frame,holiday=True),name)
+                self.assertEqual(read_boards(frame,holiday=True),(),name)
+
+    def test_holiday_full_title_pixels_reject_other_names_and_incomplete_words(self):
+        import numpy as np
+        from tds_auto.maps import _holiday_header_boxes,holiday_dead_ahead_title,visible_target
+        from unittest.mock import patch
+        for name in ('decorated','near'):
+            with Image.open(ROOT/f'tests/fixtures/holiday_dead_ahead_{name}_dec5_roi.png') as source:
+                frame=source.copy()
+            boxes=_holiday_header_boxes(frame)
+            masks=[np.uint8(np.asarray(frame.crop(box)).max(axis=2)<100)*255 for box in boxes]
+            self.assertTrue(holiday_dead_ahead_title(masks[0]),name)
+            for mask in masks[1:]:
+                self.assertFalse(holiday_dead_ahead_title(mask),name)
+            with patch('tds_auto.maps.LocalOCR') as ocr:
+                ocr.return_value.read.return_value=''
+                target=visible_target(frame,holiday=True)
+                self.assertEqual(target.title,'Dead Ahead')
+                self.assertEqual(ocr.return_value.read.call_count,len(boxes)-1)
+            erased=masks[0].copy();erased[:,:erased.shape[1]//2]=0
+            self.assertFalse(holiday_dead_ahead_title(erased))
+        self.assertFalse(holiday_dead_ahead_title(np.zeros((40,160),dtype=np.uint8)))
+
+    def test_holiday_ice_is_a_supported_lane_and_dark_machinery_is_not(self):
+        from tds_auto.maps import voting_floor
+        with Image.open(ROOT/'tests/fixtures/holiday_ice_lane_dec5_roi.png') as source:
+            frame=source.copy()
+        self.assertTrue(voting_floor(frame,holiday=True))
+        self.assertTrue(voting_floor(frame,for_strafe=True,holiday=True))
+        self.assertFalse(voting_floor(frame))
+        for color in ((80,123,181),(240,35,40),(0,0,0)):
+            changed=frame.copy();changed.paste(color,(835,680,875,735))
+            self.assertFalse(voting_floor(changed,holiday=True),color)
+
+    def test_near_clipped_panel_keeps_geometry_but_cannot_establish_initial_indices(self):
+        from tds_auto.maps import _holiday_header_boxes
+        with Image.open(ROOT/'tests/fixtures/holiday_near_clipped_panel_dec5_roi.png') as frame:
+            self.assertEqual(len(_holiday_header_boxes(frame)),4)
+            self.assertEqual(read_boards(frame,holiday=True),())
+
+    def test_holiday_vip_border_requires_both_contacts_and_two_striped_pad_patches(self):
+        from tds_auto.maps import voting_floor
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_border_dec5_roi.png') as source:
+            frame=source.copy()
+        self.assertFalse(voting_floor(frame,for_strafe=True,holiday=True))
+        self.assertTrue(voting_floor(frame,for_strafe=True,holiday=True,vip=True))
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_border_return_dec5_roi.png') as returning:
+            self.assertTrue(voting_floor(returning,for_strafe=True,holiday=True,vip=True))
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_border_lane_dec5_roi.png') as lane:
+            self.assertTrue(voting_floor(lane,for_strafe=True,holiday=True,vip=True))
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_body_margin_dec5_roi.png') as body:
+            self.assertTrue(voting_floor(body,for_strafe=True,holiday=True,vip=True))
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_border_left_dec5_roi.png') as left:
+            self.assertTrue(voting_floor(left,for_strafe=True,holiday=True,vip=True))
+            changed=left.copy();changed.paste('black',(835,680,875,735))
+            self.assertFalse(voting_floor(changed,for_strafe=True,holiday=True,vip=True))
+        for box in ((835,680,875,735),(1045,680,1085,735),(1340,835,1400,875),(1460,835,1520,875)):
+            changed=frame.copy();changed.paste('black',box)
+            self.assertFalse(voting_floor(changed,for_strafe=True,holiday=True,vip=True),box)
+        red_prop=frame.copy();red_prop.paste((240,35,40),(1045,680,1085,735))
+        self.assertFalse(voting_floor(red_prop,for_strafe=True,holiday=True,vip=True))
+
+    def test_native_holiday_panels_join_letter_splits_without_losing_physical_indices(self):
+        from tds_auto.maps import _holiday_header_boxes,spawn_board_row
+        from unittest.mock import patch
+        for stage in ('spawn','rail_clear','landing','boards_return','overlapping_panel'):
+            with Image.open(ROOT/f'tests/fixtures/holiday_{stage}_dec5_roi.png') as source:
+                frame=source.copy()
+            with self.subTest(stage=stage):
+                boxes=_holiday_header_boxes(frame)
+                self.assertEqual(len(boxes),4)
+                self.assertLessEqual(max(b[1] for b in boxes)-min(b[1] for b in boxes),12)
+                with patch('tds_auto.maps.LocalOCR') as ocr:
+                    ocr.return_value.read.return_value='Other map'
+                    self.assertEqual([b.index for b in read_boards(frame,holiday=True)],[1,2,3,4])
+                    self.assertEqual(ocr.return_value.read.call_count,3 if stage=='overlapping_panel' else 4)
+                if stage=='spawn':
+                    self.assertIsNotNone(spawn_board_row(frame,holiday=True))
+                frame.paste('black',boxes[1])
+                with patch('tds_auto.maps.LocalOCR'):
+                    self.assertEqual(read_boards(frame,holiday=True),())
+
+    def test_holiday_crossing_requires_entry_pose_both_margins_and_clear_landing(self):
+        from tds_auto.maps import holiday_crossing,holiday_platform
+        with Image.open(ROOT/'tests/fixtures/holiday_rail_clear_dec5_roi.png') as source:
+            clear=source.copy()
+        self.assertTrue(holiday_platform(clear))
+        self.assertTrue(holiday_crossing(clear))
+        with Image.open(ROOT/'tests/fixtures/holiday_rail_blocked_dec5_roi.png') as blocked:
+            self.assertTrue(holiday_platform(blocked))
+            self.assertFalse(holiday_crossing(blocked))
+        # The clear left landing is above the fixed rail, not the rail itself.
+        with Image.open(ROOT/'tests/fixtures/holiday_rail_fixed_track_dec5_roi.png') as fixed_track:
+            self.assertTrue(holiday_crossing(fixed_track))
+        with Image.open(ROOT/'tests/fixtures/holiday_rail_train_left_dec5_roi.png') as train_left:
+            self.assertFalse(holiday_crossing(train_left))
+        for box in ((835,680,875,735),(1045,680,1085,735),(835,435,875,520),(1020,435,1070,520),(0,240,900,315)):
+            changed=clear.copy();changed.paste('black',box)
+            self.assertFalse(holiday_crossing(changed),box)
+        with Image.open(ROOT/'tests/fixtures/holiday_landing_dec5_roi.png') as landing:
+            self.assertFalse(holiday_crossing(landing))
+
+    def test_holiday_entry_uses_four_panel_centers_across_different_map_cards(self):
+        from tds_auto.maps import holiday_rail_entry
+        for stage in ('rail_clear','entry_other_cards','entry_title_variance'):
+            with Image.open(ROOT/f'tests/fixtures/holiday_{stage}_dec5_roi.png') as source:
+                frame=source.copy()
+            self.assertTrue(holiday_rail_entry(frame),stage)
+            shifted=frame.copy();shifted.paste('black',(0,240,1920,315))
+            shifted.paste(frame.crop((0,240,1850,315)),(70,240))
+            self.assertFalse(holiday_rail_entry(shifted))
+        with Image.open(ROOT/'tests/fixtures/holiday_spawn_dec5_roi.png') as spawn:
+            self.assertFalse(holiday_rail_entry(spawn))
+
     def test_native_near_wretched_title_requires_the_complete_glyph_baseline(self):
         from tds_auto.maps import visible_target
         for name in ('wretched_near_title_dec3_native.png','wretched_postvote_title_dec3_native.png'):
@@ -79,6 +217,14 @@ class MapTests(unittest.TestCase):
             self.assertFalse(maps.vip_prompt(frame))
         with Image.open(ROOT/'tests/fixtures/vote_prompt.png') as frame:
             self.assertFalse(maps.vip_prompt(frame))
+
+    def test_holiday_vip_prompt_spans_both_observed_heights(self):
+        from tds_auto.maps import _vip_prompt_evidence
+        for name in ('middle','settled'):
+            with Image.open(ROOT/f'tests/fixtures/holiday_vip_{name}_dec5_roi.png') as frame:
+                self.assertTrue(_vip_prompt_evidence(frame,holiday=True)['confirmed'],name)
+        with Image.open(ROOT/'tests/fixtures/vote_prompt.png') as frame:
+            self.assertFalse(_vip_prompt_evidence(frame,holiday=True)['confirmed'])
 
     def test_native_low_right_vip_prompt_requires_complete_keycap_and_caption(self):
         from tds_auto.maps import vip_prompt

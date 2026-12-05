@@ -20,7 +20,7 @@ from .loadout import (HARDCORE_HOTBAR_POINTS,INVENTORY_EQUIP_BUTTON,INVENTORY_LI
                       read_hardcore_hotbar_name,read_selected_tower,read_slot_occupancy,
                       read_textually_empty_hotbar,inventory_equip_point,same_inventory_button,
                       verify_hardcore_loadout,verify_inventory)
-from .maps import Board,read_boards,find_target,read_headers,visible_target,vip_target_matches,vote_prompt,map_vote_screen,badge_is_one,spawn_board_row,voting_floor,_vip_prompt_evidence,vote_players
+from .maps import Board,read_boards,find_target,read_headers,visible_target,vip_target_matches,vote_prompt,map_vote_screen,badge_is_one,spawn_board_row,voting_floor,_vip_prompt_evidence,vote_players,holiday_platform,holiday_rail_entry,holiday_landing_clear,_holiday_header_boxes
 from .navigation import Navigator,MENU_ROUTE,HARDCORE_MENU_ROUTE
 from .hardcore_plan_v2 import PLAN_ID as PLAN_V2_ID,XP_PLAN_ID as PLAN_V2_XP_ID,is_hardcore_v2,load_hardcore_plan_v2
 from .hardcore_vision import wretched_match_ready,wretched_price
@@ -37,6 +37,24 @@ from .registry import (GOLDEN_SCOUT_PROFILE, RETIRED_GOLDEN_SCOUT_KEY,
 from .results import ResultReader,read_hardcore_result
 
 from .timing import READ_SECONDS, TELEPORT_SECONDS
+
+
+def _camera_row_projection(previous,boxes,movement):
+    """Camera-only continuation of an already seen four-panel row behind a post."""
+    if (previous is None or len(previous)!=4 or len(boxes)!=3
+            or abs(movement[0])>60 or abs(movement[1])>45):
+        return None
+    current=[((x1+x2)/2,(y1+y2)/2) for x1,y1,x2,y2 in boxes]
+    matches=[]
+    for offset in (0,1):
+        dx=[point[0]-old[0] for point,old in zip(current,previous[offset:offset+3])]
+        dy=[point[1]-old[1] for point,old in zip(current,previous[offset:offset+3])]
+        sx=sorted(dx)[1];sy=sorted(dy)[1]
+        if (max(dx)-min(dx)<=8 and max(dy)-min(dy)<=6
+                and abs(sx+movement[0]*.75)<=max(6,abs(movement[0])*.5)
+                and abs(sy+movement[1]*.75)<=max(6,abs(movement[1])*.5)):
+            matches.append(tuple((x+sx,y+sy) for x,y in previous))
+    return matches[0] if len(matches)==1 else None
 
 
 class SessionControl:
@@ -148,6 +166,7 @@ class Session:
         self.allowed=set()
         self.driver.before_click=self.click_gate
         self.board_index=None
+        self.holiday_voting=False
         self.totals=totals if totals is not None else {"attempts":0,"matches_completed":0,"wins":0,"coins_total":0}
 
     def configure_tickets(self,requested):
@@ -1148,25 +1167,80 @@ class Session:
             frame=self.frame()
             if self.observer.observe(frame).state!='map_vote':
                 raise StopRun('Map vote screen changed while reading boards.')
-            boards=read_boards(frame)
+            boards=read_boards(frame,**self.voting_options())
             if len(boards)==4:
                 return boards
             self.driver.wait(.2)
         raise StopRun('All four board headers were not readable; no board index guessed.')
 
+    def voting_options(self):
+        return {'holiday':True} if getattr(self,'holiday_voting',False) else {}
+
     def face_boards(self):
         self.status('voting_camera')
         stable=0
         coarse=alignment=0
-        for index in range(34):  # 24 search turns, 8 alignment turns, 2 confirmations.
+        trace=[]
+        entry_row=None
+        camera_points=None
+        camera_move=(0,0)
+        search_direction=0
+        sidestep_before=sidestep_after=None
+        self._holiday_entry_lateral=False
+        for index in range(42):  # Search/alignment, lateral confirmation, two final reads.
             self.pause()
             frame=self.frame()
             if self.observer.observe(frame).state!='map_vote':
                 raise StopRun('Map-vote state changed during the board-row camera search.')
             if index==0:
                 self.save_frame(frame,'voting_spawn.png')
-            row=spawn_board_row(frame)
-            if row and 975<=row[0]<=1005 and 285<=row[1]<=330:
+            if self._holiday_entry_lateral and sidestep_after is None:
+                sidestep_after=frame
+            diagnostics={}
+            row=spawn_board_row(frame,holiday=True,diagnostics=diagnostics) if getattr(self,'holiday_voting',False) else spawn_board_row(frame)
+            if row is None and not getattr(self,'holiday_voting',False):
+                row=spawn_board_row(frame,holiday=True,diagnostics=diagnostics)
+                if row is not None:
+                    self.holiday_voting=True
+                    stable=0
+            holiday=getattr(self,'holiday_voting',False)
+            projected=False
+            panels=diagnostics.get('panels',())
+            if holiday:
+                if row is not None and len(panels)==4:
+                    camera_points=tuple(((x1+x2)/2,(y1+y2)/2) for x1,y1,x2,y2 in panels)
+                elif diagnostics.get('partial_row'):
+                    points=_camera_row_projection(camera_points,panels,camera_move)
+                    if points is not None:
+                        camera_points=points
+                        row=tuple(sum(point[i] for point in points)/4 for i in (0,1))
+                        projected=True
+                if row is None:
+                    camera_points=None
+            camera_move=(0,0)
+            trace.append({'row':row,'holiday':holiday,'projected_camera_only':projected,'panels':panels})
+            if row is None:
+                entry_row=None
+            center=1010 if self._holiday_entry_lateral else 986
+            centered=(center-3<=row[0]<=center+3 and 301<=row[1]<=307) if row and holiday else bool(row and 975<=row[0]<=1005 and 285<=row[1]<=330)
+            if centered and holiday and not self._holiday_entry_lateral:
+                if not holiday_platform(frame):
+                    raise StopRun('Both wooden margins are required before the measured holiday sidestep.')
+                if entry_row is None or any(abs(a-b)>3 for a,b in zip(row,entry_row)):
+                    entry_row=row
+                    camera_move=(0,0)
+                    self.driver.wait(.2)
+                    continue
+                sidestep_before=frame
+                self.driver.key('A',.15)
+                self._holiday_entry_lateral=True
+                stable=0
+                camera_points=None
+                camera_move=(0,0)
+                search_direction=0
+                self.driver.wait(.2)
+                continue
+            if centered and not projected:
                 stable+=1
                 if stable>=2:
                     self.save_frame(frame,'voting_aligned.png')
@@ -1176,23 +1250,120 @@ class Session:
                 continue
             stable=0
             if row:
-                if alignment>=8:
+                if alignment>=12:
                     break
                 alignment+=1
                 # Live 40px drag moved the row 36.75px; correct half the error.
-                dx=max(-120,min(120,round((row[0]-990)*.5)))
-                dy=max(-45,min(45,round((row[1]-307)*.5)))
+                limit=60 if holiday else 120
+                dx=max(-limit,min(limit,round((row[0]-(center if holiday else 990))*.5)))
+                dy=max(-45,min(45,round((row[1]-(304 if holiday else 307))*.5)))
                 self.driver.orbit(dx,dy)
+                camera_move=(dx,dy)
+                if dx:
+                    search_direction=1 if dx>0 else -1
             else:
                 if coarse>=24:
                     break
                 coarse+=1
-                self.driver.orbit(120,0)
+                # A post can hide one of the new panels. A small camera-only
+                # search exposes it; three panels never authorize any walking.
+                # Continue the measured correction when a fixed post briefly
+                # hides a panel. Always searching right caused a camera loop.
+                dx=20*search_direction if holiday and search_direction else (20 if diagnostics.get('partial_row') else 120)
+                self.driver.orbit(dx,0)
+                camera_move=(dx,0)
             self.driver.wait(.2)
+        if sidestep_before is not None:
+            self.save_frame(sidestep_before,'voting_sidestep_before_failure.png')
+        if sidestep_after is not None:
+            self.save_frame(sidestep_after,'voting_sidestep_after_failure.png')
+        self.status('voting_camera_unconfirmed',coarse_turns=coarse,alignment_turns=alignment,camera_trace=trace)
         raise StopRun('Distant board row was not verified; no walking or vote sent.')
+
+    def stage_holiday_rail(self):
+        """Reach the measured panel pose while staying on the wooden platform."""
+        self.status('holiday_rail_entry')
+        moves=('W',)*4 if getattr(self,'_holiday_entry_lateral',False) else ('A','W','W','W','W')
+        for index in range(len(moves)+1):
+            self.pause()
+            frame=self.frame()
+            if self.observer.observe(frame).state!='map_vote':
+                raise StopRun('Map-vote state changed at the holiday railway.')
+            if not holiday_platform(frame):
+                raise StopRun('Both wooden margins are required before the measured holiday rail entry.')
+            self.save_frame(frame,f'holiday_entry_{index}.png')
+            if holiday_rail_entry(frame):
+                return
+            if index==len(moves):
+                raise StopRun('Measured holiday rail-entry pose was not reached within the wooden platform.')
+            self.driver.key(moves[index],.15)
+            self.driver.wait(.2)
+
+    def cross_holiday_rail(self):
+        """One atomic crossing from a fresh verified entry, never a rail stop."""
+        def verified_frame():
+            self.pause()
+            frame=self.frame()
+            if self.observer.observe(frame).state!='map_vote':
+                raise StopRun('Map-vote state changed at the holiday railway.')
+            return frame
+        deadline=self.now()+20
+        stable=0
+        blocked_seen=False
+        while self.now()<deadline:
+            frame=verified_frame()
+            entry=holiday_rail_entry(frame)
+            clear=holiday_landing_clear(frame) if entry else False
+            blocked_seen=blocked_seen or (entry and not clear)
+            stable=stable+1 if entry and clear and blocked_seen else 0
+            if stable>=2:
+                break
+            self.driver.wait(.25)
+        else:
+            raise StopRun('Static entry and a blocked-to-clear rail sequence did not stabilize; no crossing sent.')
+        self.save_frame(frame,'holiday_clear_before_crossing.png')
+        self.status('holiday_train_crossing')
+        self.driver.check()
+        try:
+            self.driver.platform.emit('key_down','W')
+            self.driver.wait(.45)
+            self.driver.key('SPACE',.1)
+            self.driver.wait(.95)
+        finally:
+            self.driver.platform.emit('key_up','W')
+        self.driver.wait(.35)
+        previous=None
+        motion_seen=False
+        deadline=self.now()+5
+        while self.now()<deadline:
+            frame=verified_frame()
+            panels=_holiday_header_boxes(frame)
+            if not voting_floor(frame,holiday=True) or len(panels)!=4:
+                # A passing carriage can briefly occlude the stationary landing.
+                # Wait without movement; complete floor/panel proof is mandatory.
+                previous=None
+                self.driver.wait(.2)
+                continue
+            if previous is not None and any(abs(a-b)>3 for p,q in zip(previous,panels) for a,b in zip(p,q)):
+                # Jump/camera settling can move the first complete view. Input
+                # stays stopped until two later complete views agree, or timeout.
+                motion_seen=True
+                previous=panels
+                self.driver.wait(1)
+                continue
+            self.save_frame(frame,'holiday_landing_1.png' if previous else 'holiday_landing_0.png')
+            if previous is not None:
+                self.status('holiday_landing_verified',settled_after_motion=motion_seen)
+                return
+            previous=panels
+            self.driver.wait(1)
+        raise StopRun('Both snow margins and stationary four-panel landing did not stabilize after the rail crossing.')
 
     def approach_vip(self):
         steps=stable=observations=0
+        stationary_until=None
+        self._holiday_vip_view=False
+        self._holiday_vip_steps=0
         evidence={'confirmed':False,'keycap_score':None,'literal_caption':False}
         for index in range(16):
             self.pause()
@@ -1200,7 +1371,7 @@ class Session:
             self.save_frame(frame,f'vip_step_{index:02}.png')
             if self.observer.observe(frame).state!='map_vote':
                 raise StopRun('Map-vote state changed while approaching VIP.')
-            evidence=_vip_prompt_evidence(frame)
+            evidence=_vip_prompt_evidence(frame,**self.voting_options())
             observations+=1
             if evidence['confirmed']:
                 stable+=1
@@ -1208,10 +1379,29 @@ class Session:
                     return steps*.15
             else:
                 stable=0
+                if getattr(self,'holiday_voting',False):
+                    # The prompt can animate into view just as a margin is
+                    # occupied by the machine. Once support is lost, observe
+                    # only: never step further, even if support later returns.
+                    if stationary_until is None and not voting_floor(frame,for_strafe=True,holiday=True,vip=True):
+                        stationary_until=self.now()+1
+                    if stationary_until is not None:
+                        if self.now()>=stationary_until:
+                            raise StopRun('Both snow margins are required before approaching the holiday VIP machine.')
+                        self.driver.wait(.2)
+                        continue
+                    if steps==5 and not self._holiday_vip_view:
+                        # Face the machine before its thin pad border enters
+                        # the foot margins. Never correct a lost-floor latch.
+                        self.driver.orbit(120,0)
+                        self._holiday_vip_view=True
+                        self.driver.wait(.2)
+                        continue
                 if steps>=12:
                     break
                 self.driver.key('D',.15)
                 steps+=1
+                self._holiday_vip_steps=steps
             self.driver.wait(.2)
         self.status('vip_prompt_unconfirmed',physical_board=self.board_index,target_recognized=None,
                     badge_read=False,badge_count=None,keycap_score=evidence['keycap_score'],
@@ -1223,6 +1413,69 @@ class Session:
                       f'keycap_score={score}, literal_caption={caption}, observations={observations}, '
                       f'D_steps={steps}, stable_reads={stable}); no E or further walking sent.')
 
+    def override_dead_ahead(self):
+        self.driver.key('E',.8)
+        self.wait_state('vip_maps',10,{'map_vote'})
+        self.allowed={'vip_maps'}
+        self.driver.click(946,231)
+        self.driver.select_all()
+        self.driver.text('dead ahead')
+        self.driver.move(694,418)
+        self.driver.wait(.4)
+        deadline=self.now()+3
+        stable=0
+        while self.now()<deadline:
+            stable=stable+1 if vip_target_matches(self.frame()) else 0
+            if stable>=2:
+                break
+            self.driver.wait(.15)
+        else:
+            raise StopRun('VIP search and matching card text were not confirmed.')
+        previous=self.driver.before_click
+        def card_gate():
+            frame=self.frame()
+            if self.observer.observe(frame).state!='vip_maps' or not vip_target_matches(frame):
+                raise StopRun('Exact VIP card changed before the click; no selection sent.')
+        self.driver.before_click=card_gate
+        try:
+            self.driver.click(694,418)
+        finally:
+            self.driver.before_click=previous
+        self.wait_state('map_vote',10,{'vip_maps'})
+        self.allowed={'map_vote'}
+
+    def exit_holiday_vip(self,sideways):
+        steps=getattr(self,'_holiday_vip_steps',0)
+        if not 1<=steps<=12 or abs(sideways-steps*.15)>.000001:
+            raise StopRun('The same-session verified VIP approach is required before its guarded return.')
+        for _ in range(2):
+            frame=self.frame()
+            if (self.observer.observe(frame).state!='map_vote' or len(_holiday_header_boxes(frame))!=4
+                    or not _vip_prompt_evidence(frame,holiday=True)['confirmed']):
+                raise StopRun('Exact machine-return prompt and four-panel context changed; no inverse step sent.')
+            self.driver.wait(.2)
+        for index in range(steps):
+            self.pause()
+            if index:
+                frame=self.frame()
+                if (self.observer.observe(frame).state!='map_vote'
+                        or not voting_floor(frame,for_strafe=True,holiday=True,vip=True)):
+                    raise StopRun('Verified snow or striped VIP border is required before each return step.')
+            # Only the first inverse can leave the positively named machine
+            # contact. All remaining steps require fresh bilateral floor proof.
+            self.driver.key('A',.15)
+            self.driver.wait(.2)
+        if getattr(self,'_holiday_vip_view',False):
+            self.driver.orbit(-120,0)
+            self.driver.wait(.2)
+        for _ in range(2):
+            frame=self.frame()
+            if (self.observer.observe(frame).state!='map_vote' or len(_holiday_header_boxes(frame))!=4
+                    or not voting_floor(frame,for_strafe=True,holiday=True)):
+                raise StopRun('Four physical panels and the snow lane must verify after leaving VIP.')
+            self.driver.wait(.2)
+        self.status('holiday_vip_exit_verified',return_steps=steps)
+
     def choose_map(self,target_name='Dead Ahead'):
         if target_name not in {'Dead Ahead','Wretched Front'}:
             raise StopRun('Only the calibrated Dead Ahead and Wretched Front vote targets are supported.')
@@ -1231,6 +1484,12 @@ class Session:
         if self.observer.observe(frame).state!='map_vote':
             raise StopRun('Map-vote entry is not confirmed.')
         self.face_boards()
+        if getattr(self,'holiday_voting',False):
+            self.stage_holiday_rail()
+            self.cross_holiday_rail()
+            self.advance_holiday_lane()
+            self.choose_holiday_board(target_name)
+            return
         self.status('read_four_boards')
         # Stop before the near-board perspective clips the outer header.
         # Live recovery of that view verified all four after a 0.5 s backstep.
@@ -1249,26 +1508,7 @@ class Session:
             self.save_frame(self.frame(),'vip_before_sidewalk.png')
             sideways=self.approach_vip()
             self.save_frame(self.frame(),'vip_machine_approach.png')
-            self.driver.key('E',.8)
-            self.wait_state('vip_maps',10,{'map_vote'})
-            self.allowed={'vip_maps'}
-            self.driver.click(946,231)
-            self.driver.select_all()
-            self.driver.text('dead ahead')
-            self.driver.move(694,418)  # Lower card padding leaves the title clear.
-            self.driver.wait(.4)
-            deadline=self.now()+3
-            stable=0
-            while self.now()<deadline:
-                stable=stable+1 if vip_target_matches(self.frame()) else 0
-                if stable>=2:
-                    break
-                self.driver.wait(.15)
-            else:
-                raise StopRun('VIP search and matching card text were not confirmed.')
-            self.driver.click(694,418)
-            self.wait_state('map_vote',10,{'vip_maps'})
-            self.allowed={'map_vote'}
+            self.override_dead_ahead()
             if sideways:
                 self.driver.key('A',sideways)
             self.driver.key('W',.9)
@@ -1280,13 +1520,47 @@ class Session:
                 raise StopRun('VIP choice did not leave Dead Ahead on any readable board.')
         self.vote_target(target)
 
+    def advance_holiday_lane(self):
+        """The measured three short snow steps, clear of the railway camera."""
+        for index in range(4):
+            self.pause()
+            frame=self.frame()
+            boxes=_holiday_header_boxes(frame)
+            if (self.observer.observe(frame).state!='map_vote' or len(boxes)!=4
+                    or not voting_floor(frame,holiday=True)):
+                raise StopRun('Four panels and both snow margins are required before the forward snow lane.')
+            if index==3:
+                return
+            self.driver.key('W',.10)
+            self.driver.wait(.2)
+
+    def choose_holiday_board(self,target_name):
+        """Select/vote after the positively verified outside landing/lane."""
+        boards=self.boards()
+        target=find_target(boards,target_name)
+        if target is None:
+            if target_name!='Dead Ahead':
+                raise StopRun('Wretched Front was not uniquely confirmed; no alternate route or VIP guess sent.')
+            self.status('vip_map_selection')
+            sideways=self.approach_vip()
+            steps=getattr(self,'_holiday_vip_steps',0)
+            if not 1<=steps<=12 or abs(sideways-steps*.15)>.000001:
+                raise StopRun('A same-session guarded VIP return plan is required before opening the selector.')
+            self.override_dead_ahead()
+            self.exit_holiday_vip(sideways)
+            target=find_target(self.boards(),'Dead Ahead')
+            if target is None:
+                raise StopRun('VIP return did not establish Dead Ahead among all four physical boards.')
+        self.vote_target(target)
+
     def vote_target(self,target):
         if target.title not in {'Dead Ahead','Wretched Front'}:
             raise StopRun('Only the calibrated Dead Ahead or Wretched Front vote targets are supported.')
         self.board_index=target.index
         self.save_frame(self.frame(),f'boards_target{target.index}.png')
         self.status('walk_to_target',physical_board=target.index,title=target.title)
-        frame,current=self.approach_target(target.title)
+        frame,current=(self.approach_holiday_target(target) if getattr(self,'holiday_voting',False)
+                       else self.approach_target(target.title))
         self.save_frame(frame,'before_vote.png')
         self.driver.key('E',.8)
         self.driver.key('S',.15)  # Turn clear of the avatar occlusion without leaving the verified floor.
@@ -1306,7 +1580,7 @@ class Session:
                             title_header_count=0,title_tokens=[])
                 raise StopRun(f'Map-vote state changed after voting (stage=post_vote_title, physical_board={self.board_index}, '
                               f'title=unverified, badge=not_read, observations={observations}); Ready was not clicked.')
-            current=visible_target(frame,target.title,after_vote=True,diagnostics=title_diagnostics)
+            current=visible_target(frame,target.title,after_vote=True,diagnostics=title_diagnostics,**self.voting_options())
             observations+=1
             if current is not None:
                 break
@@ -1342,8 +1616,8 @@ class Session:
                             title_tokens=title_diagnostics.get('title_tokens',[]))
                 raise StopRun(f'Map-vote state changed before checking the vote badge (stage=post_vote_badge, '
                               f'physical_board={self.board_index}, title=confirmed, badge=not_read); Ready was not clicked.')
-            can_strafe=voting_floor(frame,for_strafe=True,map_name=target.title)
-            if not can_strafe and voting_floor(frame,require_both=False,map_name=target.title):
+            can_strafe=voting_floor(frame,for_strafe=True,map_name=target.title,**self.voting_options())
+            if not can_strafe and voting_floor(frame,require_both=False,map_name=target.title,**self.voting_options()):
                 self.status('vote_badge_forward_correction',physical_board=self.board_index,target_recognized=True,
                             badge_read=False,badge_count=None,title_observations=observations,view_clear_steps=0,
                             forward_correction_steps=1,title_header_count=title_diagnostics.get('header_count',0),
@@ -1361,7 +1635,7 @@ class Session:
                                   'no view adjustment or Ready click.')
                 self.save_frame(frame,'after_vote_forward_correction.png')
                 title_diagnostics={}
-                current=visible_target(frame,target.title,after_vote=True,diagnostics=title_diagnostics)
+                current=visible_target(frame,target.title,after_vote=True,diagnostics=title_diagnostics,**self.voting_options())
                 observations+=1
                 if current is None:
                     self.status('post_vote_title_unconfirmed',physical_board=self.board_index,target_recognized=False,
@@ -1375,7 +1649,7 @@ class Session:
                                   f'title_tokens={tokens}); Ready was not clicked.')
                 count=self.vote_count(frame,current)
                 if count is None:
-                    can_strafe=voting_floor(frame,for_strafe=True,map_name=target.title)
+                    can_strafe=voting_floor(frame,for_strafe=True,map_name=target.title,**self.voting_options())
             if count is None and not can_strafe:
                 self.status('post_vote_view_clear_blocked',physical_board=self.board_index,target_recognized=True,
                             badge_read=False,badge_count=None,title_observations=observations,view_clear_steps=0,
@@ -1407,8 +1681,10 @@ class Session:
                                   f'physical_board={self.board_index}, badge=not_read, view_clear_steps=1); '
                                   'Ready was not clicked.')
                 self.save_frame(frame,'after_vote_clear.png')
+                if not voting_floor(frame,for_strafe=True,map_name=target.title,**self.voting_options()):
+                    raise StopRun('Both voting-floor margins must verify after clearing the badge; Ready was not clicked.')
                 title_diagnostics={}
-                current=visible_target(frame,target.title,after_vote=True,diagnostics=title_diagnostics)
+                current=visible_target(frame,target.title,after_vote=True,diagnostics=title_diagnostics,**self.voting_options())
                 observations+=1
                 count=self.vote_count(frame,current) if current is not None else None
         if count!=1:
@@ -1429,6 +1705,66 @@ class Session:
         self.driver.click(960,778)
         self.wait_state('match_ready',TELEPORT_SECONDS,{'map_vote','loading','in_match'})
 
+    def approach_holiday_target(self,target):
+        """Position by the named four-board binding; reverify text before Vote."""
+        if target.index not in (1,2,3,4) or target.title not in {'Dead Ahead','Wretched Front'}:
+            raise StopRun('A canonical physical four-board target is required before holiday positioning.')
+        unreadable_since=None
+        corridor_reached=False
+        for index in range(22):
+            self.pause()
+            frame=self.frame()
+            self.save_frame(frame,f'approach_{index:02}.png')
+            if self.observer.observe(frame).state!='map_vote':
+                raise StopRun('Map-vote state changed while positioning at the holiday board.')
+            boxes=_holiday_header_boxes(frame)
+            current=None
+            if len(boxes)==4:
+                positioned=Board(target.index,boxes[target.index-1],target.title)
+                centers=[(box[0]+box[2])/2 for box in boxes]
+                spacing=sorted(right-left for left,right in zip(centers,centers[1:]))[1]
+                corridor_reached=corridor_reached or spacing>=270
+            elif boxes and corridor_reached:
+                # An outer panel leaves the near view. The actual complete
+                # canonical name must replace geometry before any more walking.
+                current=visible_target(frame,target.title,holiday=True)
+                if current is None:
+                    raise StopRun('Clipped holiday row lacks the complete canonical target; no index guessed.')
+                positioned=Board(target.index,current.box,current.title)
+            else:
+                raise StopRun('Four physical holiday panels are required before the snow corridor; no index guessed.')
+            if not voting_floor(frame,holiday=True):
+                raise StopRun('Both verified snow margins are required; no walking into holiday props.')
+            error=(positioned.box[0]+positioned.box[2])/2-960
+            prompt=vote_prompt(frame,positioned)
+            if prompt:
+                current=current or visible_target(frame,target.title,holiday=True)
+                if current is not None:
+                    if len(boxes)==4 and current.index!=target.index:
+                        raise StopRun('Canonical holiday target changed physical boards; no E sent.')
+                    if abs(error)<=140:
+                        return frame,Board(target.index,current.box,current.title)
+                else:
+                    if unreadable_since is None:
+                        unreadable_since=self.now()
+                    if self.now()-unreadable_since>=READ_SECONDS:
+                        raise StopRun('Complete canonical holiday title did not verify at Vote; no E sent.')
+                    self.driver.wait(.2)
+                    continue
+            unreadable_since=None
+            if not corridor_reached:
+                # Reach the snow corridor in front of the machine's circular
+                # pad before lateral alignment toward either outer board.
+                self.driver.key('W',.10)
+            elif abs(error)>70:
+                if not voting_floor(frame,for_strafe=True,holiday=True):
+                    raise StopRun('Both snow margins are required for holiday board alignment.')
+                self.driver.key('A' if error<0 else 'D',min(.20,max(.06,abs(error)/950)))
+            else:
+                self.driver.key('W',.10)
+            self.driver.wait(.2)
+        raise StopRun('Holiday board positioning and exact Vote/title did not converge within bounded steps.')
+
     def approach_target(self,name='Dead Ahead'):
         # Keep the physical board index from the original four-header view.
         # Movement is bounded and each step is followed by fresh visual feedback.
@@ -1440,7 +1776,7 @@ class Session:
             self.save_frame(frame,f'approach_{index:02}.png')
             if self.observer.observe(frame).state!='map_vote':
                 raise StopRun('Map-vote state changed while approaching the target.')
-            current=visible_target(frame,name)
+            current=visible_target(frame,name,**self.voting_options())
             prompt=vote_prompt(frame,current)
             if current is None:
                 if not prompt:
@@ -1459,9 +1795,11 @@ class Session:
                 unreadable_since=None
                 center=(current.box[0]+current.box[2])/2
                 error=center-960
-                on_floor=voting_floor(frame,map_name=name)
+                on_floor=voting_floor(frame,map_name=name,**self.voting_options())
                 if not on_floor:
-                    any_support=voting_floor(frame,require_both=False,map_name=name)
+                    if getattr(self,'holiday_voting',False):
+                        raise StopRun('Both verified snow margins are required; no walking into holiday props.')
+                    any_support=voting_floor(frame,require_both=False,map_name=name,**self.voting_options())
                     if support_seen and not any_support:
                         raise StopRun('Lost the verified voting floor; no further walking toward decorations.')
                     support_seen=support_seen or any_support
@@ -1479,12 +1817,12 @@ class Session:
                     # only for a fully off-center Dead Ahead header.
                     if (name=='Dead Ahead' and not prompt
                             and (current.box[2]<820 or current.box[0]>1100)
-                            and voting_floor(frame,for_strafe=True,map_name=name)):
+                            and voting_floor(frame,for_strafe=True,map_name=name,**self.voting_options())):
                         self.driver.key('A' if error<0 else 'D',min(.20,max(.06,abs(error)/950)))
                     else:
                         self.driver.key('S',.12)
                 elif abs(error)>90:
-                    if not voting_floor(frame,for_strafe=True,map_name=name):
+                    if not voting_floor(frame,for_strafe=True,map_name=name,**self.voting_options()):
                         self.driver.key('W',.10)
                     else:
                         self.driver.key('A' if error<0 else 'D',min(.20,max(.06,abs(error)/950)))
