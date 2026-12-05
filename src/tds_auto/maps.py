@@ -94,7 +94,8 @@ def _holiday_vip_border(frame,margins):
     # Apply the measured width/continuous-row limit to the saturated
     # stripe itself. The measured adjacent bevel may add at most 8 px.
     core_widths=core.sum(axis=1)
-    if ((core_widths>5).mean()<.90 or np.percentile(core_widths,95)>(36 if left_border else 51)
+    core_width=np.percentile(core_widths,95)
+    if ((core_widths>5).mean()<.90 or core_width>(36 if left_border else 55)
             or np.percentile(widths,95)>(36 if left_border else 58)
             or np.ptp(centers[rows])<2):
         return False
@@ -106,6 +107,10 @@ def _holiday_vip_border(frame,margins):
             return False
         contrast=np.percentile(sample,95,axis=(0,1))-np.percentile(sample,5,axis=(0,1))
         return contrast[0]>=14 and contrast[1]<=10 and contrast[2]<=10
+    if not left_border and core_width>51:
+        # The early curved approach has a measured 55px core, with both
+        # stripe anchors higher on the pad. Do not widen the ordinary path.
+        return all(striped(box) for box in ((1280,640,1340,680),(1520,680,1580,720)))
     if all(striped(box) for box in ((1340,835,1400,875),(1460,835,1520,875))):
         return True
     # The measured right-side approach perspective shifts the pad stripes
@@ -202,6 +207,19 @@ def _holiday_header_boxes(frame,*,camera=False):
         merged.append((min(b[0] for b in parts),min(b[1] for b in parts),max(b[2] for b in parts),max(b[3] for b in parts)))
     boxes=merged
     boxes.sort()
+    # At the near board, the far right panel may leave only a narrow
+    # decorative strip. Discard that strip only with three large aligned
+    # real captions; this can never authorize initial four-board binding.
+    if not camera and len(boxes)==4:
+        a,b,c,edge=boxes
+        centers=[(v[0]+v[2])/2 for v in (a,b,c)]
+        vertical=[(v[1]+v[3])/2 for v in (a,b,c)]
+        if (edge[2]==1920 and edge[2]-edge[0]<=75 and edge[3]-edge[1]<=18
+                and all(v[2]-v[0]>=200 and v[3]-v[1]>=40 for v in (a,b,c))
+                and max(vertical)-min(vertical)<=12
+                and all(270<=y-x<=400 for x,y in zip(centers,centers[1:]))
+                and edge[0]>c[2]):
+            boxes=boxes[:3]
     if not 1<=len(boxes)<=4 or max((b[1]+b[3])/2 for b in boxes)-min((b[1]+b[3])/2 for b in boxes)>12:
         return ()
     return tuple(boxes)
@@ -227,12 +245,14 @@ def holiday_rail_entry(frame):
     boxes=_holiday_header_boxes(frame)
     if len(boxes) not in (3,4):
         return False
-    # Keep the same four-panel spacing and wooden staging bounds.
+    # The 125px native pose left the avatar on the track after the fixed
+    # crossing. 128.5px is the closest saved entry with a verified bilateral
+    # landing. Keep the remaining four-panel and wooden staging bounds.
     def spacing(row):
         centers=[(box[0]+box[2])/2 for box in row]
         gaps=sorted(right-left for left,right in zip(centers,centers[1:]))
         return (1000<=sum(centers)/4<=1025
-                and 123.5<=gaps[1]<=150 and gaps[0]>=100 and gaps[-1]<=180)
+                and 128.5<=gaps[1]<=150 and gaps[0]>=100 and gaps[-1]<=180)
     def height(box):
         return 297<=(box[1]+box[3])/2<=307 and 308<=box[3]<=315
     def same_span(a,b):
@@ -272,18 +292,35 @@ def holiday_landing_clear(frame):
     """Both previously measured forward landing regions, without a pose reread."""
     if frame.size!=(1920,991):
         return False
-    # The left rail bends into y=490..520 at the aligned staging pose.
-    # Sample the visible landing above it so fixed track cannot mask a
-    # blocked-to-clear train transition.
-    for box in ((835,435,875,490),(1020,435,1070,520)):
+    def snow_clear(box):
         pixels=np.asarray(frame.crop(box).convert('RGB')).astype(np.int16)
         red,green,blue=(pixels[:,:,i] for i in range(3))
         neutral=(pixels.max(axis=2)-pixels.min(axis=2)<30)&(pixels.min(axis=2)>80)
         snow=((red>90)&(green>=red)&(green-red<65)&(blue>=green)
               &(blue-green<70)&(blue-red<130)&(blue>145))
-        if (neutral|snow).mean()<.70:
-            return False
-    return True
+        return (neutral|snow).mean()>=.70
+
+    # Keep the ordinary two clear patches unchanged.
+    if not snow_clear((835,435,875,490)):
+        return False
+    if snow_clear((1090,435,1130,490)):
+        return True
+    # At one measured pose the same fixed wooden pole fills the right patch.
+    # Identify its tall continuous shaft well above, through and below that
+    # patch. Then require clear snow on BOTH sides of it, in addition to left.
+    # The caller still requires the exact rail pose and blocked -> two clear.
+    # Native post locations shift inside this bounded region; require the
+    # SAME contiguous 26px wooden shaft across all three height bands.
+    # Neither a missing anchor nor wood at an unrelated x can qualify.
+    shaft=np.ones(55,dtype=bool)
+    for top,bottom in ((382,411),(440,469),(505,530)):
+        pixels=np.asarray(frame.crop((1085,top,1140,bottom)).convert('RGB')).astype(np.int16)
+        red,green,blue=(pixels[:,:,i] for i in range(3))
+        wood=(red>=105)&(green>=28)&(red-green>=33)&(green-blue>=9)&(red-blue>=52)
+        shaft &= wood.all(axis=0)
+    if not np.any(np.convolve(shaft.astype(np.int16),np.ones(26,dtype=np.int16),mode='valid')==26):
+        return False
+    return snow_clear((1020,435,1055,490)) and snow_clear((1135,435,1175,490))
 
 
 def read_headers(frame,after_vote=False,*,holiday=False):
@@ -522,6 +559,11 @@ def _vip_prompt_evidence(frame,*,holiday=False):
         label=frame.crop((x-70,y+62,x+155,y+112))
         exact=any(''.join(ocr.read(sample).casefold().split())=='overridemap'
                   for sample in (label,ink(label)))
+        if not exact:
+            # Some holiday poses clip the first glyph or pull in icon ink.
+            # The complete literal caption fits in this anchored band.
+            label=frame.crop((x-80,y+50,x+180,y+125))
+            exact=''.join(ocr.read(ink(label)).casefold().split())=='overridemap'
         return {'confirmed':exact,'keycap_score':score,'literal_caption':exact}
     # On the late-step layout, nearby prompt text distorts whole-line OCR.
     # Keep both words literal and anchored to the detected E keycap.

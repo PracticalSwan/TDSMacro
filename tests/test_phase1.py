@@ -14,8 +14,121 @@ from tds_auto.phase1 import Window, normalized_point, locate_green_play_button, 
 
 
 class Phase1Tests(unittest.TestCase):
+    def test_topmost_client_checks_only_its_higher_window_chain(self):
+        from tds_auto.phase1 import ensure_unobscured
+        with patch('tds_auto.phase1.USER.GetWindow',return_value=0), \
+             patch('tds_auto.phase1.USER.GetWindowLongPtrW',return_value=8), \
+             patch('tds_auto.phase1.USER.EnumWindows') as enumerate_windows:
+            ensure_unobscured(self.window)
+            enumerate_windows.assert_not_called()
+
+    def test_failed_topmost_enumeration_stops_without_a_clearance_claim(self):
+        from tds_auto.phase1 import ensure_unobscured,ClientObscured
+        with patch('tds_auto.phase1.USER.GetWindow',return_value=0), \
+             patch('tds_auto.phase1.USER.EnumWindows',return_value=False):
+            with self.assertRaises(ClientObscured) as caught:
+                ensure_unobscured(self.window)
+            self.assertEqual(caught.exception.kind,'setup')
+
+    def test_foreign_topmost_window_is_checked_when_normal_window_chain_is_empty(self):
+        from tds_auto.phase1 import ensure_unobscured
+        def enumerate_windows(callback,context):
+            callback(101,context)
+            return True
+        def rect(hwnd,output):
+            output._obj.left,output._obj.top,output._obj.right,output._obj.bottom=(710,356,1210,662)
+            return True
+        def owner(hwnd,output):
+            output._obj.value=99
+            return 1
+        with patch('tds_auto.phase1.USER.GetWindow',return_value=0), \
+             patch('tds_auto.phase1.USER.EnumWindows',side_effect=enumerate_windows), \
+             patch('tds_auto.phase1.USER.GetWindowLongPtrW',side_effect=lambda hwnd,index:8 if hwnd==101 else 0), \
+             patch('tds_auto.phase1.USER.IsWindowVisible',return_value=True), \
+             patch('tds_auto.phase1.USER.IsIconic',return_value=False), \
+             patch('tds_auto.phase1.USER.GetWindowRect',side_effect=rect), \
+             patch('tds_auto.phase1.USER.GetWindowThreadProcessId',side_effect=owner):
+            with self.assertRaisesRegex(RuntimeError,'obscured'):
+                ensure_unobscured(self.window)
+
+    def test_visible_foreign_window_above_client_refuses_capture(self):
+        from tds_auto.phase1 import ensure_unobscured
+        def rect(hwnd,output):
+            value=output._obj
+            value.left,value.top,value.right,value.bottom=(710,356,1210,662)
+            return True
+        def owner(hwnd,output):
+            output._obj.value=99
+            return 1
+        with patch('tds_auto.phase1.USER.GetWindow',side_effect=[101,0]), \
+             patch('tds_auto.phase1.USER.IsWindowVisible',return_value=True), \
+             patch('tds_auto.phase1.USER.IsIconic',return_value=False), \
+             patch('tds_auto.phase1.USER.GetWindowRect',side_effect=rect), \
+             patch('tds_auto.phase1.USER.GetWindowThreadProcessId',side_effect=owner):
+            with self.assertRaisesRegex(RuntimeError,'obscured') as caught:
+                ensure_unobscured(self.window)
+            self.assertEqual(caught.exception.kind,'setup')
+
+    def test_window_occlusion_ignores_same_client_hidden_and_outside_windows(self):
+        from tds_auto.phase1 import ensure_unobscured
+        for visible,pid,box in ((False,99,(710,356,1210,662)),
+                                (True,2,(710,356,1210,662)),
+                                (True,99,(0,1030,1920,1080))):
+            with self.subTest(visible=visible,pid=pid,box=box):
+                def rect(hwnd,output):
+                    value=output._obj
+                    value.left,value.top,value.right,value.bottom=box
+                    return True
+                def owner(hwnd,output):
+                    output._obj.value=pid
+                    return 1
+                with patch('tds_auto.phase1.USER.GetWindow',side_effect=[101,0]), \
+                     patch('tds_auto.phase1.USER.IsWindowVisible',return_value=visible), \
+                     patch('tds_auto.phase1.USER.IsIconic',return_value=False), \
+                     patch('tds_auto.phase1.USER.GetWindowRect',side_effect=rect), \
+                     patch('tds_auto.phase1.USER.GetWindowThreadProcessId',side_effect=owner):
+                    ensure_unobscured(self.window)
+
+    def test_capture_checks_occlusion_before_and_after_the_screen_read(self):
+        from tds_auto.phase1 import USER
+        for outcomes in ((RuntimeError('obscured'),),(None,RuntimeError('obscured'))):
+            with self.subTest(outcomes=len(outcomes)), \
+                 patch('tds_auto.phase1.locate_roblox',return_value=self.window), \
+                 patch('tds_auto.phase1.ensure_unobscured',side_effect=outcomes), \
+                 patch.object(USER,'GetForegroundWindow',return_value=self.window.hwnd), \
+                 patch('tds_auto.phase1.ImageGrab.grab',return_value=Image.new('RGB',(1920,991))) as grab:
+                with self.assertRaisesRegex(RuntimeError,'obscured'):
+                    capture(self.window)
+                self.assertEqual(grab.call_count,len(outcomes)-1)
+
+    def test_native_input_refuses_occlusion_but_background_location_stays_observable(self):
+        from tds_auto.control import WindowsOS,GuardedInput
+        platform=object.__new__(WindowsOS)
+        with patch('tds_auto.phase1.locate_roblox',return_value=self.window), \
+             patch('tds_auto.phase1.ensure_unobscured',side_effect=RuntimeError('obscured')) as guard, \
+             patch.object(platform,'stop_requested',return_value=False), \
+             patch.object(platform,'emit') as emit:
+            with self.assertRaisesRegex(RuntimeError,'obscured'):
+                GuardedInput(self.window,platform).key('W')
+            emit.assert_not_called()
+            guard.assert_called_once_with(self.window)
+        background=replace(self.window,foreground=False)
+        with patch('tds_auto.phase1.locate_roblox',return_value=background), \
+             patch('tds_auto.phase1.ensure_unobscured') as guard:
+            self.assertEqual(platform.current(),background)
+            guard.assert_not_called()
+
+    def test_window_occlusion_fails_closed_on_cyclic_window_order(self):
+        from tds_auto.phase1 import ensure_unobscured
+        with patch('tds_auto.phase1.USER.GetWindow',return_value=101), \
+             patch('tds_auto.phase1.USER.IsWindowVisible',return_value=False):
+            with self.assertRaisesRegex(RuntimeError,'Cannot verify'):
+                ensure_unobscured(self.window)
+
     def setUp(self):
         self.window = Window(1, 2, 0, 29, 1920, 991, 96, True)
+        self.enterContext(patch('tds_auto.phase1.USER.EnumWindows',return_value=True))
+        self.enterContext(patch('tds_auto.phase1.USER.GetWindowLongPtrW',return_value=0))
 
     def test_client_relative_coordinates(self):
         self.assertEqual(normalized_point(self.window, 0, 0), (0, 29))

@@ -277,7 +277,10 @@ class WindowsOS:
             self.hotkey_registered = False
 
     def current(self):
-        return phase1.locate_roblox()
+        window=phase1.locate_roblox()
+        if window.foreground:
+            phase1.ensure_unobscured(window)
+        return window
 
     def request_recovery_foreground(self, expected, min_idle_seconds):
         """One ordinary activation request after the interrupted attempt ends."""

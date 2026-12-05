@@ -60,6 +60,15 @@ USER.IsWindowVisible.argtypes = [HWND]
 USER.IsWindowVisible.restype = wintypes.BOOL
 USER.IsIconic.argtypes = [HWND]
 USER.IsIconic.restype = wintypes.BOOL
+USER.GetWindow.argtypes = [HWND, wintypes.UINT]
+USER.GetWindow.restype = HWND
+USER.GetWindowRect.argtypes = [HWND, ctypes.POINTER(Rect)]
+USER.GetWindowRect.restype = wintypes.BOOL
+WindowEnumProc = ctypes.WINFUNCTYPE(wintypes.BOOL, HWND, wintypes.LPARAM)
+USER.EnumWindows.argtypes = [WindowEnumProc, wintypes.LPARAM]
+USER.EnumWindows.restype = wintypes.BOOL
+USER.GetWindowLongPtrW.argtypes = [HWND, ctypes.c_int]
+USER.GetWindowLongPtrW.restype = ctypes.c_ssize_t
 USER.SetForegroundWindow.argtypes = [HWND]
 USER.SetForegroundWindow.restype = wintypes.BOOL
 KERNEL.OpenProcess.argtypes = [DWORD, wintypes.BOOL, DWORD]
@@ -91,6 +100,60 @@ class Window:
 
 class RobloxWindowUnavailable(RuntimeError):
     """No Roblox client window exists; startup recovery may launch the game."""
+
+
+class ClientObscured(RuntimeError):
+    """External occlusion requires a fresh start, never a recovery relaunch."""
+    kind = 'setup'
+
+
+def ensure_unobscured(window: Window) -> None:
+    """Reject visible foreign windows above the verified physical client."""
+    def inspect(hwnd):
+        if not USER.IsWindowVisible(hwnd) or USER.IsIconic(hwnd):
+            return
+        rect = Rect()
+        if not USER.GetWindowRect(hwnd, ctypes.byref(rect)):
+            raise ClientObscured('Cannot verify an overlying window rectangle.')
+        if (rect.left >= window.x + window.width or rect.right <= window.x
+                or rect.top >= window.y + window.height or rect.bottom <= window.y):
+            return
+        pid = DWORD()
+        if not USER.GetWindowThreadProcessId(hwnd, ctypes.byref(pid)):
+            raise ClientObscured('Cannot verify an overlying window owner.')
+        if pid.value != window.pid:
+            raise ClientObscured('Roblox client is obscured by a visible foreign window; no input or capture permitted.')
+
+    hwnd = window.hwnd
+    visited = set()
+    while hwnd := USER.GetWindow(hwnd, 3):  # Higher windows of the same type.
+        if hwnd in visited or len(visited) >= 128:
+            raise ClientObscured('Cannot verify Roblox window occlusion.')
+        visited.add(hwnd)
+        inspect(hwnd)
+
+    def topmost(hwnd):
+        ctypes.set_last_error(0)
+        style = USER.GetWindowLongPtrW(hwnd, -20)  # GWL_EXSTYLE
+        if not style and ctypes.get_last_error():
+            raise ClientObscured('Cannot verify an overlying window style.')
+        return bool(style & 8)  # WS_EX_TOPMOST
+
+    # GetWindow's same-type chain cannot certify the separate topmost group.
+    # All topmost windows are above a non-topmost Roblox client. Collect with
+    # EnumWindows and inspect outside its callback so exceptions propagate.
+    if not topmost(window.hwnd):
+        handles = []
+        @WindowEnumProc
+        def collect(hwnd, _):
+            handles.append(hwnd)
+            return len(handles) < 512
+        if not USER.EnumWindows(collect, 0):
+            raise ClientObscured('Cannot enumerate overlying topmost windows.')
+        for hwnd in handles:
+            if (hwnd not in visited and USER.IsWindowVisible(hwnd)
+                    and not USER.IsIconic(hwnd) and topmost(hwnd)):
+                inspect(hwnd)
 
 
 def locate_roblox() -> Window:
@@ -248,10 +311,12 @@ def capture(window: Window) -> Image.Image:
         or current.height != window.height or current.x != window.x
         or current.y != window.y or current.dpi != window.dpi):
         raise RuntimeError("Roblox focus/geometry changed; capture cancelled.")
+    ensure_unobscured(current)
     bbox = (window.x, window.y, window.x + window.width, window.y + window.height)
     img = ImageGrab.grab(bbox=bbox, all_screens=True).convert("RGB")
     if USER.GetForegroundWindow() != window.hwnd:
         raise RuntimeError("Roblox lost focus during capture; frame discarded.")
+    ensure_unobscured(current)
     if img.size != (window.width, window.height):
         raise RuntimeError("Capture dimensions do not match the Roblox client.")
     if ImageStat.Stat(img.convert("L")).stddev[0] < 8:

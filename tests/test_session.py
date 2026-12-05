@@ -1877,6 +1877,33 @@ class SessionTests(unittest.TestCase):
                 self.session.cross_holiday_rail()
         self.assertEqual(self.platform.events,[])
 
+    def test_holiday_rail_timeout_records_entry_loss_without_reading_clearance(self):
+        self.state='map_vote'
+        with patch('tds_auto.session.holiday_rail_entry',return_value=False), \
+             patch('tds_auto.session.holiday_landing_clear') as clear:
+            with self.assertRaisesRegex(StopRun,'blocked-to-clear'):
+                self.session.cross_holiday_rail()
+        trace=json.loads((self.path/'holiday_rail_wait.json').read_text())['trace']
+        self.assertEqual(len(trace),80)
+        self.assertTrue(all(not row['entry'] and not row['blocked_seen'] for row in trace))
+        clear.assert_not_called()
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_rail_timeout_distinguishes_missing_blockage_from_clear_consensus(self):
+        self.state='map_vote'
+        for clear_value in (True,False):
+            with self.subTest(clear=clear_value), \
+                 patch('tds_auto.session.holiday_rail_entry',return_value=True), \
+                 patch('tds_auto.session.holiday_landing_clear',return_value=clear_value):
+                with self.assertRaisesRegex(StopRun,'blocked-to-clear'):
+                    self.session.cross_holiday_rail()
+                trace=json.loads((self.path/'holiday_rail_wait.json').read_text())['trace']
+                self.assertEqual(len(trace),80)
+                self.assertTrue(all(row['entry'] and row['clear']==clear_value for row in trace))
+                self.assertEqual(trace[-1]['blocked_seen'],not clear_value)
+                self.assertEqual(trace[-1]['stable'],0)
+        self.assertEqual(self.platform.events,[])
+
     def test_holiday_landing_waits_for_two_stationary_views_after_transient_motion(self):
         with Image.open(ROOT/'tests/fixtures/holiday_landing_dec5_roi.png') as source:
             first=source.copy()
@@ -1888,6 +1915,32 @@ class SessionTests(unittest.TestCase):
             self.session.cross_holiday_rail()
         self.assertEqual(self.session.phase,'holiday_landing_verified')
         self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','W'),('key_down','SPACE')])
+
+    def test_holiday_vip_waits_at_first_real_keycap_without_more_side_steps(self):
+        self.state='map_vote'
+        self.session.holiday_voting=True
+        frames=[vip_evidence(False,.93183),vip_evidence(False,.95857),
+                vip_evidence(True,.95925),vip_evidence(True,.95930)]
+        with patch('tds_auto.session._vip_prompt_evidence',side_effect=frames),              patch('tds_auto.session.voting_floor',return_value=True):
+            self.assertEqual(self.session.approach_vip(),0)
+        self.assertFalse(any(e[0]=='key_down' for e in self.platform.events))
+
+    def test_holiday_vip_settles_after_fifth_step_before_checking_support(self):
+        self.state='map_vote'
+        self.session.holiday_voting=True
+        steps=[]
+        real_key=self.driver.key
+        def key(name,duration):
+            real_key(name,duration)
+            if name=='D':
+                steps.append(self.session.now())
+        def floor(*args,**kwargs):
+            return len(steps)!=5 or self.session.now()-steps[-1]>=.75
+        def prompt(*args,**kwargs):
+            return vip_evidence(len(steps)==6,.959 if len(steps)==6 else .58)
+        with patch.object(self.driver,'key',side_effect=key),              patch('tds_auto.session._vip_prompt_evidence',side_effect=prompt),              patch('tds_auto.session.voting_floor',side_effect=floor):
+            self.assertAlmostEqual(self.session.approach_vip(),.9)
+        self.assertEqual(len(steps),6)
 
     def test_holiday_vip_selector_is_not_opened_without_a_return_plan(self):
         from tds_auto.maps import Board
@@ -1938,6 +1991,22 @@ class SessionTests(unittest.TestCase):
                 self.session.approach_holiday_target(target)
         # The next forward sample may still fail; never relax floor proof.
         self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','W'),('key_down','W')])
+
+    def test_holiday_board_one_dead_ahead_avoids_measured_rim_sidestep(self):
+        from tds_auto.maps import Board
+        self.state='map_vote'
+        # The last safe native sample placed board 1 at x=866.5.
+        # Recreate an already reached corridor (median panel gap >=270).
+        for name,center,key in [('Dead Ahead',866.5,'W'),('Dead Ahead',853.5,'A'),
+                                ('Wretched Front',866.5,'A'),('Dead Ahead',1053.5,'D')]:
+            with self.subTest(name=name,center=center):
+                n=len(self.platform.events)
+                boxes=tuple((center+270*i-100,270,center+270*i+100,310) for i in range(4))
+                target=Board(1,boxes[0],name)
+                with patch('tds_auto.session._holiday_header_boxes',return_value=boxes),                      patch('tds_auto.session.voting_floor',side_effect=lambda *args,**kw: kw.get('for_strafe',False) or len(self.platform.events)==n),                      patch('tds_auto.session.vote_prompt',return_value=False):
+                    with self.assertRaisesRegex(StopRun,'Both verified snow margins'):
+                        self.session.approach_holiday_target(target)
+                self.assertEqual([e for e in self.platform.events[n:] if e[0]=='key_down'],[('key_down',key)])
 
     def test_holiday_clipped_initial_view_cannot_skip_the_four_board_corridor_proof(self):
         from tds_auto.maps import Board

@@ -2,6 +2,12 @@
 
 ## v1.0 integration in progress
 
+- Integrate Christmas rail post variants, narrow near-board clipped-edge handling and bounded VIP caption/pad settling. Preserve actual four-panel binding, exact title and prompt proof, bilateral clear/landing, spending and recovery guards. The latest high-rim correction requires two independent measured higher stripe anchors. Native full latest victory/replay remains a qualification gate.
+
+- Reject foreign windows covering the Roblox client even when Windows still reports Roblox foreground (BUG-077). Native window geometry/owner checks protect input and captures; obstruction stops without an automatic relaunch. No additional image recognition or OCR.
+
+- Railway diagnosis (OBS-076): exclude the fixed light post from one landing-clearance sample, tighten the existing entry-distance minimum to a preserved successful crossing, and retain a bounded trace of the existing wait observations. Train, floor, cancellation and recovery safeguards remain binding; native full route/replay acceptance is pending.
+
 - Holiday near-board positioning (OBS-076): avoid a needless lateral correction within 80 px of the target while retaining the existing bilateral footing and exact vote guards; native follow-up required.
 
 - Holiday maintenance (OBS-076): require consecutive real four-panel camera confirmations before walking, correct measured rail staging and VIP rim/caption variants with bounded pixel checks, and reuse one recovery observer across fresh samples. Saved-frame and fake-controller regressions cover the corrected cases. Golden current-update replay and final installation remain qualification gates; no stable release.

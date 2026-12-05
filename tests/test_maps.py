@@ -9,14 +9,84 @@ except ImportError:
     read_boards=None
 
 class MapTests(unittest.TestCase):
-    def test_entry_spacing_variation_accepts_the_measured_step_but_not_spawn(self):
+    def test_holiday_vip_early_curved_rim_requires_both_high_pad_anchors(self):
+        from tds_auto.maps import voting_floor
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_early_curved_rim_dec6_roi.png') as source:
+            frame=source.copy()
+        def verified(im):
+            return voting_floor(im,holiday=True,vip=True,for_strafe=True)
+        self.assertFalse(voting_floor(frame,holiday=True,for_strafe=True))
+        self.assertTrue(verified(frame))
+        for box in ((835,680,875,735),(1280,640,1340,680),(1520,680,1580,720)):
+            changed=frame.copy();changed.paste('black',box)
+            self.assertFalse(verified(changed),box)
+        changed=frame.copy();changed.paste((253,0,0),(1020,680,1080,735))
+        self.assertFalse(verified(changed))
+
+    def test_holiday_rail_fixed_post_variations_keep_three_snow_witnesses(self):
+        from tds_auto.maps import holiday_landing_clear
+        for name,expected in (('post_shift_clear',True),('post_full_clear',True),
+                              ('post_shift_train_right',False),('post_other_train_left',False),
+                              ('post_full_train_left',False)):
+            with Image.open(ROOT/f'tests/fixtures/holiday_rail_{name}_dec6_roi.png') as source:
+                frame=source.copy()
+            self.assertEqual(holiday_landing_clear(frame),expected,name)
+            if expected:
+                for box in ((835,435,875,490),(1020,435,1055,490),
+                            (1135,435,1175,490),(1085,382,1140,411),
+                            (1085,505,1140,530)):
+                    changed=frame.copy();changed.paste('black',box)
+                    self.assertFalse(holiday_landing_clear(changed),box)
+
+    def test_holiday_near_edge_fragment_cannot_invalidate_three_complete_titles(self):
+        from tds_auto.maps import _holiday_header_boxes,visible_target,read_boards
+        with Image.open(ROOT/'tests/fixtures/holiday_near_right_fragment_dec6_roi.png') as source:
+            frame=source.copy()
+        boxes=_holiday_header_boxes(frame)
+        self.assertEqual(len(boxes),3)
+        self.assertEqual(visible_target(frame,'Dead Ahead',holiday=True).title,'Dead Ahead')
+        self.assertEqual(read_boards(frame,holiday=True),())
+        frame.paste('black',boxes[0])
+        self.assertIsNone(visible_target(frame,'Dead Ahead',holiday=True))
+
+    def test_holiday_vip_complete_caption_fallback_keeps_exact_keycap_gate(self):
+        from tds_auto.maps import _vip_prompt_evidence
+        for step,x in ((11,1222),(12,1107)):
+            with Image.open(ROOT/f'tests/fixtures/holiday_vip_full_caption_dec6_{step}.png') as source:
+                frame=source.copy()
+            detail=_vip_prompt_evidence(frame,holiday=True)
+            self.assertGreaterEqual(detail['keycap_score'],.93)
+            self.assertTrue(detail['confirmed'])
+            frame.paste('black',(x-80,538,x+181,621))
+            self.assertFalse(_vip_prompt_evidence(frame,holiday=True)['confirmed'])
+
+    def test_holiday_clearance_excludes_fixed_post_but_rejects_train_on_either_side(self):
+        from tds_auto.maps import holiday_landing_clear
+        for stage,expected in (('post_clear',True),('post_train_right',False),('post_train_left',False)):
+            with Image.open(ROOT/f'tests/fixtures/holiday_rail_{stage}_dec5_roi.png') as source:
+                frame=source.copy()
+            self.assertEqual(holiday_landing_clear(frame),expected,stage)
+            if expected:
+                for box in ((835,435,875,490),(1090,435,1130,490)):
+                    changed=frame.copy();changed.paste('black',box)
+                    self.assertFalse(holiday_landing_clear(changed),box)
+
+    def test_holiday_entry_rejects_distance_that_left_the_native_avatar_on_track(self):
+        from tds_auto.maps import holiday_rail_entry,holiday_platform
+        for name,expected in (('too_far_post',False),('verified_landing',True)):
+            with Image.open(ROOT/f'tests/fixtures/holiday_entry_{name}_dec5_roi.png') as frame:
+                self.assertTrue(holiday_platform(frame))
+                self.assertEqual(holiday_rail_entry(frame),expected,name)
+
+    def test_entry_spacing_rejects_early_poses_without_a_verified_landing(self):
         from tds_auto.maps import holiday_rail_entry,holiday_platform
         for name,expected in (('holiday_entry_before_spacing_dec5_roi.png',False),
-                              ('holiday_entry_spacing_variance_dec5_roi.png',True),
+                              ('holiday_entry_spacing_variance_dec5_roi.png',False),
                               ('holiday_entry_replay_spawn_dec5_roi.png',False),
-                              ('holiday_entry_replay_step_dec5_roi.png',True),
+                              ('holiday_entry_replay_step_dec5_roi.png',False),
                               ('holiday_entry_post_before_dec5_roi.png',False),
-                              ('holiday_entry_post_at_rail_dec5_roi.png',True)):
+                              ('holiday_entry_post_at_rail_dec5_roi.png',False),
+                              ('holiday_entry_buried_at_rail_dec5_roi.png',False)):
             with Image.open(ROOT/'tests/fixtures'/name) as frame:
                 self.assertTrue(holiday_platform(frame))
                 self.assertEqual(holiday_rail_entry(frame),expected,name)
@@ -25,7 +95,7 @@ class MapTests(unittest.TestCase):
         from tds_auto.maps import holiday_rail_entry
         with Image.open(ROOT/'tests/fixtures/holiday_entry_buried_spawn_dec5_roi.png') as spawn:
             self.assertFalse(holiday_rail_entry(spawn))
-        with Image.open(ROOT/'tests/fixtures/holiday_entry_buried_at_rail_dec5_roi.png') as source:
+        with Image.open(ROOT/'tests/fixtures/holiday_entry_buried_verified_landing_dec5_roi.png') as source:
             frame=source.copy()
         self.assertTrue(holiday_rail_entry(frame))
         frame.paste('black',(1020,285,1115,315))
@@ -215,7 +285,7 @@ class MapTests(unittest.TestCase):
             self.assertTrue(holiday_crossing(fixed_track))
         with Image.open(ROOT/'tests/fixtures/holiday_rail_train_left_dec5_roi.png') as train_left:
             self.assertFalse(holiday_crossing(train_left))
-        for box in ((835,680,875,735),(1045,680,1085,735),(835,435,875,520),(1020,435,1070,520),(0,240,900,315)):
+        for box in ((835,680,875,735),(1045,680,1085,735),(835,435,875,490),(1090,435,1130,490),(0,240,900,315)):
             changed=clear.copy();changed.paste('black',box)
             self.assertFalse(holiday_crossing(changed),box)
         with Image.open(ROOT/'tests/fixtures/holiday_landing_dec5_roi.png') as landing:

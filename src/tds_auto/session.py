@@ -1334,19 +1334,29 @@ class Session:
         deadline=self.now()+20
         stable=0
         blocked_seen=False
+        trace=[]
+        started=self.now()
         while self.now()<deadline:
             frame=verified_frame()
             entry=holiday_rail_entry(frame)
             clear=holiday_landing_clear(frame) if entry else False
             blocked_seen=blocked_seen or (entry and not clear)
             stable=stable+1 if entry and clear and blocked_seen else 0
+            # Record only the existing guarded observations, without another
+            # capture/OCR read or changing clearance and recovery decisions.
+            if len(trace)<80:
+                trace.append({'seconds':round(self.now()-started,3),'entry':entry,
+                              'clear':clear,'blocked_seen':blocked_seen,'stable':stable})
             if stable>=2:
                 break
             self.driver.wait(.25)
         else:
+            write_json(self.output/'holiday_rail_wait.json',{'trace':trace})
+            self.status('holiday_rail_wait_unconfirmed',rail_trace=trace)
             raise StopRun('Static entry and a blocked-to-clear rail sequence did not stabilize; no crossing sent.')
+        write_json(self.output/'holiday_rail_wait.json',{'trace':trace})
         self.save_frame(frame,'holiday_clear_before_crossing.png')
-        self.status('holiday_train_crossing')
+        self.status('holiday_train_crossing',rail_trace=trace)
         self.driver.check()
         try:
             self.driver.platform.emit('key_down','W')
@@ -1386,6 +1396,7 @@ class Session:
     def approach_vip(self):
         steps=stable=observations=0
         stationary_until=None
+        prompt_settle_reads=0
         self._holiday_vip_view=False
         self._holiday_vip_steps=0
         evidence={'confirmed':False,'keycap_score':None,'literal_caption':False}
@@ -1414,6 +1425,13 @@ class Session:
                             raise StopRun('Both snow margins are required before approaching the holiday VIP machine.')
                         self.driver.wait(.2)
                         continue
+                    if (evidence['keycap_score'] is not None and evidence['keycap_score']>=.93
+                            and prompt_settle_reads<3):
+                        # A real keycap can appear before its literal caption.
+                        # Give it three existing-budget reads without moving.
+                        prompt_settle_reads+=1
+                        self.driver.wait(.2)
+                        continue
                     if steps==5 and not self._holiday_vip_view:
                         # Face the machine before its thin pad border enters
                         # the foot margins. Never correct a lost-floor latch.
@@ -1426,6 +1444,11 @@ class Session:
                 self.driver.key('D',.15)
                 steps+=1
                 self._holiday_vip_steps=steps
+                if steps==5 and getattr(self,'holiday_voting',False):
+                    # Two native runs lost support only in the first frames
+                    # after this step; settle before checking the same margins.
+                    self.driver.wait(.8)
+                    continue
             self.driver.wait(.2)
         self.status('vip_prompt_unconfirmed',physical_board=self.board_index,target_recognized=None,
                     badge_read=False,badge_count=None,keycap_score=evidence['keycap_score'],
@@ -1780,7 +1803,9 @@ class Session:
                 # Reach the snow corridor in front of the machine's circular
                 # pad before lateral alignment toward either outer board.
                 self.driver.key('W',.10)
-            elif abs(error)>80:
+            elif abs(error)>80 and not (target.index==1 and target.title=='Dead Ahead' and -100<=error<-80):
+                # Near the left Dead Ahead board, another left sidestep
+                # can enter the pad rim while the prompt is still absent.
                 if not voting_floor(frame,for_strafe=True,holiday=True):
                     raise StopRun('Both snow margins are required for holiday board alignment.')
                 self.driver.key('A' if error<0 else 'D',min(.20,max(.06,abs(error)/950)))
