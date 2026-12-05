@@ -434,6 +434,20 @@ class RecoveryTests(unittest.TestCase):
                 self.assertEqual(actions,['close','launch'])
                 self.assertEqual(self.platform.events,[])
 
+    def test_default_recovery_reuses_templates_but_captures_each_sample(self):
+        from types import SimpleNamespace
+        recovery=self.module();stages=[]
+        frames=[object(),object(),object()]
+        with patch.object(recovery,'Observer') as factory,              patch.object(recovery,'capture',side_effect=frames) as capture:
+            classify=factory.return_value.observe
+            classify.side_effect=[SimpleNamespace(state=x) for x in ('loading','lobby','lobby')]
+            recovery.restart_client(SessionControl(self.path),self.platform,lambda **row:stages.append(row['stage']),
+                locate=lambda:self.platform.window,close=lambda w:None,exists=lambda w:False,launch=lambda:None)
+        factory.assert_called_once_with()
+        self.assertEqual(capture.call_count,3)
+        self.assertEqual([call.args[0] for call in classify.call_args_list],frames)
+        self.assertEqual(stages[-1],'lobby_ready')
+
     def test_f2_during_cooldown_prevents_close_and_launch(self):
         recovery=self.module();control=SessionControl(self.path);actions=[]
         self.platform.on_sleep=lambda platform:(self.path/'stop').touch()

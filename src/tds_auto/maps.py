@@ -69,28 +69,49 @@ def _holiday_vip_border(frame,margins):
         return False
     pixels,snow=margins[0 if left_border else 1]
     red,green,blue=(pixels[:,:,i] for i in range(3))
-    border=(red>180)&(green<100)&(blue<110)&(red>2*green)&(red>2*blue)
+    core=(red>180)&(green<100)&(blue<110)&(red>2*green)&(red>2*blue)
+    border=core
+    if not left_border:
+        # The holiday pad's right rim has a narrow highlighted bevel. Count
+        # it only next to a saturated rim on the same row; all shape and
+        # independent striped-pad checks below still apply.
+        bevel=(red>=245)&(green>=100)&(green<=150)&(blue>=green)&(blue-green<=10)&(red-blue>=95)
+        nearby=cv2.dilate(border.astype(np.uint8),np.ones((1,17),np.uint8)).astype(bool)
+        border=core|(bevel&nearby)
     # The right context starts 25 pixels inside the physical foot margin and
     # can contain the avatar's hand. The left crop is already the exact contact.
     support=(snow|border) if left_border else (snow|border)[:,25:]
     contact=(snow|border) if left_border else (snow|border)[:,25:65]
     width=40 if left_border else 100
-    if pixels.shape[1]!=width or not (snow.mean()>=.40 and .10<=border.mean()<=.60
+    # Native return contact: 38.9% snow, 61.1% saturated curved rim.
+    # Keep this measured envelope local to the left rim and retain both pad anchors.
+    if pixels.shape[1]!=width or not (snow.mean()>=(.38 if left_border else .40) and .10<=border.mean()<=(.62 if left_border else .60)
             and support.mean()>=.95 and contact.mean()>=.95):
         return False
     widths=border.sum(axis=1)
     rows=widths>5
     centers=(border*np.arange(width)).sum(axis=1)/np.maximum(widths,1)
-    if rows.mean()<.90 or np.percentile(widths,95)>(30 if left_border else 50) or np.ptp(centers[rows])<2:
+    # Apply the measured width/continuous-row limit to the saturated
+    # stripe itself. The measured adjacent bevel may add at most 8 px.
+    core_widths=core.sum(axis=1)
+    if ((core_widths>5).mean()<.90 or np.percentile(core_widths,95)>(36 if left_border else 51)
+            or np.percentile(widths,95)>(36 if left_border else 58)
+            or np.ptp(centers[rows])<2):
         return False
     # The observed pad has light stripes which vary predominantly in red.
     # A red prop/train or plain snow alone cannot establish this surface.
-    for box in ((1340,835,1400,875),(1460,835,1520,875)):
+    def striped(box):
         sample=np.asarray(frame.crop(box).convert('RGB')).astype(np.int16)
-        contrast=np.percentile(sample,95,axis=(0,1))-np.percentile(sample,5,axis=(0,1))
-        if (sample.min(axis=2)>140).mean()<.95 or not (contrast[0]>=14 and contrast[1]<=10 and contrast[2]<=10):
+        if (sample.min(axis=2)>140).mean()<.95:
             return False
-    return True
+        contrast=np.percentile(sample,95,axis=(0,1))-np.percentile(sample,5,axis=(0,1))
+        return contrast[0]>=14 and contrast[1]<=10 and contrast[2]<=10
+    if all(striped(box) for box in ((1340,835,1400,875),(1460,835,1520,875))):
+        return True
+    # The measured right-side approach perspective shifts the pad stripes
+    # above the original pair. Accept the alternate pair together, never
+    # mix patches from the two poses or relax their color thresholds.
+    return not left_border and all(striped(box) for box in ((1370,765,1430,805),(1510,785,1570,825)))
 
 
 def title_matches(text,name='Dead Ahead'):
@@ -204,15 +225,40 @@ def holiday_rail_entry(frame):
     if not holiday_platform(frame):
         return False
     boxes=_holiday_header_boxes(frame)
-    if len(boxes)!=4:
+    if len(boxes) not in (3,4):
         return False
-    # Contour edges depend on the current map lettering. Use the physical
-    # panel centers/spacing at the observed wood staging distance instead.
-    centers=[(box[0]+box[2])/2 for box in boxes]
-    gaps=sorted(right-left for left,right in zip(centers,centers[1:]))
-    return (1000<=sum(centers)/4<=1025
-            and 125<=gaps[1]<=150 and gaps[0]>=100 and gaps[-1]<=180
-            and all(297<=(box[1]+box[3])/2<=307 and 308<=box[3]<=315 for box in boxes))
+    # Keep the same four-panel spacing and wooden staging bounds.
+    def spacing(row):
+        centers=[(box[0]+box[2])/2 for box in row]
+        gaps=sorted(right-left for left,right in zip(centers,centers[1:]))
+        return (1000<=sum(centers)/4<=1025
+                and 123.5<=gaps[1]<=150 and gaps[0]>=100 and gaps[-1]<=180)
+    def height(box):
+        return 297<=(box[1]+box[3])/2<=307 and 308<=box[3]<=315
+    def same_span(a,b):
+        return abs(a[0]-b[0])<=3 and abs(a[2]-b[2])<=3 and a[3]==b[3]
+    if len(boxes)==3:
+        lower=_holiday_header_boxes(frame,camera=True)
+        if len(lower)!=4 or not spacing(lower) or not all(height(b) for b in (*boxes,*lower)):
+            return False
+        # A vertical post can merge one interior title into the full-band
+        # contour. Require four actual lower contours and all three original
+        # spans, in order, with exactly one interior title restored.
+        return any(all(same_span(a,b) for a,b in zip(boxes,lower[:i]+lower[i+1:]))
+                   for i in (1,2))
+    if not spacing(boxes):
+        return False
+    bad=[box for box in boxes if not height(box)]
+    if not bad:
+        return True
+    # One measured pole joined a caption above the title. Match all four
+    # original spans to the existing lower band; no missing board qualifies.
+    if len(bad)!=1 or not 275<=bad[0][1]<285:
+        return False
+    lower=_holiday_header_boxes(frame,camera=True)
+    return (len(lower)==4 and spacing(lower) and all(height(box) for box in lower)
+            and all(abs(a[0]-b[0])<=3 and abs(a[2]-b[2])<=3 and a[3]==b[3]
+                    for a,b in zip(boxes,lower)))
 
 
 def holiday_crossing(frame):
@@ -471,7 +517,12 @@ def _vip_prompt_evidence(frame,*,holiday=False):
     if any(''.join(ocr.read(sample).casefold().split())=='overridemap' for sample in (label,ink(label))):
         return {'confirmed':True,'keycap_score':score,'literal_caption':True}
     if holiday:
-        return {'confirmed':False,'keycap_score':score,'literal_caption':False}
+        # The late holiday animation puts the baseline just below the
+        # short crop; the two observed frames still require literal text.
+        label=frame.crop((x-70,y+62,x+155,y+112))
+        exact=any(''.join(ocr.read(sample).casefold().split())=='overridemap'
+                  for sample in (label,ink(label)))
+        return {'confirmed':exact,'keycap_score':score,'literal_caption':exact}
     # On the late-step layout, nearby prompt text distorts whole-line OCR.
     # Keep both words literal and anchored to the detected E keycap.
     override=frame.crop((x-65,y+55,x+45,y+90))

@@ -1,5 +1,11 @@
 # Verification
 
+## December 5 20:33 ICT - independent holiday maintenance regression
+
+- `test_projected_holiday_row_cannot_authorize_spawn_sidestep`: before fix, the fake controller emitted A on projected three-panel geometry; after excluding projected rows and clearing stationary proof after camera movement, it passes. Camera subset 16/16 passed.
+- Native Luna `app_20261205_180949_226333/attempt_002/latest.png` reproduced the left VIP return false refusal. 38.9% ordinary support, 61.1% rim, 36px p95 rim width, both pad patches and 100% combined/other support. `holiday_vip_left_return_dec5_roi.png` retains only the four required pixel crops. New regression failed before and passed after the narrow left-rim limit change; removed anchors/contacts and solid red are rejected.
+- Fresh complete affected suites: maps 64/64, session 150/150, navigation 30/30, observer 44/44, recovery 77/77; 365 total, exit 0. `git diff --check` exit 0 (existing line-ending warnings). No new runtime OCR/template. No current candidate native victory or automatic replay claim; exact revision hosted CI and installation remain pending.
+
 ## December 5 16:47 ICT - final voting fixes and frozen 1x acceptance
 
 - `v1_holiday_fresh_pose_acceptance_20261205_162334`: unchanged-client equipment proof reused; fresh native character spawn. Production four-panel camera 29.1s, guarded crossing 37.4s, stable landing 41.1s, exact selector/Dead Ahead and nine-step guarded VIP exit 69.4s. The approach stopped on a vertically split clipped outer caption. A saved-frame regression failed before the bounded same-panel merge and passed after (1 / 0.144s).

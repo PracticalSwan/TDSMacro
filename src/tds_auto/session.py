@@ -1180,6 +1180,7 @@ class Session:
         self.status('voting_camera')
         stable=0
         coarse=alignment=0
+        phase_alignment=0
         trace=[]
         entry_row=None
         camera_points=None
@@ -1222,8 +1223,9 @@ class Session:
             if row is None:
                 entry_row=None
             center=1010 if self._holiday_entry_lateral else 986
-            centered=(center-3<=row[0]<=center+3 and 301<=row[1]<=307) if row and holiday else bool(row and 975<=row[0]<=1005 and 285<=row[1]<=330)
-            if centered and holiday and not self._holiday_entry_lateral:
+            bounds=(1000,1025) if self._holiday_entry_lateral else (983,989)
+            centered=(bounds[0]<=row[0]<=bounds[1] and 301<=row[1]<=307) if row and holiday else bool(row and 975<=row[0]<=1005 and 285<=row[1]<=330)
+            if centered and holiday and not projected and not self._holiday_entry_lateral:
                 if not holiday_platform(frame):
                     raise StopRun('Both wooden margins are required before the measured holiday sidestep.')
                 if entry_row is None or any(abs(a-b)>3 for a,b in zip(row,entry_row)):
@@ -1235,13 +1237,20 @@ class Session:
                 self.driver.key('A',.15)
                 self._holiday_entry_lateral=True
                 stable=0
+                phase_alignment=0
+                entry_row=None
                 camera_points=None
                 camera_move=(0,0)
                 search_direction=0
                 self.driver.wait(.2)
                 continue
             if centered and not projected:
-                stable+=1
+                # Reuse the staging pose's frontal window rather than chase
+                # a fractional centroid behind a post. Require two stationary
+                # real rows; the full entry/terrain gate still precedes W.
+                stable=(1 if holiday and (entry_row is None or any(abs(a-b)>3 for a,b in zip(row,entry_row)))
+                        else stable+1)
+                entry_row=row
                 if stable>=2:
                     self.save_frame(frame,'voting_aligned.png')
                     self.status('voting_camera_verified',coarse_turns=coarse,alignment_turns=alignment,row_center=row)
@@ -1249,14 +1258,25 @@ class Session:
                 self.driver.wait(.2)
                 continue
             stable=0
+            entry_row=None  # Movement or projected geometry invalidates stationary proof.
             if row:
-                if alignment>=12:
+                if phase_alignment>=12:
                     break
                 alignment+=1
+                phase_alignment+=1
                 # Live 40px drag moved the row 36.75px; correct half the error.
                 limit=60 if holiday else 120
                 dx=max(-limit,min(limit,round((row[0]-(center if holiday else 990))*.5)))
                 dy=max(-45,min(45,round((row[1]-(304 if holiday else 307))*.5)))
+                if holiday and not projected and 301<=row[1]<=307:
+                    # A real row just outside the current pose window needs a
+                    # small approach to its nearest valid edge, not a sweep
+                    # toward center behind the holiday post.
+                    edge=min(bounds[1]-1,max(bounds[0]+1,row[0]))
+                    if 0<abs(row[0]-edge)<=12:
+                        delta=row[0]-edge
+                        dx=(1 if delta>0 else -1)*max(1,min(4,round(abs(delta)*.5)))
+                        dy=0
                 self.driver.orbit(dx,dy)
                 camera_move=(dx,dy)
                 if dx:
@@ -1269,7 +1289,11 @@ class Session:
                 # search exposes it; three panels never authorize any walking.
                 # Continue the measured correction when a fixed post briefly
                 # hides a panel. Always searching right caused a camera loop.
-                dx=20*search_direction if holiday and search_direction else (20 if diagnostics.get('partial_row') else 120)
+                if holiday:
+                    direction=search_direction or (-1 if self._holiday_entry_lateral else 1)
+                    dx=20*direction
+                else:
+                    dx=20 if diagnostics.get('partial_row') else 120
                 self.driver.orbit(dx,0)
                 camera_move=(dx,0)
             self.driver.wait(.2)

@@ -9,6 +9,39 @@ except ImportError:
     read_boards=None
 
 class MapTests(unittest.TestCase):
+    def test_entry_spacing_variation_accepts_the_measured_step_but_not_spawn(self):
+        from tds_auto.maps import holiday_rail_entry,holiday_platform
+        for name,expected in (('holiday_entry_before_spacing_dec5_roi.png',False),
+                              ('holiday_entry_spacing_variance_dec5_roi.png',True),
+                              ('holiday_entry_replay_spawn_dec5_roi.png',False),
+                              ('holiday_entry_replay_step_dec5_roi.png',True),
+                              ('holiday_entry_post_before_dec5_roi.png',False),
+                              ('holiday_entry_post_at_rail_dec5_roi.png',True)):
+            with Image.open(ROOT/'tests/fixtures'/name) as frame:
+                self.assertTrue(holiday_platform(frame))
+                self.assertEqual(holiday_rail_entry(frame),expected,name)
+
+    def test_holiday_rail_uses_real_lower_panel_not_a_projected_missing_board(self):
+        from tds_auto.maps import holiday_rail_entry
+        with Image.open(ROOT/'tests/fixtures/holiday_entry_buried_spawn_dec5_roi.png') as spawn:
+            self.assertFalse(holiday_rail_entry(spawn))
+        with Image.open(ROOT/'tests/fixtures/holiday_entry_buried_at_rail_dec5_roi.png') as source:
+            frame=source.copy()
+        self.assertTrue(holiday_rail_entry(frame))
+        frame.paste('black',(1020,285,1115,315))
+        self.assertFalse(holiday_rail_entry(frame))
+
+    def test_holiday_vip_wider_caption_reads_exactly_on_two_native_frames(self):
+        from tds_auto.maps import _vip_prompt_evidence
+        for n in (12,13):
+            with Image.open(ROOT/'tests/fixtures'/f'holiday_vip_wider_exact_caption_{n}_dec5_roi.png') as source:
+                frame=source.copy()
+            self.assertTrue(_vip_prompt_evidence(frame,holiday=True)['confirmed'])
+            frame.paste('black',(1030,580,1290,630))
+            proof=_vip_prompt_evidence(frame,holiday=True)
+            self.assertFalse(proof['confirmed'])
+            self.assertGreaterEqual(proof['keycap_score'],.93)
+
     def test_native_post_vote_full_title_survives_resized_glyph_antialiasing(self):
         from tds_auto.maps import visible_target
         with Image.open(ROOT/'tests/fixtures/holiday_post_vote_title_dec5_roi.png') as frame:
@@ -72,6 +105,59 @@ class MapTests(unittest.TestCase):
         with Image.open(ROOT/'tests/fixtures/holiday_near_clipped_panel_dec5_roi.png') as frame:
             self.assertEqual(len(_holiday_header_boxes(frame)),4)
             self.assertEqual(read_boards(frame,holiday=True),())
+
+    def test_holiday_vip_left_return_curved_rim_requires_independent_pad_proof(self):
+        from tds_auto.maps import voting_floor
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_left_return_dec5_roi.png') as source:
+            frame=source.copy()
+        def verified(image):
+            return voting_floor(image,for_strafe=True,holiday=True,vip=True)
+        self.assertFalse(voting_floor(frame,for_strafe=True,holiday=True))
+        self.assertTrue(verified(frame))
+        for box in ((1045,680,1085,735),(1340,835,1400,875),(1460,835,1520,875),(835,680,875,735)):
+            changed=frame.copy()
+            changed.paste('black',box)
+            self.assertFalse(verified(changed),box)
+        changed=frame.copy()
+        changed.paste((253,0,0),(835,680,875,735))
+        self.assertFalse(verified(changed))
+
+    def test_holiday_vip_right_rim_accepts_shifted_pad_only_with_both_anchors(self):
+        from tds_auto.maps import voting_floor
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_shifted_pad_dec5_roi.png') as source:
+            frame=source.copy()
+        self.assertFalse(voting_floor(frame,for_strafe=True,holiday=True))
+        self.assertTrue(voting_floor(frame,for_strafe=True,holiday=True,vip=True))
+        for box in ((835,680,875,735),(1370,765,1430,805),(1510,785,1570,825)):
+            altered=frame.copy()
+            altered.paste('black',box)
+            self.assertFalse(voting_floor(altered,for_strafe=True,holiday=True,vip=True))
+
+    def test_holiday_vip_one_pixel_core_variation_does_not_accept_a_wide_prop(self):
+        from tds_auto.maps import voting_floor
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_bevel_width_dec5_roi.png') as source:
+            frame=source.copy()
+        self.assertFalse(voting_floor(frame,for_strafe=True,holiday=True))
+        self.assertTrue(voting_floor(frame,for_strafe=True,holiday=True,vip=True))
+        frame.paste((253,0,0),(1020,680,1072,735))
+        self.assertFalse(voting_floor(frame,for_strafe=True,holiday=True,vip=True))
+
+    def test_holiday_vip_highlighted_rim_needs_saturated_core_and_pad_anchors(self):
+        from tds_auto.maps import voting_floor
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_highlighted_rim_dec5_roi.png') as source:
+            frame=source.copy()
+        self.assertFalse(voting_floor(frame,for_strafe=True,holiday=True))
+        self.assertTrue(voting_floor(frame,for_strafe=True,holiday=True,vip=True))
+        for box in ((835,680,875,735),(1340,835,1400,875),(1460,835,1520,875)):
+            changed=frame.copy()
+            changed.paste('black',box)
+            self.assertFalse(voting_floor(changed,for_strafe=True,holiday=True,vip=True))
+        # A highlighted red prop with no adjacent saturated rim is not support.
+        cut=frame.crop((1020,680,1120,735))
+        cut.putdata([(255,120,124) if r>180 and g<100 and b<110 and r>2*g and r>2*b
+                     else (r,g,b) for r,g,b in cut.get_flattened_data()])
+        frame.paste(cut,(1020,680))
+        self.assertFalse(voting_floor(frame,for_strafe=True,holiday=True,vip=True))
 
     def test_holiday_vip_border_requires_both_contacts_and_two_striped_pad_patches(self):
         from tds_auto.maps import voting_floor

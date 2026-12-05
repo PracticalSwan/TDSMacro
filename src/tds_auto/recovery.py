@@ -176,8 +176,8 @@ def launch_client():
     os.startfile(ROBLOX_URI)
 
 
-def lobby_state(window):
-    return Observer().observe(capture(window)).state
+def lobby_state(window, *, observer=None):
+    return (Observer() if observer is None else observer).observe(capture(window)).state
 
 
 def close_prompt(frame):
@@ -308,7 +308,16 @@ def await_disconnect_transition(window,control,platform,*,locate,exists,deadline
 
 
 def restart_client(control,platform,report,*,locate=locate_client,close=close_client,
-                   exists=client_running,launch=launch_client,observe=lobby_state,confirm=confirm_close,timeout=180,expected=None):
+                   exists=client_running,launch=launch_client,observe=None,confirm=confirm_close,timeout=180,expected=None):
+    if observe is None:
+        observer=None
+        def observe(window):
+            # One template set per recovery; every check still captures and
+            # classifies a fresh frame under the same positive state guards.
+            nonlocal observer
+            if observer is None:
+                observer=Observer()
+            return lobby_state(window,observer=observer)
     report(stage='cooldown')
     wait(control,platform,5)
     window=optional_window(locate)

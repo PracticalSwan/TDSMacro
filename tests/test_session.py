@@ -1711,6 +1711,105 @@ class SessionTests(unittest.TestCase):
         frame.assert_not_called()
         self.assertEqual(self.platform.events,[])
 
+    def test_projected_holiday_row_cannot_authorize_spawn_sidestep(self):
+        frame=Image.new('RGB',(1920,991));frame.info['state']='map_vote'
+        changed=frame.copy();changed.info['state']='unknown'
+        self.session.holiday_voting=True
+        rows=iter((994,988,988))
+        def row(frame,*,holiday=False,diagnostics=None):
+            x=next(rows)
+            offsets=(-180,-60,60,180) if x==994 else (-180,-60,60)
+            diagnostics['panels']=tuple((x+offset-45,292,x+offset+45,315)
+                                        for offset in offsets)
+            diagnostics['partial_row']=x!=994
+            return (x,303.5) if x==994 else None
+        with patch.object(self.session,'capture',side_effect=(frame,frame,frame,changed)), \
+             patch('tds_auto.session.spawn_board_row',side_effect=row), \
+             patch('tds_auto.session.holiday_platform',return_value=True):
+            with self.assertRaisesRegex(StopRun,'Map-vote state changed'):
+                self.session.face_boards()
+        self.assertNotIn(('key_down','A'),self.platform.events)
+        self.assertFalse(self.session._holiday_entry_lateral)
+
+    def test_holiday_camera_reserves_an_alignment_budget_after_the_sidestep(self):
+        import json
+        self.state='map_vote';self.session.holiday_voting=True
+        centers=iter((1400,1340,1280,1220,1160,1100,1040,1010,995,989,989,
+                      904,950,980,996,1001,1001))
+        def row(frame,*,holiday=False,diagnostics=None):
+            x=next(centers)
+            diagnostics['panels']=tuple((int(x+offset-45),292,int(x+offset+45),315)
+                                        for offset in (-180,-60,60,180))
+            return x,303.5
+        with patch('tds_auto.session.spawn_board_row',side_effect=row), \
+             patch('tds_auto.session.holiday_platform',return_value=True):
+            self.session.face_boards()
+        self.assertEqual(self.platform.events.count(('key_down','A')),1)
+        status=json.loads((self.path/'status.json').read_text())
+        self.assertEqual(status['phase'],'voting_camera_verified')
+        self.assertEqual(status['alignment_turns'],13)
+
+    def test_holiday_final_camera_requires_stationary_four_rows_inside_entry_window(self):
+        with Image.open(ROOT/'tests/fixtures/holiday_spawn_dec5_roi.png') as source:
+            before=source.copy()
+        frames=[before,before]
+        for shift in (24,39,39):
+            frame=before.copy();frame.paste('black',(0,240,1920,315))
+            frame.paste(before.crop((0,240,1920-shift,315)),(shift,240));frames.append(frame)
+        for frame in frames:frame.info['state']='map_vote'
+        with patch.object(self.session,'capture',side_effect=frames) as capture:
+            self.session.face_boards()
+        self.assertEqual(capture.call_count,5)
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_holiday_camera_near_spawn_edge_avoids_the_observed_post_nudge(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        centers=iter((979.625,982.0,984.0,984.0,1010.0,1010.0))
+        def row(frame,*,holiday=False,diagnostics=None):
+            x=next(centers)
+            diagnostics['panels']=tuple((int(x+offset-45),292,int(x+offset+45),315)
+                                        for offset in (-180,-60,60,180))
+            return x,303.875
+        with patch('tds_auto.session.spawn_board_row',side_effect=row),              patch('tds_auto.session.holiday_platform',return_value=True),              patch.object(self.session.driver,'orbit') as orbit:
+            self.session.face_boards()
+        self.assertEqual([args[0][0] for args in orbit.call_args_list],[-2,-1])
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_holiday_camera_near_edge_corrects_toward_safe_window_not_center(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        centers=iter((988.625,988.625,1029.625,1026.0,1024.0,1024.0))
+        def row(frame,*,holiday=False,diagnostics=None):
+            x=next(centers)
+            diagnostics['panels']=tuple((int(x+offset-45),292,int(x+offset+45),315)
+                                        for offset in (-180,-60,60,180))
+            return x,303.375
+        with patch('tds_auto.session.spawn_board_row',side_effect=row),              patch('tds_auto.session.holiday_platform',return_value=True),              patch.object(self.session.driver,'orbit') as orbit:
+            self.session.face_boards()
+        self.assertEqual([args[0][0] for args in orbit.call_args_list],[3,1])
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_post_sidestep_hidden_middle_panel_never_triggers_a_coarse_sweep(self):
+        from unittest.mock import Mock
+        frame=Image.new('RGB',(1920,991));frame.info['state']='map_vote'
+        changed=frame.copy();changed.info['state']='unknown'
+        self.session.capture=Mock(side_effect=(frame,frame,frame,changed))
+        self.session.holiday_voting=True;calls=0
+        def row(frame,*,holiday=False,diagnostics=None):
+            nonlocal calls
+            calls+=1
+            diagnostics['panels']=((760,292,850,315),(880,292,970,315),(1000,292,1090,315),(1120,292,1210,315))
+            if calls==3:
+                diagnostics['panels']=(diagnostics['panels'][0],*diagnostics['panels'][2:])
+                diagnostics['partial_row']=False
+                return None
+            return 986,303.5
+        with patch('tds_auto.session.spawn_board_row',side_effect=row), \
+             patch('tds_auto.session.holiday_platform',return_value=True):
+            with self.assertRaisesRegex(StopRun,'Map-vote state changed'):
+                self.session.face_boards()
+        self.assertEqual(sum(e[1] for e in self.platform.events if e[0]=='relative'),-20)
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
     def test_post_occlusion_keeps_the_measured_camera_correction_direction(self):
         with Image.open(ROOT/'tests/fixtures/holiday_spawn_dec5_roi.png') as source:
             frame=source.copy()
