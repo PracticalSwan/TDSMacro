@@ -31,7 +31,8 @@ TRANSITIONS = {
     "return_victory": ("victory", "lobby", (835, 768)),
     "play_again": ("victory", "match_ready", (1095,768)),
     "restart_match": ("defeat", "match_ready", (1095,768)),
-    "open_inventory": ("lobby", "inventory_list", (180,398)),
+    # Center of the existing verified Items caption, not the button's upper rim.
+    "open_inventory": ("lobby", "inventory_list", (166,435)),
     "close_inventory": ("inventory_scout", "lobby", (1130,80)),
 }
 MENU_ROUTE = ("open_play", "survival", "easy", "solo")

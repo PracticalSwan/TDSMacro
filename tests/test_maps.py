@@ -417,6 +417,22 @@ class MapTests(unittest.TestCase):
                     damaged=frame.copy();damaged.paste('black',box)
                     self.assertFalse(voting_floor(damaged,**options))
 
+    def test_vip_return_narrow_rim_reuses_both_higher_pad_anchors(self):
+        from tds_auto.maps import voting_floor
+        options=dict(holiday=True,vip=True,for_strafe=True)
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_return_higher_stripes_dec7_roi.png') as source:
+            frame=source.copy()
+        self.assertFalse(voting_floor(frame,**options))
+        self.assertTrue(voting_floor(frame,vip_return=True,**options))
+        for box in ((1280,640,1340,680),(1520,680,1580,720),
+                    (835,680,875,735),(1045,680,1085,735)):
+            damaged=frame.copy()
+            damaged.paste('black',box)
+            self.assertFalse(voting_floor(damaged,vip_return=True,**options),box)
+        wide=frame.copy()
+        wide.paste((253,0,0),(1020,680,1080,735))
+        self.assertFalse(voting_floor(wide,vip_return=True,**options))
+
     def test_vip_return_bright_bevel_requires_this_return_and_two_pad_stripes(self):
         from tds_auto.maps import voting_floor
         options=dict(holiday=True,vip=True,for_strafe=True)

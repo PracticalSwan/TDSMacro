@@ -143,9 +143,11 @@ def _holiday_vip_border(frame,margins,*,vip_return=False):
         return False
     if all(striped(box) for box in ((1370,765,1430,805),(1510,785,1570,825))):
         return True
-    # The measured 49px approach rim can have its lower stripe pair
-    # occluded by gifts. It must still show both original higher anchors.
-    return (not vip_return and 48<=core_width<=50 and .40<=border.mean()<=.45
+    # The measured narrow rim retains both higher anchors even when the
+    # lower stripe pair is obscured. Return exposes less of the same rim.
+    rim_fraction=border.mean()
+    return (48<=core_width<=50
+            and (.34<=rim_fraction<=.37 if vip_return else .40<=rim_fraction<=.45)
             and all(striped(box) for box in higher_pair))
 
 

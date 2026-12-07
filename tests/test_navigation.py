@@ -186,6 +186,15 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(result,'login_rewards')
         self.assertEqual(self.platform.events.count(('left_down',)),1)
 
+    def test_open_inventory_clicks_inside_verified_items_caption(self):
+        # A native Dec 7 failed lobby transition left Items visible at y420-451;
+        # its previous top-edge target (180,398) was outside this stable anchor.
+        nav=self.nav(['lobby','lobby','inventory_scout','inventory_scout'])
+        with patch.object(nav.driver,'click',wraps=nav.driver.click) as click:
+            self.assertEqual(nav.step('open_inventory'),'inventory_scout')
+        click.assert_called_once_with(166,435)
+        self.assertEqual(self.platform.events.count(('left_down',)),1)
+
     def test_inventory_can_remember_the_selected_scout_details(self):
         self.assertEqual(self.nav(['lobby','lobby','inventory_scout','inventory_scout']).step('open_inventory'),'inventory_scout')
         self.assertEqual(self.platform.events.count(('left_down',)),1)

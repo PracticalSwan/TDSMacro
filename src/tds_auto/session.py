@@ -1510,11 +1510,19 @@ class Session:
         self.driver.wait(.35)
         previous=None
         motion_seen=False
+        evidence={'samples':0,'floor_rejected':0,'panels_rejected':0,
+                  'motion_rejected':0,'last':None}
         deadline=self.now()+5
         while self.now()<deadline:
             frame=verified_frame()
             panels=_holiday_header_boxes(frame)
-            if not voting_floor(frame,holiday=True) or len(panels)!=4:
+            floor=bool(voting_floor(frame,holiday=True))
+            # Reuse the existing observations; do not capture or recognize again.
+            evidence['samples']+=1
+            evidence['floor_rejected']+=int(not floor)
+            evidence['panels_rejected']+=int(len(panels)!=4)
+            evidence['last']={'floor':floor,'panels':len(panels),'motion':False}
+            if not floor or len(panels)!=4:
                 # A passing carriage can briefly occlude the stationary landing.
                 # Wait without movement; complete floor/panel proof is mandatory.
                 previous=None
@@ -1524,6 +1532,8 @@ class Session:
                 # Jump/camera settling can move the first complete view. Input
                 # stays stopped until two later complete views agree, or timeout.
                 motion_seen=True
+                evidence['motion_rejected']+=1
+                evidence['last']['motion']=True
                 previous=panels
                 self.driver.wait(1)
                 continue
@@ -1533,6 +1543,11 @@ class Session:
                 return
             previous=panels
             self.driver.wait(1)
+        # Prior successful landing PNGs may still exist after a replay.
+        # Preserve the actual final unconfirmed observation separately.
+        if evidence['last'] is not None:
+            self.save_frame(frame,'holiday_landing_rejected.png')
+        write_json(self.output/'holiday_landing_failure.json',evidence)
         raise StopRun('Both snow margins and stationary four-panel landing did not stabilize after the rail crossing.')
 
     def approach_vip(self):
@@ -1541,6 +1556,7 @@ class Session:
         rim_pose=rim_previous=()
         rim_reads=0
         rim_requalified=False
+        reacquire_turn=False
         prompt_settle_reads=0
         self._holiday_vip_view=False
         self._holiday_vip_steps=0
@@ -1553,11 +1569,12 @@ class Session:
             self.save_frame(frame,f'vip_step_{index:02}.png')
             if self.observer.observe(frame).state!='map_vote':
                 raise StopRun('Map-vote state changed while approaching VIP.')
+            post_turn_row=None
             if (self._holiday_vip_view and steps==5 and self._holiday_vip_turn_before
                     and not self._holiday_vip_turn_after):
-                row=_holiday_header_boxes(frame)
-                if len(row)==4:
-                    self._holiday_vip_turn_after=row
+                post_turn_row=_holiday_header_boxes(frame)
+                if len(post_turn_row)==4 and not reacquire_turn:
+                    self._holiday_vip_turn_after=post_turn_row
             evidence=_vip_prompt_evidence(frame,**self.voting_options())
             observations+=1
             if evidence['confirmed']:
@@ -1570,6 +1587,11 @@ class Session:
                     supported=voting_floor(frame,for_strafe=True,holiday=True,vip=True)
                     before_turn=steps==5 and not self._holiday_vip_view
                     if stationary_until is None and not supported:
+                        # A transient partial view immediately after the recorded
+                        # fifth-step turn has no stable post-turn row yet.
+                        reacquire_turn=(post_turn_row is not None and len(post_turn_row)!=4
+                                        and len(self._holiday_vip_turn_before)==4
+                                        and not rim_requalified)
                         # After the fifth sidestep or at the checked pad rim,
                         # require the same stationary row and two floor reads.
                         rim_pose=(_holiday_header_boxes(frame)
@@ -1577,14 +1599,15 @@ class Session:
                                   and not rim_requalified else ())
                         # The measured oblique rim needed 1.31s for two valid
                         # samples with the same four panels. No extra move.
-                        stationary_until=self.now()+(1.8 if before_turn else 1.6 if len(rim_pose)==4 else 1)
+                        stationary_until=self.now()+(1.8 if before_turn else 1.6 if len(rim_pose)==4 or reacquire_turn else 1)
                         rim_reads=0
                         rim_previous=()
                     if stationary_until is not None:
                         if self.now()>=stationary_until:
                             raise StopRun('Both snow margins are required before approaching the holiday VIP machine.')
-                        row=_holiday_header_boxes(frame) if supported and len(rim_pose)==4 else ()
-                        same_pose=len(row)==4 and all(abs(x-y)<=2 for a,b in zip(row,rim_pose) for x,y in zip(a,b))
+                        row=(post_turn_row if supported and reacquire_turn else
+                             _holiday_header_boxes(frame) if supported and len(rim_pose)==4 else ())
+                        same_pose=len(row)==4 and (reacquire_turn or all(abs(x-y)<=2 for a,b in zip(row,rim_pose) for x,y in zip(a,b)))
                         if before_turn and len(row)==4 and not same_pose:
                             # The right edge of panel four can partly disappear
                             # in the first checked frame while all other edges
@@ -1603,6 +1626,9 @@ class Session:
                         # One requalification, never an extra move budget.
                         stationary_until=None
                         rim_requalified=True
+                        if reacquire_turn:
+                            self._holiday_vip_turn_after=row
+                            reacquire_turn=False
                     if (evidence['keycap_score'] is not None and evidence['keycap_score']>=.93
                             and prompt_settle_reads<3):
                         # A real keycap can appear before its literal caption.

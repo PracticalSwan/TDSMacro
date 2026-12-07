@@ -2,6 +2,8 @@
 
 ## v1.0 integration in progress
 
+- Center the guarded Items click within the existing recognized caption; recover a transient incomplete VIP camera turn using two fresh stationary four-panel/footing reads; reuse the existing higher pad stripes for the measured narrow VIP return rim. Record failed railway landing evidence separately. Keep existing exact recognition, crossing, spending, single-input and recovery safeguards. Native acceptance pending.
+
 - Fix the holiday camera search loop when all board anchors are absent: after three small probes reuse the bounded directional coarse orbit. Preserve partial-row fine alignment and real four-panel movement gates. Integrate previously staged Christmas corrections; native repeatability remains a release gate.
 
 - Christmas navigation: keep rail staging stationary through transient caption loss and reuse verified alternate depth evidence only for staging. At an exact recorded VIP return waypoint, restore the original camera early if footing is obscured, then require two fresh matching rows and valid footing before continuing. No new OCR or additional walking. Native qualification pending.
