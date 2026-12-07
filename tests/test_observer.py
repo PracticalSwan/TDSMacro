@@ -113,6 +113,16 @@ class ObserverTests(unittest.TestCase):
                 missing=frame.copy();missing.paste('black',box)
                 self.assertNotEqual(self.observer.observe(missing).state,'vip_maps')
 
+    def test_holiday_vip_exit_caption_recovers_bright_glyphs_not_background(self):
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_exit_bright_dec7_roi.png') as source:
+            frame=source.copy()
+        self.assertEqual(self.observer.observe(frame).state,'vip_maps')
+        for box in ((629,263,701,288),(784,263,857,288),(745,820,1175,850),
+                    (920,827,1000,846)):
+            missing=frame.copy()
+            missing.paste('black',box)
+            self.assertNotEqual(self.observer.observe(missing).state,'vip_maps',box)
+
     def test_current_vip_selector_keeps_all_three_existing_anchor_checks(self):
         samples = (((629,263,701,288),'all_maps'), ((784,263,857,288),'normal'),
                    ((757,827,1164,846),'exit'))

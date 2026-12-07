@@ -1,5 +1,14 @@
 # Verification
 
+## December 7 22:19 ICT - frozen and new recognition verification
+
+- Exact 3e68126 hosted CI run 47840021408 succeeded (1100 tests/57 suites). Artifact 16068638090 ZIP digest 6bf7736133845acb832b96af4d494270cae693190318257b464c808e9c9821c5, CRC/path/duplicate checks passed. All 172 assets, seven calibrations and two strategy files match committed content; package 508 files. EXE SHA256 50e590d847401779717fa3c6b7a0ab8305d588b2f3acf87dd7513d261e8fc75d; frozen self-check passed (v0.5.6, 50 actions, 22 observer states, 14 Hardcore phases, Tcl 9.0.4). GUI launched after old worker and GUI closed normally. Standard installation unchanged.
+- Frozen app_20261207_214559_503078 started at 21:45 after verified foreground lobby and single owner. Two independent ledger/receipt matches at 22:19, each 450 Coins/full strategy, two relaunches; third match playing after direct replay. Not sustained recovery-free qualification.
+- Older source attempt_006 post-vote saved frame: contours (798,247,1025,306), (1128,251,1350,315), (1444,246,1705,306), plus 60x23 right-edge fragment. Initial four-board read still rejects; exact post-vote title and badge one pass. Controller test authorizes one Ready only for actual complete title/badge; missing either stops. Holiday Wretched Front pre-vote does not inherit the wider edge rule; legacy taller ribbon behavior remains.
+- Frozen attempt_002: exact card text confirmed; both tabs score 1.0, exit template overlap .58467 on ordinary mask versus .9354 on >235 bright neutral mask. Exact template threshold unchanged. Existing OCR fallback unchanged. Regression rejects either missing tab, missing/partial caption.
+- Frozen attempt_001: left rim 34.55% snow/64.27% rim, 98.82% combined, opposite contact 100%, 29px core p95/full rows/3.71px center span; original two striped-pad anchors pass. Narrow return-only envelope retains both anchors and shape. Wrong approach, missing witnesses/contact and wide prop fail.
+- New masked fixtures contain only relevant caption/badge/footing patches, no metadata, SHA256: post_vote_clipped 39541cdf72368829569c233cf490e8f81f7531afac0a33a7a86f1bfad9080deb; vip_exit_bright 35911b85310522b99735e2b5264177f08174dc31ef3c90171728af4ac9a2bd1b; vip_left_return_narrow ae1a0611f60c9b2a6d8359ca12e304ea58eb6b615b46d620dc43a75fc18779c1. Red/green regressions confirmed. Integrated batch 96 maps + 45 observer + 183 session + 31 navigation + 79 recovery = 434 passing. After Wretched Front compatibility review: 96 maps + exact holiday post-vote session test passed again. Git diff --check passes; no hotkey interference or new purchases.
+
 ## December 7 21:14 ICT - focused navigation regression verification
 
 - Native attempt 005 frame was inspected via authorized RDC; lobby Items caption occupies y420-451, old click target y398. New regression failed on (180,398), passed on (166,435); no click retry, new recognition or changed state gates. Native correction not yet exercised.

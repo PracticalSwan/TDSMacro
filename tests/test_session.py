@@ -282,6 +282,34 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.platform.events.count(('key_down','E')),1)
         self.assertEqual(self.platform.events.count(('left_down',)),1)
 
+    def test_holiday_post_vote_clipped_edge_requires_exact_title_and_one_badge(self):
+        from tds_auto.maps import Board
+        self.state='map_vote';self.session.allowed={'map_vote'}
+        self.session.holiday_voting=True
+        with Image.open(ROOT/'tests/fixtures/holiday_post_vote_clipped_dec7_roi.png') as source:
+            original_frame=source.copy()
+        original=Board(1,(783,240,1030,306),'Dead Ahead')
+        for case in ('valid','missing_title','missing_badge'):
+            with self.subTest(case=case):
+                self.platform.events.clear()
+                frame=original_frame.copy()
+                if case=='missing_title':
+                    frame.paste('black',(798,247,1025,306))
+                elif case=='missing_badge':
+                    frame.paste('black',(800,320,1182,650))
+                frame.info['state']='map_vote'
+                self.session.capture=lambda:frame.copy()
+                with patch.object(self.session,'approach_holiday_target',return_value=(frame,original)), \
+                     patch.object(self.session,'wait_state'):
+                    if case=='valid':
+                        self.session.vote_target(original)
+                    else:
+                        with self.assertRaises(StopRun):
+                            self.session.vote_target(original)
+                self.assertEqual(self.session.board_index,1)
+                self.assertEqual(self.platform.events.count(('key_down','E')),1)
+                self.assertEqual(self.platform.events.count(('left_down',)),int(case=='valid'))
+
     def test_post_vote_stationary_reread_recovers_title_without_repeating_vote(self):
         from tds_auto.maps import Board
         self.state='map_vote';self.session.allowed={'map_vote'}

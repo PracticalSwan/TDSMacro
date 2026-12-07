@@ -417,6 +417,21 @@ class MapTests(unittest.TestCase):
                     damaged=frame.copy();damaged.paste('black',box)
                     self.assertFalse(voting_floor(damaged,**options))
 
+    def test_holiday_left_return_narrow_rim_requires_both_original_pad_anchors(self):
+        from tds_auto.maps import voting_floor
+        options=dict(holiday=True,vip=True,for_strafe=True)
+        with Image.open(ROOT/'tests/fixtures/holiday_vip_left_return_narrow_dec7_roi.png') as source:
+            frame=source.copy()
+        self.assertFalse(voting_floor(frame,**options))
+        self.assertTrue(voting_floor(frame,vip_return=True,**options))
+        for box in ((1340,835,1400,875),(1460,835,1520,875),(1045,680,1085,735)):
+            damaged=frame.copy()
+            damaged.paste('black',box)
+            self.assertFalse(voting_floor(damaged,vip_return=True,**options),box)
+        wide=frame.copy()
+        wide.paste((253,0,0),(835,680,870,735))
+        self.assertFalse(voting_floor(wide,vip_return=True,**options))
+
     def test_vip_return_narrow_rim_reuses_both_higher_pad_anchors(self):
         from tds_auto.maps import voting_floor
         options=dict(holiday=True,vip=True,for_strafe=True)
@@ -454,6 +469,31 @@ class MapTests(unittest.TestCase):
         for color in ((80,123,181),(240,35,40),(0,0,0)):
             changed=frame.copy();changed.paste(color,(835,680,875,735))
             self.assertFalse(voting_floor(changed,holiday=True),color)
+
+    def test_holiday_post_vote_clipped_edge_preserves_exact_visible_title(self):
+        from tds_auto.maps import _holiday_header_boxes, visible_target
+        with Image.open(ROOT/'tests/fixtures/holiday_post_vote_clipped_dec7_roi.png') as source:
+            frame=source.copy()
+        self.assertEqual(_holiday_header_boxes(frame),())
+        self.assertEqual(read_boards(frame,holiday=True),())
+        pre_vote={}
+        self.assertIsNone(visible_target(frame,'Wretched Front',holiday=True,diagnostics=pre_vote))
+        self.assertEqual(pre_vote['header_count'],0)
+        diagnostics={}
+        target=visible_target(frame,after_vote=True,holiday=True,diagnostics=diagnostics)
+        self.assertIsNotNone(target)
+        self.assertEqual(target.title,'Dead Ahead')
+        self.assertEqual(target.box,(798,247,1025,306))
+        self.assertEqual(diagnostics['header_count'],3)
+        for box in ((798,247,1025,306),(1128,251,1350,315),(1444,246,1705,306)):
+            damaged=frame.copy()
+            damaged.paste('black',box)
+            self.assertIsNone(visible_target(damaged,after_vote=True,holiday=True),box)
+        # A real fourth panel, not the observed narrow decorative strip,
+        # must never be discarded by the new post-vote exception.
+        wide=frame.copy()
+        wide.paste((150,70,30),(1835,283,1920,306))
+        self.assertIsNone(visible_target(wide,after_vote=True,holiday=True))
 
     def test_near_clipped_panel_keeps_geometry_but_cannot_establish_initial_indices(self):
         from tds_auto.maps import _holiday_header_boxes

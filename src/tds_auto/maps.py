@@ -94,7 +94,14 @@ def _holiday_vip_border(frame,margins,*,vip_return=False):
     width=40 if left_border else 100
     # Native return contact: 38.9% snow, 61.1% saturated curved rim.
     # Keep this measured envelope local to the left rim and retain both pad anchors.
-    if pixels.shape[1]!=width or not (snow.mean()>=(.38 if left_border else .40) and .10<=border.mean()<=(.62 if left_border else .60)
+    # The measured narrow left return rim covers 64.3% of the contact.
+    # Keep this exception return-only, with nearly complete support, and
+    # require its exact shape and original stripe witnesses below.
+    left_return_narrow=(left_border and vip_return and .34<=snow.mean()<=.36
+                        and .63<=border.mean()<=.65 and support.mean()>=.98)
+    ordinary=(snow.mean()>=(.38 if left_border else .40)
+              and .10<=border.mean()<=(.62 if left_border else .60))
+    if pixels.shape[1]!=width or not ((ordinary or left_return_narrow)
             and support.mean()>=.95 and contact.mean()>=.95):
         return False
     widths=border.sum(axis=1)
@@ -122,6 +129,9 @@ def _holiday_vip_border(frame,margins,*,vip_return=False):
             return False
         contrast=np.percentile(sample,95,axis=(0,1))-np.percentile(sample,5,axis=(0,1))
         return contrast[0]>=14 and contrast[1]<=10 and contrast[2]<=10
+    if left_return_narrow:
+        return (28<=core_width<=30 and core_rows==1 and 3<=span<=5
+                and all(striped(box) for box in ((1340,835,1400,875),(1460,835,1520,875))))
     if return_bevel or clipped_approach:
         return all(striped(box) for box in ((1370,765,1430,805),(1510,785,1570,825)))
     higher_pair=((1280,640,1340,680),(1520,680,1580,720))
@@ -203,7 +213,7 @@ def _holiday_caption_mask(frame,box):
     return (red>110)&(green>red*.25)&(red>green*1.3)&(red>blue*1.6)&(blue>red*.15)
 
 
-def _holiday_header_boxes(frame,*,camera=False,vip_return=False,rail_lower=False):
+def _holiday_header_boxes(frame,*,camera=False,vip_return=False,rail_lower=False,after_vote=False):
     """Measured brown caption panels; red garlands and vertical poles are excluded."""
     mask=np.uint8(_holiday_caption_mask(frame,(0,240,1920,315)))*255
     if rail_lower:
@@ -268,7 +278,10 @@ def _holiday_header_boxes(frame,*,camera=False,vip_return=False,rail_lower=False
         a,b,c,edge=boxes
         centers=[(v[0]+v[2])/2 for v in (a,b,c)]
         vertical=[(v[1]+v[3])/2 for v in (a,b,c)]
-        if (edge[2]==1920 and edge[2]-edge[0]<=75 and edge[3]-edge[1]<=18
+        # A recorded post-vote retreat leaves a 60x23px edge fragment;
+        # keep the original threshold in all pre-vote and navigation reads.
+        edge_height=23 if after_vote else 18
+        if (edge[2]==1920 and edge[2]-edge[0]<=75 and edge[3]-edge[1]<=edge_height
                 and all(v[2]-v[0]>=200 and v[3]-v[1]>=40 for v in (a,b,c))
                 and max(vertical)-min(vertical)<=12
                 and all(270<=y-x<=400 for x,y in zip(centers,centers[1:]))
@@ -494,7 +507,7 @@ def read_headers(frame,after_vote=False,*,holiday=False,near_left_vote=False):
     # narrow band; only the post-vote title check needs the taller region.
     bottom=390 if after_vote else 315
     if holiday:
-        boxes=_holiday_header_boxes(frame)
+        boxes=_holiday_header_boxes(frame,after_vote=after_vote)
     else:
         pixels=np.asarray(frame.crop((0,180,1920,bottom)).convert('RGB')).astype(np.float32)
         red,green,blue=(pixels[:,:,i] for i in range(3))
@@ -643,7 +656,7 @@ def visible_target(frame,name='Dead Ahead',after_vote=False,diagnostics=None,*,h
     options={'holiday':True} if holiday else {}
     if holiday and near_left_vote and name=='Dead Ahead' and not after_vote:
         options['near_left_vote']=True
-    boards=read_headers(frame,after_vote=after_vote or name=='Wretched Front',**options)
+    boards=read_headers(frame,after_vote=after_vote or (name=='Wretched Front' and not holiday),**options)
     if diagnostics is not None:
         # Persist only expected map-name tokens, never arbitrary OCR text.
         tokens={token for board in boards for token in re.findall(r'[a-z]+',board.title.casefold())

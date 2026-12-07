@@ -187,19 +187,28 @@ class Observer:
             if len(tabs)==2 and all(max(overlap(current_mask(box,colored),template)
                     for box in boxes for template in templates)>=.90
                     for boxes,templates,colored in tabs):
-                from .resources import LocalOCR
-                if self.vip_ocr is None:
-                    self.vip_ocr=LocalOCR()
-                crop=frame.crop((745,820,1175,850))
-                expected="press 'esc' or click anywhere off the menu to exit."
-                caption=self.vip_ocr.read(crop).strip().casefold()
-                if caption!=expected:
-                    caption=self.vip_ocr.read(crop.convert('L').point(lambda value:255 if value>240 else 0)).strip().casefold()
-                if caption==expected:
-                    scores['vip_maps']=.90
+                # Snow behind the selector can add neutral ink. Recover the
+                # existing exact caption template using only bright glyphs.
+                exit_boxes,exit_templates,colored=self.anchors['vip_maps'][2]
+                bright_match=max(overlap(ImageChops.multiply(current_mask(box,colored),
+                    frame.crop(box).convert('L').point(lambda value:255 if value>235 else 0)),template)
+                    for box in exit_boxes for template in exit_templates)
+                if bright_match>=.90:
+                    scores['vip_maps']=min(.90,bright_match)
                 else:
-                    return Observation('unknown',round(scores['vip_maps'],4),scores,
-                                       'Map selector tabs visible but exit caption unconfirmed.')
+                    from .resources import LocalOCR
+                    if self.vip_ocr is None:
+                        self.vip_ocr=LocalOCR()
+                    crop=frame.crop((745,820,1175,850))
+                    expected="press 'esc' or click anywhere off the menu to exit."
+                    caption=self.vip_ocr.read(crop).strip().casefold()
+                    if caption!=expected:
+                        caption=self.vip_ocr.read(crop.convert('L').point(lambda value:255 if value>240 else 0)).strip().casefold()
+                    if caption==expected:
+                        scores['vip_maps']=.90
+                    else:
+                        return Observation('unknown',round(scores['vip_maps'],4),scores,
+                                           'Map selector tabs visible but exit caption unconfirmed.')
         ranked = sorted(scores, key=scores.get, reverse=True)
         # This known overlay intentionally leaves the map-vote HUD visible.
         # Its modal controls must block every action on that underlying screen.

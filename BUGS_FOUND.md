@@ -1,5 +1,13 @@
 # Bugs found — active TDS Macro defect register
 
+## December 7 22:19 ICT - post-vote and VIP recognition regressions
+
+OBS-076: original 20:21 source stopped cooperatively after five credits/2250 Coins/six relaunches. Last failure after Vote: three aligned real caption panels plus a 60x23px clipped fragment at the right edge, rejected by the existing 18px maximum. The new bound is 23px only after Vote, with unchanged three-panel geometry, exact title and unique badge=1 requirements. Initial four-board binding, pre-vote (including holiday Wretched Front) and camera reads remain unchanged. Masked saved frame red/green test and actual title/badge controller regression pass; missing title/badge/neighbor and wide edge fail closed.
+
+Frozen 3e68126 session app_20261207_214559_503078 had two reconciled victories/900 Coins/two relaunches at 22:19, third match in progress after direct replay. Attempt 001 failed return footing: left contact snow 34.55%, rim 64.27%, combined 98.82%, 29px core p95, every row continuous, center span 3.71px; opposite contact 100% snow; both original independent striped-pad witnesses valid. Return-only bounded shape exception (34-36% snow, 63-65% rim, >=98% combined, 28-30px core, full continuous rows, 3-5px center span) retains the original two anchors. Wrong approach, missing opposite contact, missing either stripe and wide prop reject.
+
+Attempt 002 exact card pregate: actual card text is Dead Ahead in both existing reads; observer was unknown because snowy background contaminated the exit caption. Both existing tab scores were 1.0, ordinary exit mask .58467, bright neutral glyph mask >235 gives .9354 against the existing full template. Reuse existing .90 overlap threshold only after two tab matches; retain exact OCR fallback, no new OCR, no fuzzy text, no click retry. Missing either tab, full or partial caption rejects. All 434 targeted tests passed, with final map/Ready regressions rerun after the Hardcore compatibility review. Native retest of new changes pending.
+
 ## December 7 21:14 ICT - inventory target and VIP stationary/rim corrections
 
 OBS-076 follow-up: latest source session has four credited 450-Coin victories and five relaunches. Attempt 003 failed on VIP return footing; 004 failed on approach after the fifth-step camera turn; 005 timed out opening Items, repeating attempt 002. RDC inspected the new inventory frame: Items remained visible at y420-451, while the old target (180,398) was above its verified caption. Use (166,435), centered in the existing lobby anchor, with the same two lobby reads, one guarded click and no uncertain retry. Actual intermittent cause remains to be confirmed by native retest.
