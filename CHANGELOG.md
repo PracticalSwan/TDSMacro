@@ -2,6 +2,8 @@
 
 ## v1.0 integration in progress
 
+- Local Golden Scout 10 qualification passed on exact simplified 32d3280: five consecutive fully credited victories, 2250 displayed Coins, 250/250 strategy actions and four automatic replays, zero recoveries. Exact Windows CI package installed with verified rollback. Public stable remains v0.5.5; broader v1.0 feature qualification remains separate.
+
 - Owner-directed simplification: remove VIP card and exit-caption OCR, skill/perk recognition, Crook Boss skin-catalog checks and perk-specific preset/optional-tower checks. Retain manual loadout prerequisites, exact tower/map/result evidence and transaction guards. Remove obsolete active recognition templates; preserve historical evidence.
 
 - Fix three measured Christmas recognition refusals: clipped far-right caption after Vote only, brighter existing exact VIP exit-caption glyph mask, and narrow left return rim with both original stripe witnesses. Preserve full initial board binding, exact target and unique vote, all footing, input, recovery and spending guards. Saved-frame and controller regressions pass; native acceptance pending.
