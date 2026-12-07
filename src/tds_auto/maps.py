@@ -676,13 +676,6 @@ def find_target(boards,name='Dead Ahead'):
     return Board(found[0].index,found[0].box,name) if len(found)==1 else None
 
 
-def vip_target_matches(frame):
-    """Confirm the actual hovered card; typed-query OCR is not a game outcome."""
-    ocr=LocalOCR()
-    card=frame.crop((635,350,752,398))
-    return any(title_matches(ocr.read(sample)) for sample in (card,ink(card)))
-
-
 def vote_prompt(frame,target=None):
     """Locate the generic E keycap, then read its caption at that position."""
     import re

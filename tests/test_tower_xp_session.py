@@ -48,13 +48,11 @@ class PlacementSessionTests(unittest.TestCase):
         s.enter_survival_menu=Mock();s.select_hardcore_solo=Mock()
         s.transition.side_effect=lambda name:'inventory_list' if name=='open_inventory' else 'lobby'
         s.navigator.search_tower.side_effect=lambda name:(name,'unequip')
-        s.navigator.verify_regular_crook_boss=Mock(return_value='disabled_golden_control')
         with patch.object(inventory_xp,'read_inventory_experience') as xp,patch.object(module,'read_selected_tower') as names:
             s.preflight_hardcore()
         xp.assert_not_called();names.assert_not_called()
         self.assertEqual([call.args[0] for call in s.navigator.search_tower.call_args_list],
                          ['boomerang','crook boss','farm','enforcer'])
-        s.navigator.verify_regular_crook_boss.assert_called_once_with()
 
     def test_two_placed_cycles_replay_without_xp_inventory_detours(self):
         s=self.prepare_loop()

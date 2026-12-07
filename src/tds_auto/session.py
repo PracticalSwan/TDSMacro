@@ -20,7 +20,7 @@ from .loadout import (HARDCORE_HOTBAR_POINTS,INVENTORY_EQUIP_BUTTON,INVENTORY_LI
                       read_hardcore_hotbar_name,read_selected_tower,read_slot_occupancy,
                       read_textually_empty_hotbar,inventory_equip_point,same_inventory_button,
                       verify_hardcore_loadout,verify_inventory)
-from .maps import Board,read_boards,find_target,read_headers,visible_target,vip_target_matches,vote_prompt,map_vote_screen,badge_is_one,spawn_board_row,voting_floor,_vip_prompt_evidence,vote_players,holiday_platform,holiday_rail_entry,holiday_landing_clear,holiday_rail_depth,holiday_rail_recenter,_holiday_header_boxes
+from .maps import Board,read_boards,find_target,read_headers,visible_target,vote_prompt,map_vote_screen,badge_is_one,spawn_board_row,voting_floor,_vip_prompt_evidence,vote_players,holiday_platform,holiday_rail_entry,holiday_landing_clear,holiday_rail_depth,holiday_rail_recenter,_holiday_header_boxes
 from .navigation import Navigator,MENU_ROUTE,HARDCORE_MENU_ROUTE
 from .hardcore_plan_v2 import PLAN_ID as PLAN_V2_ID,XP_PLAN_ID as PLAN_V2_XP_ID,is_hardcore_v2,load_hardcore_plan_v2
 from .hardcore_vision import wretched_match_ready,wretched_price
@@ -213,7 +213,7 @@ class Session:
             raise StopRun('The rotation leg does not match the prepared strategy.',kind='strategy')
         proof={'strategy_key':profile.key,'strategy_revision':profile.revision,
                'map_name':profile.map_name,'mode':profile.mode,
-               'solo_verified':True,'loadout_verified':True,'perk_verified':True,'profile_verified':True}
+               'solo_verified':True,'loadout_verified':True,'profile_verified':True}
         if profile.key=='hardcore_gems_xp':
             tower=self.optional_tower_profile
             proof.update(optional_tower_key=tower.key,optional_tower_revision=tower.revision)
@@ -713,7 +713,7 @@ class Session:
                     break
                 self.driver.wait(.2)
             else:
-                raise StopRun('Equipped Scout/Golden label/slot-1 perk not confirmed; skin portraits are not checked.',kind='setup')
+                raise StopRun('Equipped Scout identity was not confirmed.',kind='setup')
         self.transition('close_inventory')
         self.lobby()
         self.enter_survival_menu()
@@ -766,16 +766,6 @@ class Session:
                 detail=self.navigator.search_tower(target)
                 if detail!=(target,'unequip'):
                     raise StopRun(f'{tower} must be manually equipped and positively searched.',kind='setup')
-                # search_tower already requires two stable exact name/action reads.
-                # Only a separate perk fact needs new observations here.
-                if slot==4 and optional.perk=='Golden':
-                    for attempt in range(2):
-                        if verify_inventory(self.frame()) is not None:
-                            raise StopRun('The configured slot-4 Scout requires a verified Golden perk.',kind='setup')
-                        if attempt==0:self.driver.wait(.15)
-                if target=='crook boss' and is_hardcore_v2(self.strategy_id):
-                    perk_evidence=self.navigator.verify_regular_crook_boss()
-                    self.status('hardcore_regular_crook_verified', evidence=perk_evidence)
                 observed.append(target)
             self.save_frame(self.frame(),'hardcore_loadout_identity.png')
             self.status('hardcore_inventory_verified',equipped_names=observed,
@@ -801,7 +791,7 @@ class Session:
                           optional_tower_revision=tower.revision,objective='gems_and_placement')
             proof={'strategy_key':profile.key,'strategy_revision':profile.revision,
                    'map_name':profile.map_name,'mode':profile.mode,
-                   'solo_verified':True,'loadout_verified':True,'perk_verified':True,'profile_verified':True,
+                   'solo_verified':True,'loadout_verified':True,'profile_verified':True,
                    'optional_tower_key':tower.key,'optional_tower_revision':tower.revision}
             return verified_success(leg,result,proof,root=ROOT)
         except ValueError:
@@ -1689,27 +1679,10 @@ class Session:
         self.driver.click(946,231)
         self.driver.select_all()
         self.driver.text('dead ahead')
-        self.driver.move(694,418)
+        # One calibrated non-purchase selection. No card OCR: the actual
+        # board must establish the exact target before Vote.
         self.driver.wait(.4)
-        deadline=self.now()+3
-        stable=0
-        while self.now()<deadline:
-            stable=stable+1 if vip_target_matches(self.frame()) else 0
-            if stable>=2:
-                break
-            self.driver.wait(.15)
-        else:
-            raise StopRun('VIP search and matching card text were not confirmed.')
-        previous=self.driver.before_click
-        def card_gate():
-            frame=self.frame()
-            if self.observer.observe(frame).state!='vip_maps' or not vip_target_matches(frame):
-                raise StopRun('Exact VIP card changed before the click; no selection sent.')
-        self.driver.before_click=card_gate
-        try:
-            self.driver.click(694,418)
-        finally:
-            self.driver.before_click=previous
+        self.driver.click(694,418)
         self.wait_state('map_vote',10,{'vip_maps'})
         self.allowed={'map_vote'}
 
@@ -1849,7 +1822,7 @@ class Session:
         self.vote_target(target)
 
     def vote_target(self,target):
-        if target.title not in {'Dead Ahead','Wretched Front'}:
+        if target is None or target.title not in {'Dead Ahead','Wretched Front'}:
             raise StopRun('Only the calibrated Dead Ahead or Wretched Front vote targets are supported.')
         self.board_index=target.index
         self.save_frame(self.frame(),f'boards_target{target.index}.png')

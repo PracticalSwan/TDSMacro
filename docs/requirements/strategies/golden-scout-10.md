@@ -6,7 +6,7 @@
 
 | Requirement | Required condition | Evidence / limitation |
 | --- | --- | --- |
-| Tower ownership and perk | Scout equipped in **slot 1**, Golden perk active (not merely a gold-themed skin); slots **2–5 empty** | Exact inventory Scout / Golden / UNEQUIP and match hotbar, not portraits |
+| Tower ownership and perk | Scout equipped in **slot 1**, Golden perk active (not merely a gold-themed skin); slots **2–5 empty** | Manual Golden perk prerequisite; exact inventory Scout / UNEQUIP and match hotbar, not portraits or perk controls |
 | Gameplay | Survival **Easy**, **Solo**, **Dead Ahead** | Verified map vote, selected difficulty and result |
 | Map access | VIP-assisted selection available where required for deterministic Dead Ahead access | Existing selected-map flow; do not assume it is free on every account |
 | Economy skills | **No fixed Bigger Budget / Stonks / Scavenger level in code** | Lowest-skill full Victory has not been natively tested |

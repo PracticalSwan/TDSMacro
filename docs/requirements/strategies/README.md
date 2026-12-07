@@ -1,5 +1,7 @@
 # Strategy execution requirements
 
+**December 7 owner correction:** No VIP card, exit-caption, skill or perk recognition at runtime. Required variants/perks and skills are manual configuration; live price/cash and exact tower, map and reward evidence govern the run.
+
 **Status:** December 3 v1-integration retains the six-tab GUI, immutable configuration and exact-once receipt ledger. Enforcer and Operator are admitted explicit slot-4 profiles for manually equipped, Gem-counted runs; numeric XP OCR is not requested. Other optional profiles and slot-4 rotation await native qualification. Golden 10 to Hardcore Gems 3 has an opt-in manual lobby handoff; automatic presets still require positive ordered five-slot/perk readback. Native mixed acceptance and Golden-only ticket qualification remain open. Mecha Base is owned as of December 5 and awaits optional slot-4 qualification; public stable remains v0.5.5. See [current status](../../STATUS.md).
 
 Each selectable strategy has a separate requirement sheet:

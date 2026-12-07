@@ -786,14 +786,7 @@ class SessionTests(unittest.TestCase):
             movements.append((name,seconds))
             original_key(name,seconds)
         self.driver.key=key
-        def card_matches(frame):
-            moves=[e for e in self.platform.events if e[0]=='move']
-            x,y=moves[-1][1],moves[-1][2]-self.driver.expected.y
-            self.assertFalse(635<=x<752 and 350<=y<398,
-                             'VIP hover must leave the complete map title clear for OCR.')
-            return True
-        with patch('tds_auto.session.vip_target_matches',side_effect=card_matches):
-            self.session.choose_map()
+        self.session.choose_map()
         # Matching forward/back duration preserves the existing VIP spawn route.
         self.assertEqual(movements[:2],[('W',2.8),('S',2.8)])
         self.assertEqual(movements[-1],('W',.9))
@@ -1646,28 +1639,14 @@ class SessionTests(unittest.TestCase):
             session.preflight_hardcore()
         self.assertEqual(self.platform.events,[])
 
-    def test_hardcore_v2_rejects_an_equipped_crook_without_regular_perk_proof(self):
+    def test_hardcore_v2_preflight_uses_equipped_identity_without_perk_inspection(self):
         from tds_auto.hardcore_plan_v2 import PLAN_ID, load_hardcore_plan_v2
-
         self.session.strategy_id=PLAN_ID
         self.session.hardcore_plan=load_hardcore_plan_v2()
-        selected=[]
-
-        def search(name):
-            selected.append(name)
-            return name,'unequip'
-
-        with patch.object(self.session,'lobby'), \
-             patch.object(self.session,'transition',return_value='inventory_list'), \
-             patch.object(self.session.navigator,'search_tower',side_effect=search), \
-             patch.object(self.session.navigator,'verify_regular_crook_boss',
-                          side_effect=StopRun('Perk is unreadable.',kind='setup')) as perk, \
-             patch('tds_auto.session.read_selected_tower',side_effect=lambda _,ocr=None: (selected[-1],'unequip')), \
-             patch.object(self.session,'enter_survival_menu') as play:
-            with self.assertRaisesRegex(StopRun,'Perk is unreadable'):
-                self.session.preflight_hardcore()
-        perk.assert_called_once_with()
-        play.assert_not_called()
+        with patch.object(self.session,'lobby'),              patch.object(self.session,'transition',return_value='inventory_list'),              patch.object(self.session.navigator,'search_tower',side_effect=lambda name:(name,'unequip')) as search,              patch.object(self.session,'enter_survival_menu') as play,              patch.object(self.session,'select_hardcore_solo'):
+            self.session.preflight_hardcore()
+        self.assertEqual([call.args[0] for call in search.call_args_list],['boomerang','crook boss','farm'])
+        play.assert_called_once_with()
         self.assertEqual(self.platform.events,[])
 
     def test_hardcore_wrong_hotbar_name_stops_before_ready_or_placement(self):
@@ -2420,17 +2399,26 @@ class SessionTests(unittest.TestCase):
                     override.assert_called_once_with()
                 self.assertEqual(self.platform.events,[])
 
-    def test_vip_card_actual_pregate_rejects_changed_card_and_restores_guard(self):
+    def test_vip_selection_needs_no_card_recognition_and_uses_one_selection(self):
         self.state='map_vote'
         self.session.wait_state=lambda target,*args:setattr(self,'state',target)
-        previous=self.driver.before_click
-        with patch('tds_auto.session.vip_target_matches',side_effect=[True,True,False]), \
-             patch.object(self.driver,'key',wraps=self.driver.key) as key:
-            with self.assertRaisesRegex(StopRun,'Exact VIP card changed'):
-                self.session.override_dead_ahead()
-        self.assertIs(self.driver.before_click,previous)
-        self.assertEqual(self.platform.events.count(('left_down',)),1,'Only the search field click is allowed.')
+        with patch.object(self.driver,'key',wraps=self.driver.key) as key:
+            self.session.override_dead_ahead()
+        self.assertEqual(self.platform.events.count(('left_down',)),2)
         self.assertEqual(sum(call.args==('E',.8) for call in key.call_args_list),1)
+        self.assertEqual(self.state,'map_vote')
+
+    def test_vip_selection_stops_if_modal_is_lost_before_click(self):
+        self.state='map_vote'
+        self.session.wait_state=lambda target,*args:setattr(self,'state',target)
+        previous=self.driver.text
+        def text(value):
+            previous(value)
+            self.state='unknown'
+        self.driver.text=text
+        with self.assertRaises(StopRun):
+            self.session.override_dead_ahead()
+        self.assertEqual(self.platform.events.count(('left_down',)),1)
 
     def test_holiday_positioning_uses_geometry_until_exact_vote_and_fresh_name(self):
         from tds_auto.maps import Board

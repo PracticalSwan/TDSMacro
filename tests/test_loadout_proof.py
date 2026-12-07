@@ -68,8 +68,6 @@ class LoadoutProofTests(unittest.TestCase):
             'read_selected_tower':lambda frame,ocr=None:frame.details,
             'named_inventory_action_point':lambda frame,name,action,ocr=None:
                 (1250,700) if frame.details==(name,action) else None,
-            'scout_golden_enabled':lambda frame:frame.golden,
-            'crook_golden_disabled':lambda frame:frame.regular,
         }
         for name,value in replacements.items():
             mocked=patch.object(proof,name,value);mocked.start();self.addCleanup(mocked.stop)
@@ -94,19 +92,20 @@ class LoadoutProofTests(unittest.TestCase):
         self.assertTrue(any(row['event']=='proof_completed_runtime_only' for row in rows))
         with self.assertRaises(StopRun):verifier.prove(proof.LoadoutProofPlan.for_strategy('hardcore_gems_three'))
 
-    def test_golden_proof_does_not_apply_perk_guards_to_temporary_sentinels(self):
+    def test_golden_proof_does_not_inspect_perks(self):
         world,verifier=self.make(['scout'],regular=False)
         self.assertEqual(verifier.prove(proof.LoadoutProofPlan.for_strategy('golden_scout_ten')),
                          ('scout','','','',''))
         self.assertEqual(world.towers,['scout'])
 
-    def test_wrong_required_perks_stop_before_equipment_changes(self):
+    def test_manual_perk_preconditions_do_not_require_runtime_recognition(self):
         for towers,plan,changes in ((['scout'],'golden_scout_ten',{'golden':False}),
                                    (['boomerang','crook boss','farm'],'hardcore_gems_three',{'regular':False})):
             with self.subTest(plan=plan):
                 world,verifier=self.make(towers,**changes)
-                with self.assertRaises(StopRun):verifier.prove(proof.LoadoutProofPlan.for_strategy(plan))
-                self.assertEqual(world.actions,[])
+                self.assertEqual(verifier.prove(proof.LoadoutProofPlan.for_strategy(plan)),
+                                 tuple(towers+['']*(5-len(towers))))
+                self.assertEqual(world.towers,towers)
 
     def test_empty_slot_cannot_reuse_the_already_selected_expected_identity(self):
         world,verifier=self.make(['scout'])
@@ -119,14 +118,14 @@ class LoadoutProofTests(unittest.TestCase):
     def test_indexed_selection_waits_only_for_the_exact_previous_identity(self):
         world,verifier=self.make(['scout'],stale_after_index=2)
         verifier._plan=proof.LoadoutProofPlan.for_strategy('golden_scout_ten')
-        self.assertEqual(verifier._indexed(1,'scout',1),('scout','unequip'))
+        self.assertEqual(verifier._indexed(1,'scout'),('scout','unequip'))
         self.assertEqual(len(world.clicks),1)
         self.assertEqual(world.actions,[])
 
     def test_unselected_inventory_uses_one_exact_different_base_search(self):
         world,verifier=self.make(['scout'],selected=None)
         verifier._plan=proof.LoadoutProofPlan.for_strategy('golden_scout_ten')
-        self.assertEqual(verifier._indexed(1,'scout',1),('scout','unequip'))
+        self.assertEqual(verifier._indexed(1,'scout'),('scout','unequip'))
         self.assertEqual(world.searches,['boomerang'])
         self.assertEqual(len(world.clicks),1)
         self.assertEqual(world.actions,[])
@@ -134,7 +133,7 @@ class LoadoutProofTests(unittest.TestCase):
     def test_persistent_previous_identity_times_out_without_another_click(self):
         world,verifier=self.make(['scout'],stale_after_index=100)
         verifier._plan=proof.LoadoutProofPlan.for_strategy('golden_scout_ten')
-        with self.assertRaises(StopRun):verifier._indexed(1,'scout',1)
+        with self.assertRaises(StopRun):verifier._indexed(1,'scout')
         self.assertEqual(len(world.clicks),1)
         self.assertLessEqual(world.clock,5.4)
 
@@ -147,7 +146,7 @@ class LoadoutProofTests(unittest.TestCase):
             if world.clicks:frame.details=('enforcer','unequip')
             return frame
         verifier.session.frame=changed
-        with self.assertRaises(StopRun):verifier._indexed(1,'scout',1)
+        with self.assertRaises(StopRun):verifier._indexed(1,'scout')
         self.assertLess(world.clock,1)
         self.assertEqual(len(world.clicks),1)
 
@@ -159,7 +158,7 @@ class LoadoutProofTests(unittest.TestCase):
             original(seconds)
             if world.clicks:world.stopped=True
         world.wait=stop
-        with self.assertRaises(StopRun) as caught:verifier._indexed(1,'scout',1)
+        with self.assertRaises(StopRun) as caught:verifier._indexed(1,'scout')
         self.assertEqual(caught.exception.kind,'user_stop')
         self.assertEqual(len(world.clicks),1)
 
@@ -203,26 +202,23 @@ class LoadoutProofTests(unittest.TestCase):
         self.assertEqual(caught.exception.kind,'storage')
         self.assertEqual(world.clicks,[])
 
-    def test_profile_boundary_rejects_wrong_slots_perks_retired_and_deferred_towers(self):
+    def test_profile_boundary_rejects_wrong_slots_retired_and_deferred_towers(self):
         for strategy,optional in (('golden_scout_nine',None),('hardcore_gems_xp','mecha base'),
                                   ('hardcore_gems_xp','minigunner')):
             with self.subTest(strategy=strategy,optional=optional),self.assertRaises(StopRun):
                 proof.LoadoutProofPlan.for_strategy(strategy,optional)
         with self.assertRaises(StopRun):
-            proof.LoadoutProofPlan(proof.CORE_LOADOUT+((5,'operator'),),('scout',),((2,'regular'),))
+            proof.LoadoutProofPlan(proof.CORE_LOADOUT+((5,'operator'),),('scout',))
         with self.assertRaises(StopRun):
-            proof.LoadoutProofPlan(proof.CORE_LOADOUT+((4,'operator'),),('farm',),())
+            proof.LoadoutProofPlan(proof.CORE_LOADOUT+((4,'operator'),),('farm',))
 
-    def test_optional_registry_keys_map_to_exact_recognized_names_and_perks(self):
+    def test_optional_registry_keys_map_to_exact_recognized_names(self):
         golden=proof.LoadoutProofPlan.for_strategy('hardcore_gems_xp','golden_scout')
         self.assertEqual(golden.required[-1],(4,'scout'))
-        self.assertEqual(golden.perk_for(4),'golden')
         base=proof.LoadoutProofPlan.for_strategy('hardcore_gems_xp','military_base')
         self.assertEqual(base.required[-1],(4,'military base'))
-        self.assertIsNone(base.perk_for(4))
         mecha=proof.LoadoutProofPlan.for_strategy('hardcore_gems_xp','mecha_base')
         self.assertEqual(mecha.required[-1],(4,'mecha base'))
-        self.assertIsNone(mecha.perk_for(4))
         for name in ('scout','military base','mecha base'):
             with self.subTest(name=name),self.assertRaises(StopRun):
                 proof.LoadoutProofPlan.for_strategy('hardcore_gems_xp',name)

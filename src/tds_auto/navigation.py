@@ -8,11 +8,9 @@ import time
 from pathlib import Path
 
 from .control import GuardedInput, StopRun, WindowsOS
-from .loadout import (CROOK_GOLDEN_CARD, CROOK_SKINS_BUTTON,
-                      CROOK_SKINS_RETURN, INVENTORY_LIST_STATES, INVENTORY_SEARCH_TOWERS,
-                      crook_catalog_heading, crook_golden_disabled, exact_caption_point, find_inventory_tower_card, locked_crook_golden_catalog,
-                      inventory_search_point,read_inventory_search_query,
-                      read_selected_tower)
+from .loadout import (INVENTORY_LIST_STATES, INVENTORY_SEARCH_TOWERS,
+                      find_inventory_tower_card, inventory_search_point,
+                      read_inventory_search_query, read_selected_tower)
 from .observer import Observer, StableState
 from .phase1 import USER, capture, locate_roblox, BlankCapture
 from .resources import LocalOCR
@@ -44,74 +42,6 @@ class Navigator:
         self.observer, self.driver, self.read_frame = observer, driver, read_frame
         self.now, self.sleep = now, sleep
         self.ocr=ocr
-
-    def verify_regular_crook_boss(self):
-        """Require a stable disabled control or visibly locked Golden catalog."""
-        ocr = self.ocr or LocalOCR()
-
-        def frame():
-            self.driver.check()
-            image = self.read_frame()
-            if self.observer.observe(image).state not in INVENTORY_LIST_STATES:
-                raise StopRun('Inventory changed while verifying Crook Boss.', kind='setup')
-            return image
-
-        def catalog(image):
-            return crook_catalog_heading(image, ocr)
-
-        def click(area, caption, required, *, hover_tolerance=5):
-            def locate():
-                image = frame()
-                return exact_caption_point(image, area, caption, ocr) if required(image) else None
-
-            deadline = self.now() + 3
-            last = None
-            while self.now() < deadline:
-                point = locate()
-                if point is not None and last is not None and max(abs(a-b) for a,b in zip(point,last)) <= 5:
-                    break
-                last = point
-                self.sleep(.2)
-            else:
-                raise StopRun(f'The Crook Boss {caption} control did not verify twice.', kind='setup')
-            previous = self.driver.before_click
-
-            def guard():
-                if previous:
-                    previous()
-                current = locate()
-                if current is None or max(abs(a-b) for a,b in zip(point,current)) > hover_tolerance:
-                    raise StopRun(f'The Crook Boss {caption} control changed before input.', kind='setup')
-
-            self.driver.before_click = guard
-            try:
-                self.driver.click(*point)
-            finally:
-                self.driver.before_click = previous
-
-        equipped = ('crook boss', 'unequip')
-        first=frame()
-        if read_selected_tower(first,ocr)==equipped and crook_golden_disabled(first):
-            self.sleep(.2)
-            second=frame()
-            if read_selected_tower(second,ocr)!=equipped or not crook_golden_disabled(second):
-                raise StopRun('The Crook Boss disabled Golden control changed.',kind='setup')
-            return 'disabled_golden_control'
-        click(CROOK_SKINS_BUTTON, 'skins', lambda image: read_selected_tower(image, ocr) == equipped)
-        # The exact card caption moves seven pixels when its native hover expands.
-        click(CROOK_GOLDEN_CARD, 'golden', catalog, hover_tolerance=9)
-        deadline = self.now() + 3
-        stable = 0
-        while self.now() < deadline and stable < 2:
-            stable = stable+1 if locked_crook_golden_catalog(frame(), ocr) else 0
-            if stable < 2:
-                self.sleep(.2)
-        click(CROOK_SKINS_RETURN, 'return', catalog)
-        if stable < 2:
-            raise StopRun('The Crook Boss Golden perk could not be verified inactive.', kind='setup')
-        if self.search_tower('crook boss') != equipped:
-            raise StopRun('Crook Boss is no longer verified equipped.', kind='setup')
-        return 'locked_golden_catalog'
 
     def search_tower(self,tower,timeout=8):
         """Search by exact tower name, then select its uniquely OCR-located card."""

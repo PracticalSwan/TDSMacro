@@ -23,113 +23,29 @@ class LoadoutTests(unittest.TestCase):
         self.assertNotIn('random tower', INVENTORY_SEARCH_TOWERS)
         self.assertFalse(read_textually_empty_hotbar(self.frame()))
 
-    def test_regular_crook_catalog_requires_explicit_locked_controls_and_exact_tower(self):
-        from tds_auto.loadout import locked_crook_golden_catalog
-        from tds_auto.resources import LocalOCR
-
-        with Image.open(ROOT/'tests/fixtures/crook_golden_locked_roi.png') as image:
-            locked=image.copy()
-        ocr=LocalOCR()
-        self.assertTrue(locked_crook_golden_catalog(locked, ocr))
-        for area in [(319,228,590,290), (1080,166,1245,204), (1080,203,1205,247), (1215,630,1320,675),
-                     (1340,630,1457,675)]:
-            with self.subTest(missing=area):
-                incomplete=locked.copy()
-                ImageDraw.Draw(incomplete).rectangle(area, fill='black')
-                self.assertFalse(locked_crook_golden_catalog(incomplete, ocr))
-
-    def test_owned_crook_disabled_control_rejects_enabled_missing_and_changed_control(self):
-        from tds_auto.loadout import CROOK_GOLDEN_CONTROL, crook_golden_disabled
-        with Image.open(ROOT/'tests/fixtures/crook_golden_disabled_details.png') as source:
-            frame=source.copy()
-        self.assertTrue(crook_golden_disabled(frame))
-        positive_frames=[frame]
-        for name in ('crook_golden_disabled_backdrop_native.png','crook_golden_disabled_edge_native.png',
-                     'crook_golden_disabled_relaunch_native.png'):
-            with Image.open(ROOT/'tests/fixtures'/name) as control:
-                backdrop=frame.copy();backdrop.paste(control,CROOK_GOLDEN_CONTROL[:2])
-            self.assertTrue(crook_golden_disabled(backdrop),name)
-            positive_frames.append(backdrop)
-        for name in ('crook_golden_enabled_control.png',None):
-            changed=frame.copy()
-            if name:
-                with Image.open(ROOT/'tests/fixtures'/name) as control:
-                    changed.paste(control,CROOK_GOLDEN_CONTROL[:2])
-            else:
-                changed.paste('black',CROOK_GOLDEN_CONTROL)
-            self.assertFalse(crook_golden_disabled(changed))
-        for positive in positive_frames:
-            for missing in ((1174,505,1210,545),(1093,505,1173,545)):
-                changed=positive.copy();changed.paste('black',missing)
-                self.assertFalse(crook_golden_disabled(changed))
-        self.assertFalse(crook_golden_disabled(Image.new('RGB',(1280,720))))
-
-    def test_shadowed_crook_catalog_requires_the_complete_exact_heading(self):
-        from tds_auto.loadout import CROOK_SKINS_HEADING, crook_catalog_heading
-        from tds_auto.resources import LocalOCR
-
-        frame = Image.new('RGB', (1920, 991))
-        with Image.open(ROOT/'tests/fixtures/crook_shadowed_catalog_heading_roi.png') as heading:
-            frame.paste(heading, CROOK_SKINS_HEADING[:2])
-        ocr = LocalOCR()
-        self.assertTrue(crook_catalog_heading(frame, ocr))
-        frame.paste('black', (400, 228, 492, 290))
-        self.assertFalse(crook_catalog_heading(frame, ocr))
-
     def test_live_golden_scout_only_slot1_is_accepted(self):
         self.assertIsNotNone(verify_inventory,'read-only Golden Scout baseline check is missing')
         self.assertIsNone(verify_inventory(self.frame()))
 
-    def test_modern_inventory_uses_exact_scout_name_action_and_full_perk(self):
+    def test_modern_inventory_uses_exact_scout_name_and_action(self):
         from tds_auto.observer import Observer
         with Image.open(ROOT/'tests/fixtures/golden_scout_modern_inventory_roi.png') as source:
             frame=source.copy()
         self.assertEqual(Observer().observe(frame).state,'inventory_list_2192')
         self.assertEqual(read_selected_tower(frame),('scout','unequip'))
         self.assertIsNone(verify_inventory(frame))
-        for box in ((1065,155,1380,218),(1170,645,1340,765),(1093,505,1210,545)):
+        for box in ((1065,155,1380,218),(1170,645,1340,765)):
             missing=frame.copy()
             missing.paste('black',box)
             self.assertIsNotNone(verify_inventory(missing))
 
-    def test_golden_word_alone_cannot_authorize_a_disabled_perk(self):
-        from tds_auto.loadout import CROOK_GOLDEN_CONTROL,scout_golden_enabled
-        original=self.frame()
-        self.assertTrue(scout_golden_enabled(original))
-        for name in ('crook_golden_disabled.png','crook_golden_disabled_relaunch.png'):
-            frame=original.copy()
-            with Image.open(ROOT/'assets/ui_2191'/name) as control:
-                frame.paste(control,CROOK_GOLDEN_CONTROL)
-            with self.subTest(control=name):
-                self.assertFalse(scout_golden_enabled(frame))
-                self.assertIsNotNone(verify_inventory(frame))
-        for box in ((1093,505,1210,545),(1093,505,1151,545),(1151,505,1210,545)):
-            frame=original.copy();frame.paste('black',box)
-            self.assertIsNotNone(verify_inventory(frame))
-        faded=original.copy()
-        faded.paste(original.crop(CROOK_GOLDEN_CONTROL).convert('L').convert('RGB'),CROOK_GOLDEN_CONTROL)
-        self.assertFalse(scout_golden_enabled(faded))
-
-    def test_native_golden_control_december_lighting_keeps_full_perk_proof(self):
-        from tds_auto.loadout import CROOK_GOLDEN_CONTROL, scout_golden_enabled
-        for suffix in (1, 4):
-            frame = self.frame()
-            with Image.open(ROOT/'assets/ui_2191'/f'scout_golden_enabled_dec3_{suffix}.png') as control:
-                frame.paste(control, CROOK_GOLDEN_CONTROL)
-            self.assertTrue(scout_golden_enabled(frame))
-            self.assertIsNone(verify_inventory(frame))
-            for box in ((1093,505,1142,545),(1173,505,1210,545)):
-                partial=frame.copy()
-                partial.paste('black',box)
-                self.assertFalse(scout_golden_enabled(partial))
-
-    def test_native_bright_scout_title_reuses_exact_selected_name_for_perk_check(self):
+    def test_native_bright_scout_title_reuses_exact_selected_name(self):
         frame=self.frame()
         with Image.open(ROOT/'tests/fixtures/scout_inventory_bright_title_roi.png') as title:
             frame.paste(title,(1076,160))
         self.assertEqual(read_selected_tower(frame),('scout','unequip'))
         self.assertIsNone(verify_inventory(frame))
-        for box in ((1076,160,1370,215),(1190,665,1320,701),(1095,505,1174,545)):
+        for box in ((1076,160,1370,215),(1190,665,1320,701)):
             missing=frame.copy();missing.paste('black',box)
             with self.subTest(missing=box):
                 self.assertIsNotNone(verify_inventory(missing))
@@ -141,12 +57,10 @@ class LoadoutTests(unittest.TestCase):
             ImageDraw.Draw(frame).rectangle((x-25,750,x+25,805),fill='magenta')
         self.assertIsNone(verify_inventory(frame))
 
-    def test_v031_golden_perk_requires_text_not_colored_marker(self):
-        f=self.frame()
-        ImageDraw.Draw(f).rectangle((1180,720,1208,754),fill='black')
-        self.assertIsNone(verify_inventory(f))
-        ImageDraw.Draw(f).rectangle((1095,505,1174,545),fill='black')
-        self.assertIsNotNone(verify_inventory(f))
+    def test_perk_control_is_not_a_setup_requirement(self):
+        frame=self.frame()
+        frame.paste('black',(1093,505,1210,545))
+        self.assertIsNone(verify_inventory(frame))
 
     def test_blank_or_wrong_state_is_rejected(self):
         self.assertIsNotNone(verify_inventory)

@@ -51,7 +51,7 @@ def preflight(key):
             'map_name': 'Dead Ahead' if golden else 'Wretched Front',
             'mode': 'Easy' if golden else 'Hardcore',
             'solo_verified': True, 'loadout_verified': True,
-            'perk_verified': True, 'profile_verified': True}
+            'profile_verified': True}
 
 
 def gems_xp_preflight(**changes):
@@ -241,7 +241,7 @@ class RotationJournalTests(unittest.TestCase):
         self.assertEqual((journal.progress.loop_index, journal.progress.leg_index,
                           journal.progress.successful_runs, journal.progress.completed), (1, 0, 0, False))
 
-    def test_unverified_perk_never_counts_even_with_a_complete_receipt(self):
+    def test_explicit_failed_legacy_perk_receipt_keeps_historical_credit_status(self):
         journal = self.journal()
         receipt = golden_result()
         proof = {**preflight('golden_scout_ten'), 'perk_verified': False}

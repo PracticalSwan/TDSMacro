@@ -77,7 +77,8 @@ def _preflight_matches(leg, profile, proof):
             and proof.get('mode') == profile.mode
             and proof.get('solo_verified') is True
             and proof.get('loadout_verified') is True
-            and proof.get('perk_verified') is True
+            # Preserve the credit status of explicitly failed legacy receipts.
+            and proof.get('perk_verified', True) is True
             and proof.get('profile_verified') is True)
     if not matched or profile.key != 'hardcore_gems_xp':
         return matched

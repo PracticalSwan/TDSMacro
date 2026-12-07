@@ -19,7 +19,7 @@ Windows automation for **Roblox Tower Defense Simulator** using guarded mouse/ke
 
 1. On Windows 11, download and extract the **entire** release folder. Keep `TDSMacro.exe`, `_internal`, assets, calibration, strategy files and notices together. For the maintainer, the standard installation is `dist/TDSMacro`.
 2. Launch the official Store Roblox TDS client, enter the lobby, configure English UI, **1920×991 physical client at 120 DPI**, **UI Scale Large**, vertical upgrades, Roblox **Graphics Mode Manual / Graphics Quality lowest**, and supported normal-speed mode. Keep Roblox unobstructed and in the foreground during gameplay.
-3. **Equip manually** the exact tower order and perk for the selected strategy. Auto-Equip is disabled because the game does not expose independently verified empty-slot labels. Golden Scout requires an active Golden perk.
+3. **Equip manually** the exact tower order and perk for the selected strategy. Auto-Equip is disabled because the game does not expose independently verified empty-slot labels. Golden Scout requires an active Golden perk. Set skills and perks manually; the macro does not inspect them, and relies on actual live cash, prices and results.
 4. Select a strategy on the **Run setup** dashboard. Press **Start / F1**; Roblox must remain the sole foreground input target. Use **F2** for safe stop, **F8/Escape** for emergency stop. Closing the app requests a stop.
 5. Observe a native match and result. The worker confirms actions instead of blindly repeating uncertain purchases, can recover a verified client failure within a limited budget, and repeats successful matches until stopped or a safety gate fails.
 

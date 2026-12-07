@@ -60,32 +60,6 @@ class NavigationTests(unittest.TestCase):
         clicks = [event for event in self.platform.events if event == ("left_down",)]
         self.assertEqual(len(clicks), 4)
 
-    def test_owned_regular_crook_requires_two_equipped_disabled_frames_without_clicks(self):
-        from types import SimpleNamespace
-        nav=self.nav([])
-        nav.observer=SimpleNamespace(observe=lambda frame:SimpleNamespace(state='inventory_list'))
-        with patch('tds_auto.navigation.read_selected_tower',return_value=('crook boss','unequip')), \
-             patch('tds_auto.navigation.crook_golden_disabled',side_effect=(True,True)) as control:
-            self.assertEqual(nav.verify_regular_crook_boss(),'disabled_golden_control')
-        self.assertEqual(control.call_count,2)
-        self.assertEqual(self.platform.events,[])
-
-    def test_changed_owned_crook_perk_or_identity_stops_without_catalog_or_input(self):
-        from types import SimpleNamespace
-        for details,disabled in (
-            ([('crook boss','unequip')]*2,[True,False]),
-            ([('crook boss','unequip'),('scout','unequip')],[True]),
-            ([('crook boss','unequip'),('crook boss','equip')],[True]),
-        ):
-            with self.subTest(details=details,disabled=disabled):
-                nav=self.nav([])
-                nav.observer=SimpleNamespace(observe=lambda frame:SimpleNamespace(state='inventory_list'))
-                with patch('tds_auto.navigation.read_selected_tower',side_effect=details), \
-                     patch('tds_auto.navigation.crook_golden_disabled',side_effect=disabled):
-                    with self.assertRaisesRegex(StopRun,'disabled Golden control changed'):
-                        nav.verify_regular_crook_boss()
-                self.assertEqual(self.platform.events,[])
-
     def test_new_survival_layout_skips_obsolete_play_menu_step(self):
         for state in ('survival_menu_2200','survival_menu_current'):
             with self.subTest(state=state):

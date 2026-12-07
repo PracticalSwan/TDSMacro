@@ -11,10 +11,8 @@ from .loadout import (
     INVENTORY_LIST_STATES,
     SELECTED_INVENTORY_SLOTS,
     SELECTED_INVENTORY_SLOTS_HIGH,
-    crook_golden_disabled,
     read_selected_tower,
     same_inventory_button,
-    scout_golden_enabled,
 )
 from .loadout import named_inventory_action_point
 from .recording import append_jsonl
@@ -31,7 +29,6 @@ XP_TOWERS = frozenset(OPTIONAL_TOWERS[key].name.casefold() for key in PROOF_OPTI
 class LoadoutProofPlan:
     required: tuple[tuple[int, str], ...]
     sentinels: tuple[str, ...]
-    perks: tuple[tuple[int, str], ...]
 
     @classmethod
     def for_strategy(cls, strategy, optional=None):
@@ -39,40 +36,32 @@ class LoadoutProofPlan:
         if key == "golden_scout_nine":
             raise StopRun("Golden Scout 9 is retired and cannot be selected.", kind="setup")
         if key == "golden_scout_ten":
-            return cls(((1, "scout"),), ("boomerang", "crook boss", "farm", "operator"), ((1, "golden"),))
+            return cls(((1, "scout"),), ("boomerang", "crook boss", "farm", "operator"))
         if key == "hardcore_gems_three":
-            return cls(CORE_LOADOUT, ("operator", "scout"), ((2, "regular"),))
+            return cls(CORE_LOADOUT, ("operator", "scout"))
         if key != "hardcore_gems_xp" or optional not in PROOF_OPTIONAL_KEYS:
             raise StopRun("Only the three known v1 loadout profiles are supported.", kind="setup")
         name = OPTIONAL_TOWERS[optional].name.casefold()
         sentinels = ("operator",) if name == "scout" else ("scout",)
-        perks = ((2, "regular"),) + (((4, "golden"),) if name == "scout" else ())
-        return cls(CORE_LOADOUT + ((4, name),), sentinels, perks)
+        return cls(CORE_LOADOUT + ((4, name),), sentinels)
 
     def __post_init__(self):
         required = tuple((slot, str(name).casefold()) for slot, name in self.required)
         sentinels = tuple(str(name).casefold() for name in self.sentinels)
-        perks = tuple((slot, str(kind).casefold()) for slot, kind in self.perks)
         object.__setattr__(self, "required", required)
         object.__setattr__(self, "sentinels", sentinels)
-        object.__setattr__(self, "perks", perks)
         if required == ((1, "scout"),):
-            exact = (("boomerang", "crook boss", "farm", "operator"), ((1, "golden"),))
+            exact = ("boomerang", "crook boss", "farm", "operator")
         elif required == CORE_LOADOUT:
-            exact = (("operator", "scout"), ((2, "regular"),))
+            exact = ("operator", "scout")
         elif (len(required) == 4 and required[:3] == CORE_LOADOUT
               and required[3][0] == 4 and required[3][1] in XP_TOWERS):
             optional = required[3][1]
-            exact = (("operator",) if optional == "scout" else ("scout",),
-                     ((2, "regular"),) + (((4, "golden"),) if optional == "scout" else ()))
+            exact = ("operator",) if optional == "scout" else ("scout",)
         else:
             raise StopRun("Only an exact authorized v1 loadout profile is supported.", kind="setup")
-        if sentinels != exact[0] or perks != exact[1]:
-            raise StopRun("Sentinels and perk guards must match the exact v1 profile.", kind="setup")
-
-    def perk_for(self, slot):
-        return dict(self.perks).get(slot)
-
+        if sentinels != exact:
+            raise StopRun("Sentinels must match the exact v1 profile.", kind="setup")
 
 class CausalLoadoutProver:
     """One explicit, non-resumable transaction for one live Session."""
@@ -112,15 +101,15 @@ class CausalLoadoutProver:
             raise StopRun("Proof invalidated; start a fresh explicit transaction.", kind="setup")
         self.session.driver.check()
 
-    def _stable(self, expected=None, perk_slot=None, *, transition_from=None):
-        deadline, last, identities, perks = self.session.now() + 5, None, 0, 0
+    def _stable(self, expected=None, *, transition_from=None):
+        deadline, last, identities = self.session.now() + 5, None, 0
         while self.session.now() < deadline:
             frame = self._frame()
             observed = read_selected_tower(frame, self.session.ocr)
             if transition_from is not None and observed == transition_from:
                 # Inventory may still render the exact pre-click details.
                 # Observe within this deadline; never repeat any input.
-                identities = perks = 0
+                identities = 0
                 last = None
                 self.session.driver.wait(.15)
                 continue
@@ -130,24 +119,14 @@ class CausalLoadoutProver:
                 self._fail(f"Readable selected identity mismatch: expected {expected}, read {observed}.", kind="failure")
             matched = observed is not None and (expected is None or observed == expected)
             identities = identities + 1 if matched and observed == last else 1 if matched else 0
-            positive = matched and (perk_slot is None or self._perk_positive(observed[0], frame, perk_slot))
-            perks = perks + 1 if positive else 0
             last = observed
-            if identities >= 2 and perks >= 2:
+            if identities >= 2:
                 self._last_identity = observed
                 return observed
             self.session.driver.wait(.15)
         self._fail(f"Selected details did not verify twice in five seconds: {expected}.")
 
-    def _perk_positive(self, name, frame, slot):
-        kind = self._plan.perk_for(slot)
-        if kind == "golden":
-            return name == "scout" and scout_golden_enabled(frame)
-        if kind == "regular":
-            return name == "crook boss" and crook_golden_disabled(frame)
-        return True
-
-    def _guarded_click(self, point, required, expected, perk_slot, label, action=False):
+    def _guarded_click(self, point, required, expected, label, action=False):
         self._journal(f"{label}_before", required=required, point=point, expected=expected)
         previous = self.session.driver.before_click
         try:
@@ -166,7 +145,7 @@ class CausalLoadoutProver:
 
             self.session.driver.before_click = gate
             self.session.driver.click(*point)
-            observed = self._stable(expected, perk_slot, transition_from=required)
+            observed = self._stable(expected, transition_from=required)
         except Exception as exc:
             self.invalidate(f"{label}_error:{type(exc).__name__}")
             raise
@@ -175,7 +154,7 @@ class CausalLoadoutProver:
         self._journal(f"{label}_after", before=required, after=observed)
         return observed
 
-    def _indexed(self, slot, expected_name, perk_slot=None):
+    def _indexed(self, slot, expected_name):
         if self._last_identity is None:
             self._last_identity = read_selected_tower(self._frame(), self.session.ocr)
         current = self._last_identity
@@ -185,7 +164,7 @@ class CausalLoadoutProver:
             if current is None or current[0] != base:
                 self._fail("The different-base indexed identity was not verified by Navigator.")
             self._last_identity = current
-        return self._guarded_click(_slot_point(slot), current, (expected_name, "unequip"), perk_slot, f"slot_{slot}")
+        return self._guarded_click(_slot_point(slot), current, (expected_name, "unequip"), f"slot_{slot}")
 
     def _button_point(self, name, action):
         deadline, point, matches = self.session.now() + 5, None, 0
@@ -205,7 +184,7 @@ class CausalLoadoutProver:
 
     def _action(self, name, action):
         expected = (name, "unequip" if action == "equip" else "equip")
-        return self._guarded_click(self._button_point(name, action), (name, action), expected, None, "action", action=True)
+        return self._guarded_click(self._button_point(name, action), (name, action), expected, "action", action=True)
 
     def _equip(self, sentinel):
         found = self.navigator.search_tower(sentinel)
@@ -215,7 +194,7 @@ class CausalLoadoutProver:
         self._action(sentinel, "equip")
 
     def _verify_slots(self, mapped):
-        return {slot: self._indexed(slot, name, slot) for slot, name in sorted(mapped.items())}
+        return {slot: self._indexed(slot, name) for slot, name in sorted(mapped.items())}
 
     def _remove(self, mapped, slot, sentinel):
         # The preceding prefix verification already bound this last sentinel

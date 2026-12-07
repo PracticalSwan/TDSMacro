@@ -307,18 +307,6 @@
           "vip_maps_2202_normal.png",
           "vip_maps_dec3_normal.png"
         ]
-      },
-      {
-        "file": "vip_maps_2.png",
-        "box": [
-          757,
-          827,
-          1164,
-          846
-        ],
-        "alternatives": [
-          "vip_maps_dec3_exit.png"
-        ]
       }
     ],
     "match_ready": [

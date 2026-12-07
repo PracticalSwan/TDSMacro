@@ -248,7 +248,7 @@ def resolve_worker_profile(config, *, root=ROOT):
             if not GOLDEN_TICKETS_QUALIFIED:
                 raise ValueError('Time Scale ticket controls have not been natively qualified.')
         if leg.preset_name is not None:
-            raise ValueError('Preset switching requires positive lobby verification of all five ordered slots and required perks.')
+            raise ValueError('Preset switching requires positive lobby verification of all five ordered slots.')
         if config.mode == 'single' and leg.successful_runs != 1:
             raise ValueError('A single-strategy quota is not supported by this worker.')
         if (config.mode == 'rotation' and leg.strategy_key.startswith('hardcore_')

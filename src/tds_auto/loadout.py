@@ -1,7 +1,5 @@
 """Read-only loadout checks; callers own any separately authorized equip action."""
 import re
-from functools import lru_cache
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -41,69 +39,6 @@ INVENTORY_SEARCH_TOWERS=LOADOUT_SEARCH_TOWERS|OPTIONAL_EXP_TOWERS.keys()|{'milit
 INVENTORY_LIST_STATES=frozenset({'inventory_list','inventory_list_2192','inventory_search_2192','inventory_scout'})
 HARDCORE_HOTBAR_POINTS={1:(760,925),2:(865,925),3:(960,925),4:(1060,925),5:(1154,925)}
 
-CROOK_SKINS_HEADING=(319,228,590,290)
-CROOK_GOLDEN_CARD=(865,402,1005,466)
-CROOK_SKINS_BUTTON=(1310,650,1440,755)
-CROOK_SKINS_RETURN=(595,818,760,883)
-CROOK_GOLDEN_CONTROL=(1093,505,1210,545)
-_CROOK_GOLDEN_CONTROL_INTERIOR=(2,4,114,38)
-
-
-@lru_cache(maxsize=1)
-def _crook_disabled_control():
-    directory=Path(__file__).resolve().parents[2]/'assets/ui_2191'
-    controls=[]
-    for name in ('crook_golden_disabled.png','crook_golden_disabled_relaunch.png'):
-        with Image.open(directory/name) as image:
-            controls.append(np.asarray(image.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L')))
-    return tuple(controls)
-
-
-def crook_golden_disabled(frame):
-    """Match the complete native off control, including its dark fill and glyph.
-
-    This is a perk-control check, never a tower portrait or skin identity check.
-    The caller must separately verify the equipped Crook Boss on each frame.
-    Hovered, enabled, missing and changed controls remain unverified.
-    """
-    if frame.size!=(1920,991):
-        return False
-    control=frame.crop(CROOK_GOLDEN_CONTROL)
-    pixels=np.asarray(control.convert('RGB'))
-    # The native off fill is translucent over the animated model. Require its
-    # dark state separately from the complete high-agreement control glyphs.
-    if float((pixels.max(axis=2)<120).mean())<.6:
-        return False
-    # Rounded outside corners expose moving terrain. Keep both complete label
-    # and perk glyph inside the control, with the original agreement threshold.
-    actual=np.asarray(control.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L'))
-    return any(cv2.matchTemplate(actual,reference,cv2.TM_CCOEFF_NORMED)[0,0]>=.97
-               for reference in _crook_disabled_control())
-
-
-@lru_cache(maxsize=1)
-def _scout_enabled_control():
-    directory=Path(__file__).resolve().parents[2]/'assets/ui_2191'
-    controls=[]
-    for name in ('scout_golden_enabled.png','scout_golden_enabled_dec3_1.png',
-                 'scout_golden_enabled_dec3_4.png'):
-        with Image.open(directory/name) as image:
-            controls.append(np.asarray(image.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L')))
-    return tuple(controls)
-
-
-def scout_golden_enabled(frame):
-    """Require the complete enabled perk control and its observed yellow fill."""
-    if frame.size!=(1920,991):return False
-    control=frame.crop(CROOK_GOLDEN_CONTROL)
-    pixels=np.asarray(control.convert('RGB'))
-    red,green,blue=(pixels[:,:,i] for i in range(3))
-    if float(((red>180)&(green>140)&(blue<120)).mean())<.5:return False
-    actual=np.asarray(control.crop(_CROOK_GOLDEN_CONTROL_INTERIOR).convert('L'))
-    return any(cv2.matchTemplate(actual,reference,cv2.TM_CCOEFF_NORMED)[0,0]>=.97
-               for reference in _scout_enabled_control())
-
-
 def _inventory_list_open(frame):
     return frame.size==(1920,991) and Observer().observe(frame).state in INVENTORY_LIST_STATES
 
@@ -126,29 +61,6 @@ def exact_caption_point(frame, area, label, ocr):
         centers.append((area[0] + (left+right)//2, area[1] + (top+bottom)//2))
     first, second = centers
     return first if max(abs(a-b) for a,b in zip(first,second)) <= 5 else None
-
-
-def crook_catalog_heading(frame, ocr):
-    """Verify the literal catalog title despite the heading's native shadow."""
-    return any(exact_caption_point(frame, box, 'crook boss skins', ocr) is not None
-               for box in (CROOK_SKINS_HEADING, (324, 239, 583, 279)))
-
-
-def locked_crook_golden_catalog(frame, ocr):
-    """Read a visibly locked Golden skin on the exact Crook Boss catalog.
-
-    The game grants the Golden perk with the corresponding skin. An owned
-    skin or an unreadable catalog cannot establish that the perk is inactive.
-    """
-    if not crook_catalog_heading(frame, ocr):
-        return False
-    title = frame.crop((1080,166,1245,204))
-    # The lower line can shift down enough to clip the bottom of its glyphs.
-    rarity = frame.crop((1080,203,1205,247))
-    return (ocr.read(ink(title)).strip().casefold() == 'golden'
-            and ocr.read(rarity).strip().casefold() == 'golden'
-            and exact_caption_point(frame, (1215,630,1320,675), 'crate', ocr) is not None
-            and exact_caption_point(frame, (1340,630,1457,675), 'preview', ocr) is not None)
 
 
 def _search_field_lines(frame, ocr, *, area=INVENTORY_SEARCH_BOX,
@@ -393,12 +305,12 @@ def verify_hardcore_loadout(slots, *, optional_tower=None, require_optional=None
 
 
 def verify_inventory(frame):
-    """Verify the equipped Scout and Golden perk from the inventory details.
+    """Verify the equipped Scout identity from the inventory details.
 
     Tower portraits and model appearances are deliberately never inspected.
     """
     # The modern inventory shell verifies its independent toolbar captions.
-    # The selected title, action and perk supply the details; an older
+    # The selected title and action supply the details; an older
     # Scout-specific visual classification is not additional identity proof.
     if not _inventory_list_open(frame):
         return 'Expected the Scout inventory details.'
@@ -407,6 +319,4 @@ def verify_inventory(frame):
         return 'The readable selected tower name is not Scout.'
     if action!='unequip':
         return 'The selected Scout is not confirmed equipped.'
-    if not scout_golden_enabled(frame):
-        return 'The Golden Scout perk is not confirmed enabled.'
     return None

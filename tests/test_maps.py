@@ -911,20 +911,6 @@ class MapTests(unittest.TestCase):
             self.assertEqual(read_boards(frame),())
             self.assertEqual(visible_target(frame).title,'Dead Ahead')
 
-    def test_vip_requires_actual_target_card_not_query_rendering(self):
-        from tds_auto.maps import vip_target_matches
-        with Image.open(ROOT/'tests/fixtures/vip_search_target.png') as frame:
-            self.assertTrue(vip_target_matches(frame))
-            frame.paste('black',(660,217,796,252))
-            self.assertTrue(vip_target_matches(frame))
-            frame.paste('black',(635,350,752,398))
-            self.assertFalse(vip_target_matches(frame))
-
-    def test_search_caret_does_not_become_a_trailing_letter(self):
-        from tds_auto.maps import vip_target_matches
-        with Image.open(ROOT/'tests/fixtures/vip_search_caret.png') as frame:
-            self.assertTrue(vip_target_matches(frame))
-
     def test_exact_vote_prompt_is_read_from_local_neutral_text(self):
         from tds_auto.maps import vote_prompt
         with Image.open(ROOT/'tests/fixtures/vote_prompt.png') as frame:
@@ -1038,22 +1024,12 @@ class MapTests(unittest.TestCase):
         self.assertFalse(map_vote_screen(Image.new('RGB',(1920,991))))
         self.assertFalse(map_vote_screen(Image.new('RGB',(1000,750))))
 
-    def test_caret_inside_the_search_crop_does_not_break_exact_query_verification(self):
-        from tds_auto.maps import vip_target_matches
-        with Image.open(ROOT/'tests/fixtures/vip_search_caret_edge.png') as frame:
-            self.assertTrue(vip_target_matches(frame))
-
     def test_red_map_thumbnail_is_not_a_fifth_board_header(self):
         with Image.open(ROOT/'tests/fixtures/boards_red_thumbnail.png') as frame:
             boards=read_boards(frame)
             self.assertEqual(len(boards),4)
             self.assertEqual([b.index for b in boards],[1,2,3,4])
             self.assertIsNone(find_target(boards))
-
-    def test_scene_edge_beneath_query_is_not_an_extra_letter(self):
-        from tds_auto.maps import vip_target_matches
-        with Image.open(ROOT/'tests/fixtures/vip_query_scene_noise.png') as frame:
-            self.assertTrue(vip_target_matches(frame))
 
     def test_unique_target_returns_canonical_title_for_guarded_voting(self):
         for name,raw in [('Dead Ahead','C Dead Ahead'),('Dead Ahead','i, Dead Ahead'),

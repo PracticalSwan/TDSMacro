@@ -1,5 +1,9 @@
 # Bugs found — active TDS Macro defect register
 
+## December 7 22:32 ICT - superseding owner scope correction
+
+Remove VIP card/title/exit-caption recognition and automatic skill/perk checks rather than accumulating more special-case recognizers. The selector retains only its two independent existing tab anchors; type the exact search, click the calibrated non-purchase result once, then require the exact actual target board before Vote/Ready. No repeated click. Eliminate separate Golden perk verification, Crook Boss skin catalog visit, optional Scout perk inspection and preset perk reads. The user configures correct variants and skills; no inferred perk facts in new receipts. Preserve gameplay input and reward guards. Camera-loop recurrence in frozen attempt_003 (alternating real rows around 934 and 998 with intervening distorted captions), return footing in attempt_004 and bilateral snow footing in attempt_005 remain observed; no new speculative camera route.
+
 ## December 7 22:19 ICT - post-vote and VIP recognition regressions
 
 OBS-076: original 20:21 source stopped cooperatively after five credits/2250 Coins/six relaunches. Last failure after Vote: three aligned real caption panels plus a 60x23px clipped fragment at the right edge, rejected by the existing 18px maximum. The new bound is 23px only after Vote, with unchanged three-panel geometry, exact title and unique badge=1 requirements. Initial four-board binding, pre-vote (including holiday Wretched Front) and camera reads remain unchanged. Masked saved frame red/green test and actual title/badge controller regression pass; missing title/badge/neighbor and wide edge fail closed.

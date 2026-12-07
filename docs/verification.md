@@ -1,5 +1,9 @@
 # Verification
 
+## December 7 22:32 ICT - simplified recognition scope
+
+Exact c9a84f3 Windows CI 47852999327 succeeded. Owner supersedes VIP card/exit-caption and automatic skill/perk recognition. New regression coverage confirms selector operation with missing card and exit caption but not missing either tab, one selection and no selection when modal is lost, equipped tower identity without perk images, no skin-catalog or numeric XP detour, and receipt accounting without a new perk field. Existing historical explicit failed-perk receipt remains uncredited. New runtime must pass full regression and exact native qualification before promotion; current frozen worker is undisturbed.
+
 ## December 7 22:19 ICT - frozen and new recognition verification
 
 - Exact 3e68126 hosted CI run 47840021408 succeeded (1100 tests/57 suites). Artifact 16068638090 ZIP digest 6bf7736133845acb832b96af4d494270cae693190318257b464c808e9c9821c5, CRC/path/duplicate checks passed. All 172 assets, seven calibrations and two strategy files match committed content; package 508 files. EXE SHA256 50e590d847401779717fa3c6b7a0ab8305d588b2f3acf87dd7513d261e8fc75d; frozen self-check passed (v0.5.6, 50 actions, 22 observer states, 14 Hardcore phases, Tcl 9.0.4). GUI launched after old worker and GUI closed normally. Standard installation unchanged.

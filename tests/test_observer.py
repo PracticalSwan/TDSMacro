@@ -104,28 +104,28 @@ class ObserverTests(unittest.TestCase):
         self.assertLess(observed.scores['squad_hardcore'],.90)
         self.assertEqual(observed.state,'squad_easy')
 
-    def test_holiday_vip_selector_requires_two_tabs_and_exact_exit_caption(self):
+    def test_holiday_vip_selector_requires_two_tabs_only(self):
         for name in ('menu','menu_shadow'):
             with Image.open(ROOT/f'tests/fixtures/holiday_vip_{name}_dec5_roi.png') as source:
                 frame=source.copy()
             self.assertEqual(self.observer.observe(frame).state,'vip_maps',name)
-            for box in ((629,263,701,288),(784,263,857,288),(745,820,1175,850)):
+            for box in ((629,263,701,288),(784,263,857,288)):
                 missing=frame.copy();missing.paste('black',box)
                 self.assertNotEqual(self.observer.observe(missing).state,'vip_maps')
 
-    def test_holiday_vip_exit_caption_recovers_bright_glyphs_not_background(self):
+    def test_holiday_vip_selector_does_not_require_exit_caption_or_card(self):
         with Image.open(ROOT/'tests/fixtures/holiday_vip_exit_bright_dec7_roi.png') as source:
             frame=source.copy()
+        frame.paste('black',(745,820,1175,850))
+        frame.paste('black',(635,350,752,398))
         self.assertEqual(self.observer.observe(frame).state,'vip_maps')
-        for box in ((629,263,701,288),(784,263,857,288),(745,820,1175,850),
-                    (920,827,1000,846)):
+        for box in ((629,263,701,288),(784,263,857,288)):
             missing=frame.copy()
             missing.paste('black',box)
             self.assertNotEqual(self.observer.observe(missing).state,'vip_maps',box)
 
-    def test_current_vip_selector_keeps_all_three_existing_anchor_checks(self):
-        samples = (((629,263,701,288),'all_maps'), ((784,263,857,288),'normal'),
-                   ((757,827,1164,846),'exit'))
+    def test_current_vip_selector_keeps_two_independent_tab_checks(self):
+        samples = (((629,263,701,288),'all_maps'), ((784,263,857,288),'normal'))
         frame = Image.new('RGB', (1920,991))
         for box, suffix in samples:
             with Image.open(ROOT/'assets/ui_2191'/f'vip_maps_dec3_{suffix}.png') as crop:
@@ -136,11 +136,11 @@ class ObserverTests(unittest.TestCase):
             missing.paste('black',box)
             self.assertNotEqual(self.observer.observe(missing).state,'vip_maps')
 
-    def test_v2202_vip_selector_all_three_independent_text_labels(self):
+    def test_v2202_vip_selector_both_tab_labels(self):
         with Image.open(ROOT/'tests/fixtures/vip_maps_2202_labels.png') as source:
             frame=source.copy()
         self.assertEqual(self.observer.observe(frame).state,'vip_maps')
-        for box in ((629,263,701,288),(784,263,857,288),(757,827,1164,846)):
+        for box in ((629,263,701,288),(784,263,857,288)):
             partial=frame.copy()
             partial.paste('black',box)
             with self.subTest(box=box):

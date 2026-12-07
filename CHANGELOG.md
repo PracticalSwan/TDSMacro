@@ -2,6 +2,8 @@
 
 ## v1.0 integration in progress
 
+- Owner-directed simplification: remove VIP card and exit-caption OCR, skill/perk recognition, Crook Boss skin-catalog checks and perk-specific preset/optional-tower checks. Retain manual loadout prerequisites, exact tower/map/result evidence and transaction guards. Remove obsolete active recognition templates; preserve historical evidence.
+
 - Fix three measured Christmas recognition refusals: clipped far-right caption after Vote only, brighter existing exact VIP exit-caption glyph mask, and narrow left return rim with both original stripe witnesses. Preserve full initial board binding, exact target and unique vote, all footing, input, recovery and spending guards. Saved-frame and controller regressions pass; native acceptance pending.
 
 - Center the guarded Items click within the existing recognized caption; recover a transient incomplete VIP camera turn using two fresh stationary four-panel/footing reads; reuse the existing higher pad stripes for the measured narrow VIP return rim. Record failed railway landing evidence separately. Keep existing exact recognition, crossing, spending, single-input and recovery safeguards. Native acceptance pending.
