@@ -1,5 +1,174 @@
 # Bugs found — active TDS Macro defect register
 
+## December 7 20:22 ICT - empty camera search loops and integrated maintenance
+
+OBS-076: Luna session app_20261207_120347_601373 ended on an explicit stop with 18 reconciled victories, 8100 Coins and 16 relaunches. Attempts 003 and 016 each contained 25 consecutive empty camera observations. Native views show that the reversing local +/-20px search repeatedly revisits the same small arc, including when the camera faces away from the boards. After three empty probes, reuse the existing 120px coarse orbit in a fixed direction until an actual anchor returns. Retain the original 24-search/42-read limits, partial-row fine corrections, two real stationary four-panel confirmations, wooden margins and all subsequent crossing, landing and vote guards. No additional OCR, inferred board or walk. New regression tests reproduce the loop and controlled reacquisition; 25 camera tests passed. Native use of the rare coarse branch remains unverified.
+
+Reviewed the recent rail and VIP failures. Existing staged far/middle/left-post fixes and strict depth/recenter checks are preserved. The broad left post lacks an independent inner snow witness; do not widen clearance. Latest VIP-return title frames 001/011 yielded Deau Ahead or unrelated names; neither raw nor grayscale OCR establishes literal Dead Ahead. Do not repair the typo or guess the board. No further recognition exception is justified by those frames.
+
+## December 7 - broad left railway post and VIP return
+
+Replay after credit 16 saw 48 valid entries but no clear sample. The final native frame shows an 81px left post at x=831–911 and no independent inner snow witness; the narrower left-post correction cannot qualify it. The following recovery reached the VIP return with four real boards but no exact Dead Ahead, so it correctly withheld the vote. The next recovery credited win 17. No evidence supports changing either gate.
+
+## December 7 - incompletely observed rail entry after relaunch
+
+Attempt 009 reached valid physical depth but showed only three qualified captions. The first lower-band four-contour read was too narrowly spaced; later frames still lacked the third caption, and the final depth was unknown. Keep the full row and depth requirements. Auto Recovery relaunched successfully and the following launch won two matches.
+
+## December 7 - shifted middle railway post
+
+Replay after match 11 had 47 valid entries without a clear read. Its full 42px shaft at x=1055-1096 clipped the regular right patch (67% snow), but the existing adjacent and outer patches still had 84.1-94% snow. Match this second measured shaft in the same middle-post branch and preserve every existing snow, cart, depth and temporal check. Native masked footage passes; removing any witness still vetoes.
+
+## December 7 - left railway post and short of the landing
+
+Replay after match 8 stopped before the crossing. The measured 68px shaft at x=838-905 obstructed the left witness; the actual clear frame retained snow just outside and inside the shaft plus both opposite patches. Verify the full shaft and all four patches (at least 80% on the narrow inner patch). Native train and earlier wider-post frames still fail. The cart veto, strict depth and two fresh clear frames after a blocked frame are unchanged.
+
+After match 9 the crossing began from valid entry and clear frames, but the final landing had only 27.3% right footing versus 100% in the earlier successful landing. No more input was sent. Do not infer a clear landing or increase the jump without evidence.
+
+## December 7 - midway oblique VIP caption
+
+The replay after match 6 reached a fixed E keycap (0.957; x=1300, y=467). Four stationary frames contained literal Override Map, but the ordinary crops clipped it or mixed nearby HUD pixels. Reuse the existing narrower crop only at this measured keycap pose. The native masked regression requires both literal words and the keycap. No changed floor, walk, or two-prompt confirmation checks. Staged; native use is unverified.
+
+## December 7 - railway camera requalification
+
+After the single 6px camera correction, a native frame still had strict depth and wooden margins but only three panels. Previously that first missing caption caused an immediate relaunch. Stay stationary for up to four samples; require two consecutive complete, matching rows at strict depth. Lost wood, shallow depth, changed screen or shifted complete row still veto. No additional turn, walking or crossing authorization. The bounded wait passes simulated occlusion; live qualification is pending.
+
+A separate VIP return still saw four panels but misread the exact title at the final position. The earlier, oblique frame read Dead Ahead, but it cannot authorize movement at the new pose. Do not accept the typo.
+
+## December 7 - middle post during railway replay
+
+After match 9, 46 valid entry samples yielded no clear read. A continuous shaft at x=1057-1102 overlapped the normal right witness (55.6% snow), while the other snow patches beside the shaft were 92-99.5%. Match this narrow three-band shaft and retain the original left witness, independent snow on both sides, an outer right witness, cart veto, strict depth and two fresh clear samples after the blocked read. A masked native fixture reproduces the refusal; missing witnesses and a pasted native train occlusion reject. This branch is staged, not live verified.
+
+The separate replay after match 8 held only three outer-aligned panels through the full camera budget. The projection did not authorize a sidestep. No change is made for that case without a verified fourth panel.
+
+## December 7 - sustained left obstructions during replay
+
+After match 6, the 20-second railway wait never confirmed clearance. The final frame has only 17.9% left snow support, with a broad wooden occlusion and no verified adjacent snow on its inner side; the far-right post exception does not fit. After match 7, the first near-left board frame and all three stationary samples held the same four panels and only 65.3% left footing (100% on the right); the preceding view had both margins at 100%. Neither failure justifies lowering the clearance threshold. No new movement was sent from either rejected pose.
+
+## December 7 - exact vote title at the close left board
+
+The 09:32 build’s second attempt reached the exact Vote control on Dead Ahead board 1 with both snow margins. From approach frames 14–21, hard-mask OCR consistently read “Deao Anead”; waiting alone could not recover it. Native grayscale reads the complete literal in the same geometry. Only at this measured four-board pose and after the verified Vote control, allow that alternate on the first board if the normal read fails. No aliases, lowered template score, extra movement, or post-vote exceptions. The masked native frame passes and removing part of the title fails. Staged; native use unverified. An earlier railway entry lost a real panel while depth was supported; no inferred panel was accepted.
+
+## December 7 - four boards visible before the VIP return title settles
+
+The 09:02 build’s final attempt returned with four real boards and confirmed footing, but its first target read was “Deao Anead”; the existing reference did not match. The generic board reader returned immediately on four boxes. Only after VIP return, reuse its existing stationary four-second budget until exactly one full target name is verified. No new OCR passes per frame, aliases, coordinates or movement. Synthetic replay verifies that a later exact read can proceed and persistent duplicate titles never vote. Native result pending.
+
+## December 7 - railway landing witness behind the far-right post
+
+The 09:02 build’s first attempt recorded 46 valid rail-entry reads in 48 samples, but no clear read. Its saved staging frame has strict depth and an unobstructed view on both sides of a real wooden shaft at x=1109–1149; the shaft covers the ordinary and fallback right snow patches. The failed final frame shows the same post and blocked snow. Recognize just this fully anchored post span, requiring additional clear snow directly on both sides. Keep the original left witnesses, cart veto, strict depth and blocked-to-two-fresh-clear sequence. Masked native clear/blocked frames and missing-anchor tests pass; the candidate awaits a safe live handoff.
+
+## December 7 - pre-sidestep camera gap behind the Christmas post
+
+At 07:49, recovery stopped a quarter pixel short of the pre-sidestep window (x=982.75 after x=982) when the 12-turn alignment budget ran out. Permit one final 1px camera correction only with four real, matching panel spans, existing bilateral platform proof and a measured approach from the preceding 1px correction. If the next view is still outside, stop; two fresh centered rows remain mandatory before walking. The reproduced refusal now passes; shifted anchors and a still-outside view still fail. The separate rail timeout showed no verified clear view in 20 seconds, so the clearance guard is unchanged.
+
+The 06:26 run’s second recovery loop jumped across the pre-sidestep window: a real four-panel row at x=979.25 followed by a -2 camera correction showed two matching left boards and two right boards merged behind the post. The coarse -20 response jumped to x=1004.625, then the search oscillated and exhausted its budget. Use one -4 camera-only continuation for that measured pair merge and keep the original search on missing anchors. Still require two fresh real centered rows and both wooden margins before sidestepping. The targeted test reproduces the old sweep and verifies the narrow change and missing-anchor case. All 51 holiday session tests passed. The separate railway attempt had no verified clear crossing or physical depth and remains fail-closed.
+
+## December 7 - stationary check after a brief loss of voting-floor proof
+
+The 06:26 Golden Scout run credited two exact 450-Coin victories with a direct replay before the following replay stopped near the left Dead Ahead board. Saved approach frames 00–07 showed both unchanged 100% footing crops; frame 08 shows a full four-panel row with target center x=892 but 67.4% left support and yellow pixels replacing part of that margin. The right margin stayed at 100%. The guard correctly stopped input; the saved frame does not establish whether the obstruction would clear.
+
+At that tightly matched early board-one pose only, following verified prior footing, allow one stationary window of three samples (0.75 seconds maximum). Require two consecutive fresh reads of both original footing margins and all four panels within 3 px before returning to the existing movement or exact-title/Vote checks. No new accepted pixels, movement, or OCR. Persistent obstruction, changed row, or changed screen still stops. The new scripted regression is red-to-green; all 50 holiday session tests and the isolated launcher self-check passed. Candidate staged; native clear/recovery at this exact pose is unverified.
+
+## December 7 06:08 ICT - railway stationary requalification and VIP waypoint return
+
+OBS-076: Last three substantial December 6 GUI sessions independently report 6/8, 14/18 and 3/7 credited wins/relaunches (23/33 total). Latest app_20261206_203627_650305 terminated on user stop during recovery; do not restart automatically. Attempt002's saved staging frame shows verified board/wood entry with physical strip rows 503,450,514,517 (x1056,1080,1101,1125); the next frame loses a board despite both wooden margins. Reuse the existing alternate right-edge pair for this measured mixed-post staging case only, requiring the central clipped strip, nonmissing compatible left strip and two independent right strips. The crossing-depth and train/landing requirements are unchanged. During the existing three stationary rechecks, temporary missing panel evidence now waits without moving; state/wood loss still stops and no movement resumes without a fresh exact entry/depth. Two masked native fixtures reproduce the old refusals; missing-strip/short-depth and permanent-occlusion negatives reject.
+
+Attempt006's failed VIP return has exactly the same four panel boxes as vip_step_06 (immediately after the fifth-step camera turn), while ordinary floor proof is lost; vip_step_05 is the verified frontal waypoint. Preserve the real pre/post-turn panel rows from the existing approach frames. On the return, only if the normal floor gate fails at the same step-count waypoint with matching four panels, perform the already authorized inverse camera turn early and require two fresh matching frontal rows plus verified bilateral footing before sending the remaining A steps. No added walking, no new OCR, no broadened pad colors, no repeat turn. Existing successful return path remains unchanged. Three masked native fixtures support a red/green controlled regression; missing waypoint or lost restored footing stops before further input. Post-turn reacquisition in this test uses preserved frontal frames, not a fresh native execution. Native repeatability is unverified.
+
+## December 6 21:28 ICT - narrow VIP left rim on approach
+
+Attempt 007’s replay refused a stable left-contact approach rim. Three saved views showed 68.3% snow and 31.7% real curved rim covering the remaining contact, 21.3px width and 43/55 rows, opposite snow intact, and two independent existing alternate stripes. Scope recognition to this measured approach-only envelope with the same total support and both stripe anchors. Do not apply it to the separate return refusal: that frame had 31.2% valid left floor and no verified rim.
+
+## December 6 21:00 ICT - pre-sidestep camera probe
+
+The replay lost the second of four boards after the genuine 967.625 / 302.125 pose and a -9/-1 turn. Three matching outer/third anchors remained, but the next -20px move skipped the immediate approach to the pre-sidestep window and entered a coarse loop. Permit one -6px camera-only continuation in this measured region when the three boxes independently match the preceding real row. Missing or shifted witnesses retain the old search. No projected geometry authorizes walking.
+
+## December 6 20:42 ICT - confirm a settled VIP approach
+
+In 20:36 attempt 001, VIP samples 05–08 showed a transient occlusion, then two verified snow samples at roughly 1.01s and 1.56s. All panel edges agreed within 2px except one partial right edge extending 10px between the original capture and both settled images. At the already measured fifth-step stationary pose only, tolerate that one extension; two new full rows must still agree. Missing snow, movement of another edge, or other states fail closed. Attempt 002 had positive entry with unknown depth, then entry recognition dropped while the platform remained visible; no rail gate was altered.
+
+Attempt 003’s oblique board rectangles were identical across three frames, with both margins valid in fresh samples at 0.597s and 1.307s. The old 1s deadline stopped before validating the second. A 1.6s stationary cap when all four panels are detected initially covers this trace. If evidence is still missing, the existing overall read budget stops without movement.
+
+## December 6 20:18 ICT - VIP exit diagnostics
+
+Attempt 016 stopped after VIP return with the old shared error for screen state, board count and snow verification. Those failures now identify the exact missing check in the existing recovery log. The following attempt also refused a VIP approach when bilateral snow was not proven. Evidence does not yet justify relaxing either guard.
+
+## December 6 19:50 ICT - bounded post-sidestep camera probe
+
+Attempt 014 repeatedly lost the genuine four-panel row just below the post-sidestep alignment window (x≈996–997), with the outer panels still aligned when the middle readings merged. The next 20px camera step jumped past that pose. After the same measured small turn, try one 3px continuation only when both outer panels still match. This is camera-only; two fresh, stationary complete rows and every original rail/crossing check are still required. The separate missing-row-with-no-witness and platform-depth failures are not covered. Source staged, not native-verified.
+
+## December 6 19:20 ICT - shared exact VIP caption trim
+
+At 19:20 ICT the existing live worker had nine independently verified wins (4,050 displayed Coins), ten relaunches, and match ten underway. Two direct Play Again entries are verified on separate streaks. The new source reuses the same trimmed caption read for the already measured nearer oblique pose; both additional native frames verify the full literal with the unchanged keycap threshold, while removing the caption still rejects. All 85 map tests and the isolated launcher self-check passed. The separate railway replay with an obscured/merged panel is still blocked by the original four-real-panel requirements. New source not deployed over the active worker.
+
+## December 6 18:50 ICT - steadier literal VIP prompt
+
+The existing worker reached seven independently verified victories (3,150 displayed Coins) with eight relaunches, then Play Again advanced into match eight without another relaunch. A preceding failure was traced to exact VIP text becoming unreadable when the same verified E keycap shifted a few pixels. A single tighter crop in that measured pose reads the literal Override Map on two saved frames; masking the caption still rejects. All 84 map tests and the isolated source launcher self-check passed. The separate camera failure saw no real four-panel row in the required pre-sidestep window; movement remains blocked there. New source is staged, not running.
+
+## December 6 18:19 ICT - camera recenter behind narrow rail post
+
+The live 17:17 worker reached four reconciled wins and then progressed through wave 20 of match five. An additional replay failed where the exposed edge of one genuine interior panel and verified platform depth coexist with a slightly rightward camera angle. Reuse the existing verified narrow-post row for the already bounded stationary correction, without allowing a wider post or a short/missing panel. Across 49 saved entry frames, no standard entry result changed and only one frame newly permitted a 6px camera adjustment. Two complete stationary post-adjustment reads, physical depth and the separate train/landing checks remain mandatory. The new source passed its isolated launcher self-check, 82 map tests and four rail controller tests. A separate board-route stop showed an actual yellow obstruction replacing the left snow margin; it remains fail-closed. No live worker was replaced.
+
+Follow-up at 18:24 ICT: match five was independently reconciled (2,250 displayed Coins total). The next replay failed at a 49px VIP pad rim: both contacts were fully accounted for by snow or the saturated rim, but the normal stripe pair was obscured. Permit the measured approach-only 48–50px pose to use both original higher stripes, keeping the same opposite-foot snow, rim coverage, two stripe checks and exact prompt. Both failing saved frames and missing-witness negative cases pass; all 83 map tests and the isolated launcher self-check passed. Live verification of the combined candidate is pending.
+
+## December 6 17:34 ICT - live victory, railway and VIP return follow-up
+
+The 17:17 candidate verified one wave-20 Dead Ahead/Easy victory (450 displayed Coins; receipt equals ledger; all 50 actions). Direct Play Again failed on the railway with four real panels centered at x=1033.125, outside x=1000–1025 despite verified platform depth, then the first guarded restart failed when a bright reflection covered the VIP return rim. The new source permits one small stationary camera turn for the measured rightward drift only, and then requires two agreeing complete rows and the original entry and depth checks before crossing. The return-only bright rim requires the same saturated core, both stripe anchors and opposite snow contact; approach, prompt, spending and recovery guards are unchanged. Native fixture and controller tests cover both failures and negative cases. The active test worker was not replaced; the isolated source candidate passed launcher self-check and still awaits live repeatability.
+
+## December 6 16:53 ICT - railway and VIP recovery fixes
+
+The 15:33 GUI verified six Dead Ahead/Easy wave-20 victories (2,700 displayed Coins). The original source then recovered repeatedly on holiday transitions. Four saved oblique VIP frames with a verified keycap now read the exact Override Map caption from the same anchored region (original pixels or a tighter crop); a removed caption remains rejected. In a separate repeat, both margins cleared after sidestep five at unchanged four-panel positions. Before the camera turn, allow one bounded stationary recheck requiring two fresh bilateral floor samples and the same four real panels. Finally, a measured railway pose had preserved depth but the post obscured an interior caption. Recover only an actual four-panel lower row with the same three original spans and an interior lower stripe distinguishable from the post; the measured too-short and wider-post samples still reject. In 36 saved entry frames, the new rail reader changed only the reproduced narrow-post failure. No move budget, train-clearance, landing, exact-caption or recovery-limit requirement was removed. The separate source candidate passed its launcher self-check; the active GUI was not replaced. Live repeatability of these changes is pending. A follow-up failure also reproduced a real left caption clipped to 178px at VIP return. A tightly scoped left-edge shape variant restores it only alongside the existing three measured neighbors; removing the caption still blocks, and normal four-panel binding is untouched.
+
+## December 6 16:15 ICT - two source fixes for repeat recoveries
+
+The 15:33 Golden Scout 10 run completed three independently reconciled Dead Ahead/Easy victories and two direct replays before two relaunches. Both new failures were in map selection, not the match: the exact Vote prompt was visible but the decorated Dead Ahead title scored 0.74991, and a real fourth-edge caption reached 47px while the exact Override Map prompt still verified. The tested source keeps the 0.75 title match threshold and two complete words, with one alternate dark-pixel extraction; the 47px correction applies only to the far caption meeting the lower band at VIP return. Wrong or incomplete titles and missing panels still reject. The isolated candidate is staged for the next eligible idle start; the existing worker is not replaced mid-match. Live validation of the fixes and remaining rail reliability are pending.
+
+## December 6 15:20 ICT - two verified wins; final stationary VIP read
+
+The 14:32 GUI run recorded two receipt/ledger matches (900 displayed Coins total), then exhausted three consecutive relaunches after the second credit. Failures included camera/board alignment, unstaged rail position and a VIP caption that first verified on read 16 of 16. The isolated candidate adds exactly one stationary confirmation only when the usual last holiday VIP sample is already positive. No movement, E, caption threshold or rail proof changed. Both reproduced cases pass, as do all 164 session tests. Rail positioning remains open. Candidate not installed or verified live.
+
+## December 6 14:08 ICT - Roblox Home after Solo teleport timeout
+
+The 13:59 Golden Scout 10 run verified the loadout and reached Solo, but did not observe the map vote within the bound. Ordinary recovery Close returned the same native Roblox client to its Home screen without closing its process. Live 1920x991 OCR verified the existing exact Home navigation anchors. Recovery now permits one standard system Close only after two matching fresh Home reads of the same foreground client, with cancellation and original process exit still required. This does not diagnose or bypass the original Solo teleport timeout. The automatic Home fallback is source-tested, not yet verified live.
+
+
+At 14:12 ICT, a normal close of the verified Roblox Home window temporarily hid the original HWND before its process exited. Recovery now waits without input for the original PID to exit in that exact race, then checks again for a replacement before launching. A never-exiting original client cannot trigger a relaunch. All 79 recovery tests pass.
+
+## December 6 08:28 ICT - normalize fixed-post clearance values
+
+The sixth result was independently reconciled with the ledger (2,700 displayed Coins total). Play Again stopped at the fixed-post clearance branch with JSON serialization failure before the next jump; the post-path snow comparison had returned NumPy bool rather than a standard Python bool. The one-line change normalizes the value without changing clearance or recovery rules. The original saved post fixture now asserts exact builtin booleans. Stalled official map selection was confirmed with the prior worker gone; only the corrected isolated candidate may be used on the next eligible handoff.
+
+
+## December 6 08:18 ICT - train cars visible between clear snow patches
+
+At the fifth verified win (2,250 displayed Coins total), the subsequent direct replay accepted two clear snow samples, but the actual launch capture still showed adjacent green and cyan train cars across the corridor. The landing capture shows the avatar carried away on a carriage; floor proof correctly prevented all subsequent movement. A small corridor veto now recognizes the measured adjacent broad green/cyan shapes without changing static entry, depth, positive snow or landing checks. Matched the failed capture only in 35 archived nominally clear frames, including 34 nonmatching samples. Two masked native fixtures reproduce the false approval and retain a clear example. This veto does not claim to recognize every possible train angle and is pending native retest; the working GUI stays on its own verified build.
+
+
+## December 6 07:50 ICT - prevent camera overshoot near a merged panel
+
+Dec 6 07:50 ICT: the third credited victory was followed by a replay camera loop: four physical caption centers got to x981.25; a middle contour then merged, the 20px camera-only fallback overshot to x1005.625, and the correction returned to the same occlusion. The new pre-sidestep fallback uses a 4px camera step for at most three missing reads only when the last genuine row was just below the existing window and the three contours include a merged-width candidate. Projected/merged contours still grant no walking; four real stationary panels, wood, depth, train and locked movement gates stay unchanged. The native trace-derived regression failed before and passed afterward. All 236 map/session tests passed. This candidate is not deployed.
+
+
+## December 6 07:32 ICT - VIP pad stripe partially obscured by gifts
+
+The 07:04 GUI earned a second verified Dead Ahead/Easy wave-20 victory after automatic recovery (900 displayed Coins total, both receipts equal their matching ledgers, both 50/50 with ten level-4 towers). The following direct replay crossed the railway but stopped on a separate sustained VIP rim refusal. The gift stack overlapped the right stripe witness; a lower crop showed the same pad stripes while the independent left stripe, narrow rim shape and both contact thresholds remained mandatory. The approach-only alternate crop accepts native samples 09/10, while sample 08 still rejects on contact and removing either stripe or the opposite foot still rejects. Candidate not yet live.
+
+
+## December 6 07:20 ICT - stationary VIP rim reacquisition
+
+07:20 ICT: recovery attempt 002 crossed the railway but stopped at VIP. Three native frames from the same physical pose showed a single floor refusal followed by two successes from the existing pad-rim guard. The next isolated candidate adds one bounded requalification after six approach steps and the existing camera turn: two consecutive full footing proofs at the same four physical panel positions. No input while proof is missing, no extra step budget, and exact VIP prompt and return gates unchanged. The new native-frame regression fails before and passes after; blanking a panel still blocks movement. This is pending live retest and is not deployed over the existing worker.
+
+
+## December 6 06:51 ICT - Christmas VIP return clips the left caption
+
+OBS-076: GUI run `app_20261206_055041_649500` ended with three verified Golden wins / 1,350 displayed Coins after exhausting a new recovery streak. Attempts 006 and 008 had the exact VIP prompt, but a real left caption was dropped solely because it touched x=0 (246×42 and 264×46 contour). The VIP-return-only reader now requires a broad physical edge caption and three aligned neighbors in the measured layout. Exact prompt, two stationary reads, same-session inverse distance and subsequent footing gates remain unchanged. Two scrubbed native fixtures and a missing-panel negative cover the defect. Attempt 007 remains separately unresolved (platform depth unknown); no crossing guard changed. Native retest awaits a fresh eligible lobby or known disconnect.
+
+Follow-up: attempt 007 stopped before crossing because two depth strips were already warm at the top of the crop and only one edge remained. In stationary staging only, a nonoverlapping adjacent strip measured 534 px alongside the existing 537 px witness. The new fallback requires both top-occluded strips, both independent measured edges and the original depth threshold; the original crossing clearance/depth guards are unchanged. An offline survey covered 118 saved staging/clear frames and preserved all 26 successful crossings; known under-crossing and missing witness negatives reject. This is not in the first VIP retest snapshot.
+
+
+## December 6 05:50 ICT - physical launch depth and camera convergence
+
+OBS-076: The 04:30 GUI stopped uncredited after three relaunches; attempts 002/004 failed camera row verification, attempt 003 under-crossed despite exact geometry and 128.5px spacing. Luna's private platform edge trial independently passed all 21 saved successful launch frames, rejects the failed launch (edge rows 508,509,513) and earlier pose (494,496,500). Integrate bounded wood-edge consensus at x1056/1080/1125: two independent strips with matching depth within 24px and both y>=513, two below threshold means short, otherwise unknown. At verified board/wood entry a short pose continues the existing bounded staging movement; unknown waits stationarily and stops if unresolved. Actual crossing still requires observed blockage, two fresh clear+depth samples and bilateral landing. No extra OCR or longer crossing hold. Three masked native fixtures and red/green session regressions added. Camera attempt004 final real row x992.0/y303.125 had no accepted sidestep, so pre-sidestep range is now 983..992 (still two real stationary rows and both wooden margins). Projected zero-delta camera correction now nudges camera only; reverse a bounded missing-row search after several samples, save existing failure trace. Exact final 1000..1025 staging window unchanged. Native qualification pending. One transient cv2 GaussianBlur exception in an existing title test, full maps rerun 71/71 and holiday 35/35 pass; no evidence-backed change to that reader. New isolated GUI app_20261206_055041_649500 started on confirmed ordinary disconnect via existing recovery; old GUI closed normally.
+
 ## December 6 04:35 ICT - renewed railway, near-board and VIP maintenance
 
 OBS-076: The prior Luna GUI session app_20261206_002017_728233 ended at 01:08 with 3 credited wins, 1,350 coins, 6 total relaunches and three consecutive relaunches since last credit. Attempts 004/006/007 timed out at rail clearance; attempt 007 kept verified entry for all 35 samples without clear consensus. The fixed wooden shaft shifted across the ordinary right snow sample. Native clear frames from attempts 004 and 007 have distinct shaft spans (1103..1137 and 1087..1126); the integrated fallback requires one contiguous 26px shaft across all three bounded height bands, normal left clearance and two independent flanking snow witnesses. Ordinary two-crop clearance, entry distance, blocked-to-two-clear consensus and landing guards are unchanged. Saved train-left/right and erased-anchor/covered-witness negatives reject; same-pose moving-right qualification remains limited by preserved evidence.

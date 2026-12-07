@@ -1,5 +1,131 @@
 # Current project status - December 5, 2026 (Asia/Bangkok)
 
+## December 7 20:22 ICT - combined maintenance qualification
+
+CodeGraph synced four files/527 nodes (two unresolved references). Codex last recorded session remains the December 5/6 occlusion work. Luna's 12:03 run stopped at 18 wins/8100 Coins/16 relaunches. Owner explicitly authorized renewed qualification. Verified idle GUI 32612 closed normally after checking terminal receipt and absence of worker. Combined source includes Luna's 14:20 changes and bounded directional camera search. Local Windows suite: 1098 tests, 1097 passed, one native F1/F2 test blocked by old idle GUI; after normal closure that exact test passed. All 25 camera tests passed. Isolated source candidate dist/maintenance-dec7-2020-camera-search-source: 226 verified runtime hashes, launcher self-check passed. Session app_20261207_202114_634000 started on Golden 10 continuous with automatic recovery enabled and tickets disabled. Fresh map selection passed and gameplay camera check observed without recovery; final match/replay acceptance pending. Installed rollback preserved; no public release without qualification.
+
+### December 7 native Golden Scout requalification
+
+- The 07:07 ICT footing build credited four consecutive Dead Ahead Easy wins (1,800 displayed Coins; all 50 actions each, receipt/ledger match) with three direct replays. The next railway timeout triggered Auto Recovery; a separate camera-budget stop on recovery is covered by the isolated 07:51 source candidate. The candidate was not deployed.
+
+- The third recovery reached match five (26/50 verified actions, eight Scouts), then a foreground interruption stopped input at 07:59. No fifth result was credited. At 08:16 the official client was foreground on the Defeat screen; the exhausted worker was absent. Await a verified idle lobby before starting the staged candidate.
+
+- The first source-candidate start stopped at the loadout guard with a different preset equipped. Applying the existing Golden Scout preset restored Scout in slot 1 with the Golden perk and slots 2–5 empty; no preset or recognizer was modified.
+- The 06:26 ICT GUI session on the 06:08 map candidate credited a Dead Ahead Easy wave-20 victory: 450 displayed Coins, 50/50 confirmed actions, ten level-4 Scouts, exact receipt/ledger agreement. Direct Play Again reached wave 7 and 19 confirmed actions on match two in the same attempt, with no recovery relaunch. Continuous mode and Auto Recovery remain on. This verifies the first replay, not long-run reliability.
+
+- After a verified disconnect, the official client reopened in the background. A scoped foreground restore and idle check started the 07:51 camera candidate at 09:02. Its first attempt timed out at the railway; the 09:07 isolated candidate addresses the confirmed far-right post obstruction without changing movement or recovery limits.
+
+- The 09:32 ICT integrated rail/VIP source build verified one Dead Ahead Easy wave-20 win (450 displayed Coins, all 50 actions, ten level-4 Scouts, exact receipt/ledger match). Direct replay reached wave 8 with 22 verified actions and no recovery relaunch. Both crossings used the usual clear lane, so the new far-right post branch is still unverified live.
+
+- At 10:49 ICT the same GUI had seven independently matched victories (3,150 displayed Coins). Four relaunches had been triggered: rail entry, close Vote title, rail clearance, and persistent left footing occlusion. The close-title fix is staged, not deployed.
+
+- At 11:17 ICT the same GUI had nine independently matched victories (4,050 displayed Coins) and six lifetime relaunches; the tenth match started after Auto Recovery. The middle-post rail fix is staged separately from the live worker.
+
+- The 09:32 source run ended at eleven verified wins (4,950 displayed Coins). After the last credit, replay hit the VIP approach floor guard, and three relaunches failed at board footing or rail-entry geometry. No additional match was credited.
+
+- The 12:03 railway/Vote build won its first Dead Ahead Easy match (450 Coins, 50 verified actions, exact receipt/ledger match). Play Again reached wave 8 with 25 confirmed actions and no relaunch. This verifies the first direct replay, not sustained reliability or live use of the rare fallbacks.
+
+- At 12:49 ICT, the 12:03 build had four verified wins (1,800 Coins) and three lifetime relaunches. There were two direct replays that reached credited matches. A stationary railway camera requalification is staged separately; no changes were made to the running worker.
+
+- At 13:47 ICT the 12:03 build had nine independently matched wins (4,050 Coins) and six lifetime relaunches. The native worker resumed after the sixth; the left-post, VIP-caption and stationary-rail changes are staged for a later safe handoff.
+
+- At 14:17 ICT the 12:03 build had twelve verified wins (5,400 Coins) and seven lifetime relaunches. It earned the twelfth after its latest recovery. The shifted middle-post correction is separate from the live worker.
+
+- At 14:48 ICT, the 12:03 build had 14 receipt-matched wins (6,300 Coins) and nine lifetime relaunches. Auto Recovery reopened the lobby, match 13 won, direct replay won match 14, and match 15 had reached wave 12. The 14:20 source candidate passed 350 affected tests and remains staged.
+
+- At 15:18 ICT the 12:03 worker reached 17 verified wins (7,650 Coins), including three direct replays after the ninth relaunch. Two further relaunches followed a railway visibility timeout and a VIP return without Dead Ahead. The eleventh relaunch produced win 17; replay is in progress. The tested 14:20 candidate remains staged.
+
+- At 15:39 ICT an explicit Stop command cancelled automatic recovery. Final verified totals: 18 Dead Ahead Easy wins, 8,100 Coins, 16 lifetime relaunches; all credit receipts matched the ledger. The 14:20 tested candidate was not deployed. Hold runtime until the owner resumes.
+
+## December 7 06:08 ICT - integrated local maintenance candidate
+
+Latest stopped run app_20261206_203627_650305 earned 3 verified wins/1350 Coins and 7 relaunches; its terminal stop_kind is user_stop. No automatic restart performed. Root preserves prior Luna changes and includes new stationary rail staging and exact VIP waypoint camera-restoration corrections (see OBS-076). Complete pre-final-VIP suite 1085/1085; final affected maps 87/87, session 174/174, recovery 79/79 (340 total). Immutable source candidate dist/maintenance-dec7-0608-map-requalification-source: 226 tracked runtime files hash matched and source launcher self-check succeeded. HEAD remains 719f363; current accumulated maintenance delta is local/uncommitted, not the installed preview. No new installation, release, hosted CI or native latest match/replay claim. Resume native acceptance only on owner-authorized restart; compare credits per recovery, not merely total wins.
+
+## December 6 21:28 ICT - narrow VIP left rim on approach
+
+The 20:36 run stopped on a stop/pause request during recovery, after three independently verified victories and 1,350 displayed Coins. The newest candidate resolves an evidenced narrow VIP approach rim; the separate inbound return-margin failure remains guarded. The stopped run was not restarted.
+
+## December 6 21:00 ICT - pre-sidestep camera probe
+
+The 20:36 worker recovered on attempt four and credited one Dead Ahead Easy wave-20 victory (450 displayed Coins; all 50 actions). Replay then repeatedly lost one middle voting board. The separate source candidate adds a smaller camera-only probe for the measured visibility gap, with all original four-panel and movement requirements intact.
+
+## December 6 20:42 ICT - confirm a settled VIP approach
+
+The 20:36 source build verified the Golden Scout loadout but needed two relaunches before any credited match. Its first run stopped at the fifth sidestep: both snow margins recovered, but a 10px change in the right edge of one panel and the 1.4s deadline blocked requalification. A staged candidate gives just this stationary pose up to 1.8s and requires two fresh matching four-panel rows with both snow margins. It did not replace the live worker. A separate rail depth/entry refusal is unresolved.
+
+The later attempt 003 reached the oblique VIP rim. Both stationary snow reads and all four unchanged panels were present, but the second read came at 1.31s. The latest candidate allows 1.6s only when four real panels were witnessed initially. It retains both fresh snow and pose checks.
+
+## December 6 20:18 ICT - VIP exit diagnostics
+
+The live worker verified 14 victories (6,300 displayed Coins); Match 13 went directly into another credited victory without a relaunch. The following VIP exit failed with a combined diagnostic, and the next recovery hit a VIP approach snow guard. An isolated candidate now reports the first failed VIP exit check explicitly without changing movement or adding OCR. No staged candidate has replaced the active worker.
+
+## December 6 19:50 ICT - bounded post-sidestep camera probe
+
+The older live worker reached 11 reconciled victories (4,950 displayed Coins) and 14 relaunches. Three recent failures involved the distant holiday voting boards, including two repeated camera sweeps around the same occluded panel. A new isolated source candidate changes only the camera probe in one measured post-sidestep case; it does not loosen proof or restart the game. The targeted control regression and launcher self-check passed. The running worker was left alone; live replay with the new candidate is pending.
+
+## December 6 19:20 ICT - shared exact VIP caption trim
+
+At 19:20 ICT the existing live worker had nine independently verified wins (4,050 displayed Coins), ten relaunches, and match ten underway. Two direct Play Again entries are verified on separate streaks. The new source reuses the same trimmed caption read for the already measured nearer oblique pose; both additional native frames verify the full literal with the unchanged keycap threshold, while removing the caption still rejects. All 85 map tests and the isolated launcher self-check passed. The separate railway replay with an obscured/merged panel is still blocked by the original four-real-panel requirements. New source not deployed over the active worker.
+
+## December 6 18:50 ICT - steadier literal VIP prompt
+
+The existing worker reached seven independently verified victories (3,150 displayed Coins) with eight relaunches, then Play Again advanced into match eight without another relaunch. A preceding failure was traced to exact VIP text becoming unreadable when the same verified E keycap shifted a few pixels. A single tighter crop in that measured pose reads the literal Override Map on two saved frames; masking the caption still rejects. All 84 map tests and the isolated source launcher self-check passed. The separate camera failure saw no real four-panel row in the required pre-sidestep window; movement remains blocked there. New source is staged, not running.
+
+## December 6 18:19 ICT - camera recenter behind narrow rail post
+
+The live 17:17 worker reached four reconciled wins and then progressed through wave 20 of match five. An additional replay failed where the exposed edge of one genuine interior panel and verified platform depth coexist with a slightly rightward camera angle. Reuse the existing verified narrow-post row for the already bounded stationary correction, without allowing a wider post or a short/missing panel. Across 49 saved entry frames, no standard entry result changed and only one frame newly permitted a 6px camera adjustment. Two complete stationary post-adjustment reads, physical depth and the separate train/landing checks remain mandatory. The new source passed its isolated launcher self-check, 82 map tests and four rail controller tests. A separate board-route stop showed an actual yellow obstruction replacing the left snow margin; it remains fail-closed. No live worker was replaced.
+
+Follow-up at 18:24 ICT: match five was independently reconciled (2,250 displayed Coins total). The next replay failed at a 49px VIP pad rim: both contacts were fully accounted for by snow or the saturated rim, but the normal stripe pair was obscured. Permit the measured approach-only 48–50px pose to use both original higher stripes, keeping the same opposite-foot snow, rim coverage, two stripe checks and exact prompt. Both failing saved frames and missing-witness negative cases pass; all 83 map tests and the isolated launcher self-check passed. Live verification of the combined candidate is pending.
+
+## December 6 17:34 ICT - live victory, railway and VIP return follow-up
+
+The 17:17 candidate verified one wave-20 Dead Ahead/Easy victory (450 displayed Coins; receipt equals ledger; all 50 actions). Direct Play Again failed on the railway with four real panels centered at x=1033.125, outside x=1000–1025 despite verified platform depth, then the first guarded restart failed when a bright reflection covered the VIP return rim. The new source permits one small stationary camera turn for the measured rightward drift only, and then requires two agreeing complete rows and the original entry and depth checks before crossing. The return-only bright rim requires the same saturated core, both stripe anchors and opposite snow contact; approach, prompt, spending and recovery guards are unchanged. Native fixture and controller tests cover both failures and negative cases. The active test worker was not replaced; the isolated source candidate passed launcher self-check and still awaits live repeatability.
+
+## December 6 16:53 ICT - railway and VIP recovery fixes
+
+The 15:33 GUI verified six Dead Ahead/Easy wave-20 victories (2,700 displayed Coins). The original source then recovered repeatedly on holiday transitions. Four saved oblique VIP frames with a verified keycap now read the exact Override Map caption from the same anchored region (original pixels or a tighter crop); a removed caption remains rejected. In a separate repeat, both margins cleared after sidestep five at unchanged four-panel positions. Before the camera turn, allow one bounded stationary recheck requiring two fresh bilateral floor samples and the same four real panels. Finally, a measured railway pose had preserved depth but the post obscured an interior caption. Recover only an actual four-panel lower row with the same three original spans and an interior lower stripe distinguishable from the post; the measured too-short and wider-post samples still reject. In 36 saved entry frames, the new rail reader changed only the reproduced narrow-post failure. No move budget, train-clearance, landing, exact-caption or recovery-limit requirement was removed. The separate source candidate passed its launcher self-check; the active GUI was not replaced. Live repeatability of these changes is pending. A follow-up failure also reproduced a real left caption clipped to 178px at VIP return. A tightly scoped left-edge shape variant restores it only alongside the existing three measured neighbors; removing the caption still blocks, and normal four-panel binding is untouched.
+
+## December 6 16:15 ICT - two source fixes for repeat recoveries
+
+The 15:33 Golden Scout 10 run completed three independently reconciled Dead Ahead/Easy victories and two direct replays before two relaunches. Both new failures were in map selection, not the match: the exact Vote prompt was visible but the decorated Dead Ahead title scored 0.74991, and a real fourth-edge caption reached 47px while the exact Override Map prompt still verified. The tested source keeps the 0.75 title match threshold and two complete words, with one alternate dark-pixel extraction; the 47px correction applies only to the far caption meeting the lower band at VIP return. Wrong or incomplete titles and missing panels still reject. The isolated candidate is staged for the next eligible idle start; the existing worker is not replaced mid-match. Live validation of the fixes and remaining rail reliability are pending.
+
+## December 6 15:20 ICT - two verified wins; final stationary VIP read
+
+The 14:32 GUI run recorded two receipt/ledger matches (900 displayed Coins total), then exhausted three consecutive relaunches after the second credit. Failures included camera/board alignment, unstaged rail position and a VIP caption that first verified on read 16 of 16. The isolated candidate adds exactly one stationary confirmation only when the usual last holiday VIP sample is already positive. No movement, E, caption threshold or rail proof changed. Both reproduced cases pass, as do all 164 session tests. Rail positioning remains open. Candidate not installed or verified live.
+
+## December 6 14:48 ICT - credited win and automatic next match
+
+The corrected isolated Golden Scout 10 GUI started at 14:32 with Auto Recovery on, 1x, tickets off, and earned a Dead Ahead/Easy wave-20 victory: 450 displayed Coins, all 50 actions, and ten L4 Scouts. The exact match receipt equals the match ledger result. Direct Play Again stopped at the guarded holiday rail-entry pose; automatic recovery closed and relaunched the official Roblox client and independently verified a fresh lobby. Match 2 reached wave 5 with 12 actions confirmed. This proves one automatic continuation via recovery, not a direct Play Again fix or indefinite reliability. Leave the healthy worker running. No installed binary changed.
+
+## December 6 14:08 ICT - Golden Scout restarted; Solo teleport blocked validation
+
+Roblox was relaunched from Error 278, brought to the foreground with authorized Windows Computer Use and verified back in the TDS lobby. The 13:59 isolated GUI started Golden Scout 10 continuously with Auto Recovery on. It verified the loadout, then stopped after the Solo-to-map-vote timeout and an ordinary close that left the native client on Roblox Home. Zero credited matches in this run. The isolated 14:08 source candidate preserves all prior fixes and adds the exact two-read Home recovery fallback. Recovery, map and session suites passed (78 + 74 + 163 tests). No installed binary was changed.
+
+## December 6 08:19 ICT - fifth verified victory and guarded recovery
+
+At 08:19 ICT the same 06:52 GUI had five verified wins / 2,250 displayed Coins. The fifth receipt matched the ledger and had all 50 actions and ten L4. The previous direct replay was interrupted after 23 actions by a focus loss, correctly stopping inputs. The most recent post-win replay was carried by the train; automatic recovery restored real gameplay in match seven. The isolated 08:19 train-corridor candidate passed 237 map/session tests and is not deployed over the healthy worker.
+
+
+## December 6 07:56 ICT - fourth win and direct replay verified
+
+At 07:56 ICT `app_20261206_070412_685166` had four independently reconciled Dead Ahead/Easy wave-20 wins, 1,800 displayed Coins. Attempt 005 credited 450 Coins, ten L4 and 50/50 actions; Play Again crossed the railway and selected the map, then confirmed a placement in match five with no added recovery or client relaunch. The 06:52 worker remains active. The newer combined 07:50 source candidate passed all 236 map/session tests, is isolated and uninstalled, and does not replace the healthy worker.
+
+
+## December 6 06:51 ICT - VIP-return correction ready for live retest
+
+The 05:50 isolated GUI stopped after three verified Golden Scout victories (1,350 displayed Coins) and exhausted its post-win recovery budget. The narrow left-edge VIP caption correction passes saved-frame regressions; it is not installed or native-verified. Foreground Roblox remains in map selection, not a fresh idle lobby or known disconnect, so no restart was sent.
+
+At 07:04 ICT the operator-authorized restart confirmed the prior worker had exited and the official foreground client was stranded in map selection. The documented ordinary Close and official relaunch were used. The first continuation waited for idle after clicking the verified Close confirmation; the new client initially stayed behind the old, stopped macro GUI. Closing that exact stale GUI normally exposed Roblox without synthetic activation. A fresh foreground lobby was verified and the isolated VIP build started as GUI session `app_20261206_070412_685166` (1×, auto recovery on, tickets off). Next proof: exact loadout readback, credited receipt and next-match progress. The independent staging-only rail correction passes 233 map/session tests and is preserved separately in `dist/maintenance-dec6-0700-staging-source`; it is not running in this trial.
+
+At 07:14 ICT the isolated VIP build credited a 450-Coin Dead Ahead/Easy wave-20 victory. The receipt equals the match ledger (all 50 actions, ten level-4 towers, 1×). Native VIP return completed nine steps and voting succeeded. Play Again reached railway staging; physical depth was known but the four-board entry gate did not verify, so no crossing was sent. Local recovery began its first relaunch after the win. This is a verified win, not continuous replay acceptance.
+
+
+## December 6 05:50 ICT - renewed source trial
+
+Exact Windows CI for 719f363 succeeded (47572234917). The previous 04:30 GUI ended with 0 credits and 3 guarded relaunches. Physical depth correction and camera convergence refinements are in current working tree, tested on 21 historical successful crossings and actual short crossing; maps 71, holiday session 35 pass. New immutable source snapshot dist/maintenance-dec6-0550-source (226 hashed files), GUI session app_20261206_055041_649500, GUI PID 46352 and runner 35972 as observed (requery). Single continuous Golden 10, auto recovery enabled, tickets off. First recovery from verified original ordinary disconnect started. No live latest victory/replay yet, installed preview/rollback untouched. Full regression running.
+
+At 06:05 ICT the corrected GUI earned one independently verified 450-Coin wave-20 victory (50/50 actions) after the disconnect recovery. Play Again then confirmed two gameplay actions in match 2 on the same worker with no additional relaunch. The isolated GUI remains running; installed preview and rollback are unchanged. Requery current status before any input.
+
 ## December 6 04:35 ICT - integrated holiday maintenance and bounded GUI trial
 
 Codex latest session 01a24679-f305-7bf2-b78f-8838bbf42a6e stopped with staged rail/occlusion corrections; prior HEAD fe0fa35 exact hosted CI passed. Luna isolated GUI app_20261206_002017_728233 earned 3 verified Golden victories (1350 Coins), reached native replay but ultimately stopped at 01:08 after three relaunches without new credit. Latest integration preserves staged Codex fixes and merges Luna's VIP/board corrections, rail post proof and measured clipped right fragment handling. Fresh 70 map, 31 holiday session and 60 native phase1/control tests passed; three new native-frame tests failed before correction. Fresh GUI snapshot dist/maintenance-dec6-0430-source (226 verified file hashes) began at 04:30, app_20261206_043022_704655, auto recovery on, tickets off, 1x. Sole worker observed PID 44252; first crossing passed with 4 blocked/2 clear observations and verified landing, then stopped at an early right VIP rim. Root now contains its measured high-pad correction, not yet in active snapshot. Attempt 002 stopped on occluded first map board; recovery 2/3 observed at 04:35. Requery; not a continuous success claim. Installed preview/rollback and protected route preserved; exact hosted CI and native full latest match/replay needed before promotion.

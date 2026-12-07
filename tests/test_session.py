@@ -476,12 +476,87 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.session.approach_vip(),0)
         self.assertFalse(any(e[0]=='key_down' for e in self.platform.events))
 
+    def test_holiday_vip_last_budgeted_prompt_gets_one_stationary_confirmation(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        # Reproduce the Dec 6 14:32 session: 11 D steps, one turn,
+        # three settling samples, then the first exact caption at read 16.
+        first=[vip_evidence(False,.91)]*12+[vip_evidence(False,.95909)]*3+[vip_evidence(True,.96092)]
+        for confirmed in (True,False):
+            with self.subTest(confirmed=confirmed):
+                self.platform.events.clear()
+                prompts=first+[vip_evidence(confirmed,.96092)]
+                with patch('tds_auto.session.voting_floor',return_value=True),                      patch('tds_auto.session._vip_prompt_evidence',side_effect=prompts) as observe:
+                    if confirmed:
+                        self.assertAlmostEqual(self.session.approach_vip(),1.65)
+                    else:
+                        with self.assertRaisesRegex(StopRun,'VIP proximity'):self.session.approach_vip()
+                self.assertEqual(observe.call_count,17)
+                self.assertEqual(self.platform.events.count(('key_down','D')),11)
+                self.assertNotIn(('key_down','E'),self.platform.events)
+
     def test_holiday_vip_lost_snow_without_prompt_never_walks(self):
         self.state='map_vote';self.session.holiday_voting=True
         with patch('tds_auto.session.voting_floor',return_value=False),              patch('tds_auto.session._vip_prompt_evidence',return_value=vip_evidence(False,.90)):
             with self.assertRaisesRegex(StopRun,'snow margins'):
                 self.session.approach_vip()
         self.assertFalse(any(e[0]=='key_down' for e in self.platform.events))
+
+    def test_holiday_vip_rim_requalifies_once_only_after_two_stationary_native_frames(self):
+        from tds_auto.maps import voting_floor
+        for stable in (True, False):
+            with self.subTest(stable=stable):
+                self.state='map_vote';self.session.holiday_voting=True
+                frames=[]
+                for n in (8,9,10):
+                    with Image.open(ROOT/f'tests/fixtures/holiday_vip_rim_settle_dec6_{n:02}_roi.png') as src:
+                        frame=src.copy()
+                    frame.info['state']='map_vote';frames.append(frame)
+                self.assertEqual([voting_floor(f,holiday=True,vip=True,for_strafe=True) for f in frames],
+                                 [False,True,True])
+                if not stable:
+                    frames[2].paste('black',(140,240,450,315))
+                self.platform.events.clear()
+                sequence=iter([frames[1]]*7+frames)
+                self.session.capture=lambda:next(sequence,frames[2])
+                def prompt(*args,**kwargs):
+                    moves=self.platform.events.count(('key_down','D'))
+                    return vip_evidence(moves>=7,.96 if moves>=7 else .58)
+                with patch('tds_auto.session._vip_prompt_evidence',side_effect=prompt):
+                    if stable:
+                        self.assertAlmostEqual(self.session.approach_vip(),1.05)
+                    else:
+                        with self.assertRaisesRegex(StopRun,'snow margins'):
+                            self.session.approach_vip()
+                self.assertEqual(self.platform.events.count(('key_down','D')),7 if stable else 6)
+
+    def test_holiday_vip_fifth_step_requires_two_restored_snow_samples_before_turn(self):
+        from tds_auto.maps import voting_floor
+        self.state='map_vote';self.session.holiday_voting=True
+        for stable in (True,False):
+            with self.subTest(stable=stable):
+                frames=[]
+                for n in (5,6,7):
+                    with Image.open(ROOT/f'tests/fixtures/holiday_vip_pre_turn_settle_{n}_dec6_roi.png') as src:
+                        frame=src.copy()
+                    frame.info['state']='map_vote';frames.append(frame)
+                self.assertEqual([voting_floor(f,holiday=True,vip=True,for_strafe=True) for f in frames],
+                                 [False,True,True])
+                if not stable:
+                    frames[2].paste('black',(400,240,610,315))
+                self.platform.events.clear()
+                sequence=iter([frames[1]]*5+frames)
+                self.session.capture=lambda:next(sequence,frames[2])
+                def prompt(*args,**kwargs):
+                    moves=self.platform.events.count(('key_down','D'))
+                    return vip_evidence(moves>=6,.96 if moves>=6 else .58)
+                with patch('tds_auto.session._vip_prompt_evidence',side_effect=prompt):
+                    if stable:
+                        self.assertAlmostEqual(self.session.approach_vip(),.90)
+                    else:
+                        with self.assertRaisesRegex(StopRun,'snow margins'):
+                            self.session.approach_vip()
+                self.assertEqual(self.platform.events.count(('key_down','D')),6 if stable else 5)
+                self.assertNotIn(('key_down','E'),self.platform.events)
 
     def test_missing_vip_prompt_never_sends_e_or_walks_past_the_budget(self):
         self.state='map_vote'
@@ -1633,7 +1708,8 @@ class SessionTests(unittest.TestCase):
         self.assertFalse(any(e[0]=='key_down' for e in self.platform.events))
         self.assertNotIn(('left_down',),self.platform.events)
 
-    def test_holiday_crossing_waits_for_clearance_and_stationary_snow_landing(self):
+    @patch('tds_auto.session.holiday_rail_depth',return_value=True)
+    def test_holiday_crossing_waits_for_clearance_and_stationary_snow_landing(self,_depth):
         frames={}
         for stage in ('rail_clear','rail_blocked','landing','landing_occluded'):
             with Image.open(ROOT/f'tests/fixtures/holiday_{stage}_dec5_roi.png') as source:
@@ -1647,7 +1723,8 @@ class SessionTests(unittest.TestCase):
         self.assertNotIn(('left_down',),self.platform.events)
         self.assertEqual(self.session.phase,'holiday_landing_verified')
 
-    def test_holiday_crossing_releases_forward_input_on_stop_during_jump(self):
+    @patch('tds_auto.session.holiday_rail_depth',return_value=True)
+    def test_holiday_crossing_releases_forward_input_on_stop_during_jump(self,_depth):
         self.state='map_vote'
         original=self.driver.wait
         def wait(seconds):
@@ -1662,23 +1739,101 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.platform.events[-1],('key_up','W'))
         self.assertNotIn(('key_down','SPACE'),self.platform.events)
 
+    def test_holiday_crossing_never_launches_on_short_physical_depth(self):
+        self.state='map_vote'
+        with patch('tds_auto.session.holiday_rail_entry',return_value=True),              patch('tds_auto.session.holiday_landing_clear',side_effect=[False]+[True]*100),              patch('tds_auto.session.holiday_rail_depth',return_value=False,create=True):
+            with self.assertRaisesRegex(StopRun,'blocked-to-clear'):
+                self.session.cross_holiday_rail()
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_staging_advances_once_for_known_short_depth(self):
+        self.state='map_vote';self.session._holiday_entry_lateral=True
+        with patch('tds_auto.session.holiday_platform',return_value=True),              patch('tds_auto.session.holiday_rail_entry',return_value=True),              patch('tds_auto.session.holiday_rail_depth',side_effect=[False,True],create=True):
+            self.session.stage_holiday_rail()
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','W')])
+
+    def test_holiday_staging_unknown_depth_never_sends_movement(self):
+        self.state='map_vote';self.session._holiday_entry_lateral=True
+        with patch('tds_auto.session.holiday_platform',return_value=True),              patch('tds_auto.session.holiday_rail_entry',return_value=True),              patch('tds_auto.session.holiday_rail_depth',return_value=None,create=True):
+            with self.assertRaisesRegex(StopRun,'Physical platform depth'):
+                self.session.stage_holiday_rail()
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_staging_can_wait_through_one_occluded_row_without_walking(self):
+        self.state='map_vote';self.session._holiday_entry_lateral=True
+        frames=[]
+        for name in ('mixed_depth','mixed_depth_occluded','mixed_depth'):
+            with Image.open(ROOT/f'tests/fixtures/holiday_rail_{name}_dec6_2036_roi.png') as source:
+                frame=source.copy();frame.info['state']='map_vote';frames.append(frame)
+        # The first two frames are native failure evidence. The final frame
+        # is a controlled reacquisition of the same original pose.
+        with patch.object(self.session,'capture',side_effect=frames) as capture, patch('tds_auto.session.holiday_rail_depth',side_effect=[None,True]):
+            self.session.stage_holiday_rail()
+        self.assertEqual(capture.call_count,3)
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_staging_lost_row_does_not_allow_a_blind_forward_step(self):
+        self.state='map_vote';self.session._holiday_entry_lateral=True
+        with patch('tds_auto.session.holiday_platform',return_value=True), patch('tds_auto.session.holiday_rail_entry',side_effect=[True,False,False,False]), patch('tds_auto.session.holiday_rail_depth',return_value=None):
+            with self.assertRaisesRegex(StopRun,'Physical platform depth'):
+                self.session.stage_holiday_rail()
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_camera_accepts_observed_real_992_spawn_only_after_two_reads(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        centers=iter((992,992,1010,1010))
+        def row(frame,*,holiday=False,diagnostics=None):
+            x=next(centers)
+            diagnostics['panels']=tuple((int(x+offset-45),292,int(x+offset+45),315)
+                                        for offset in (-180,-60,60,180))
+            return x,303.125
+        with patch('tds_auto.session.spawn_board_row',side_effect=row),              patch('tds_auto.session.holiday_platform',return_value=True),              patch.object(self.session.driver,'orbit') as orbit:
+            self.session.face_boards()
+        orbit.assert_not_called()
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
     def test_holiday_rail_approach_rejects_missing_platform_before_input(self):
         self.state='map_vote'
         with self.assertRaisesRegex(StopRun,'wooden margins'):
             self.session.stage_holiday_rail()
         self.assertEqual(self.platform.events,[])
 
-    def test_holiday_staging_stops_at_the_observed_pose_before_the_step_bound(self):
+    @patch('tds_auto.session.holiday_rail_depth',return_value=True)
+    def test_holiday_staging_stops_at_the_observed_pose_before_the_step_bound(self,_depth):
         self.state='map_vote'
         with patch('tds_auto.session.holiday_platform',return_value=True),patch('tds_auto.session.holiday_rail_entry',side_effect=[False,False,True]):
             self.session.stage_holiday_rail()
         self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A'),('key_down','W')])
 
-    def test_holiday_staging_already_at_entry_sends_no_movement(self):
+    @patch('tds_auto.session.holiday_rail_depth',return_value=True)
+    def test_holiday_staging_already_at_entry_sends_no_movement(self,_depth):
         self.state='map_vote'
         with patch('tds_auto.session.holiday_platform',return_value=True),patch('tds_auto.session.holiday_rail_entry',return_value=True):
             self.session.stage_holiday_rail()
         self.assertEqual(self.platform.events,[])
+
+    def test_holiday_rail_corrects_stationary_camera_once_and_requires_two_fresh_entries(self):
+        self.state='map_vote'
+        panels=tuple((int(x-45),291,int(x+45),315) for x in (821,949,1073,1206))
+        shifted=tuple((a+4,b,c+4,d) for a,b,c,d in panels)
+        cases=(
+            ('immediate', [True,True], [panels,panels], True),
+            ('occluded then clear', [False,True,True], [panels,panels], True),
+            ('persistent occlusion', [False]*4, [], False),
+            ('nonconsecutive', [True,False,True,False], [panels,panels], False),
+            ('changed row', [True,True], [panels,shifted], False),
+        )
+        for name,entries,rows,settled in cases:
+            with self.subTest(name=name):
+                self.platform.events.clear()
+                with patch('tds_auto.session.holiday_platform',return_value=True),                      patch('tds_auto.session.holiday_rail_entry',side_effect=[False,*entries]),                      patch('tds_auto.session.holiday_rail_recenter',return_value=6),                      patch('tds_auto.session.holiday_rail_depth',return_value=True),                      patch('tds_auto.session._holiday_header_boxes',side_effect=rows),                      patch.object(self.session.driver,'orbit') as orbit:
+                    if settled:
+                        self.session.stage_holiday_rail()
+                    else:
+                        with self.assertRaisesRegex(StopRun,'stationary holiday rail'):
+                            self.session.stage_holiday_rail()
+                orbit.assert_called_once_with(6,0)
+                self.assertEqual(self.platform.events,[])
 
     def test_holiday_staging_exhaustion_never_sends_a_fifth_forward_step(self):
         self.state='map_vote'
@@ -1731,6 +1886,32 @@ class SessionTests(unittest.TestCase):
         self.assertNotIn(('key_down','A'),self.platform.events)
         self.assertFalse(self.session._holiday_entry_lateral)
 
+    def test_holiday_camera_no_panels_uses_bounded_directional_search(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        with patch('tds_auto.session.spawn_board_row',return_value=None), patch.object(self.session.driver,'orbit') as orbit:
+            with self.assertRaisesRegex(StopRun,'Distant board row'):
+                self.session.face_boards()
+        deltas=[call.args[0] for call in orbit.call_args_list]
+        self.assertEqual(len(deltas),24)
+        self.assertEqual(deltas[:3],[20,20,20])
+        self.assertEqual(deltas[3:],[120]*21)
+        self.assertEqual(self.platform.events,[])
+
+    def test_holiday_camera_reacquired_after_wide_search_still_requires_two_real_rows(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        samples=iter([None]*5+[986,986,1010,1010])
+        def row(frame,*,holiday=False,diagnostics=None):
+            x=next(samples)
+            if x is None:
+                diagnostics['panels']=()
+                return None
+            diagnostics['panels']=tuple((x+offset-45,292,x+offset+45,315) for offset in (-180,-60,60,180))
+            return x,303.5
+        with patch('tds_auto.session.spawn_board_row',side_effect=row), patch('tds_auto.session.holiday_platform',return_value=True), patch.object(self.session.driver,'orbit') as orbit:
+            self.session.face_boards()
+        self.assertEqual([call.args[0] for call in orbit.call_args_list],[20,20,20,120,120])
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
     def test_holiday_camera_reserves_an_alignment_budget_after_the_sidestep(self):
         import json
         self.state='map_vote';self.session.holiday_voting=True
@@ -1775,6 +1956,39 @@ class SessionTests(unittest.TestCase):
         self.assertEqual([args[0][0] for args in orbit.call_args_list],[-2,-1])
         self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
 
+    def test_holiday_camera_near_merged_middle_panels_uses_a_micro_sweep(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        real=((766,292,850,315),(886,293,968,315),(978,292,1081,315),(1117,292,1204,315))
+        merged=((767,292,851,315),(887,292,1082,315),(1118,292,1205,315))
+        poses=iter(((981.25,real),(None,merged),(985,real),(985,real),(1010,real),(1010,real)))
+        def row(frame,*,holiday=False,diagnostics=None):
+            x,panels=next(poses)
+            diagnostics['panels']=panels
+            diagnostics['partial_row']=False
+            return (x,303.625) if x is not None else None
+        with patch('tds_auto.session.spawn_board_row',side_effect=row),              patch('tds_auto.session.holiday_platform',return_value=True),              patch.object(self.session.driver,'orbit') as orbit:
+            self.session.face_boards()
+        self.assertEqual([args[0][0] for args in orbit.call_args_list],[-1,-4])
+        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_holiday_camera_rechecks_measured_right_pair_merge_without_a_sweep(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        real=((764,292,848,315),(884,292,969,315),(997,292,1080,315),(1090,291,1202,315))
+        merged=((763,291,849,315),(886,292,968,315),(999,291,1204,315))
+        for good in (True,False):
+            with self.subTest(anchors=good):
+                self.platform.events.clear()
+                observed=merged if good else ((753,291,839,315),*merged[1:])
+                poses=iter(((979.25,real),(None,observed),(985,real),(985,real),(1010,real),(1010,real)))
+                def row(frame,*,holiday=False,diagnostics=None):
+                    x,panels=next(poses)
+                    diagnostics.update(panels=panels,partial_row=False)
+                    return (x,303.375) if x is not None else None
+                with patch('tds_auto.session.spawn_board_row',side_effect=row),                      patch('tds_auto.session.holiday_platform',return_value=True),                      patch.object(self.session.driver,'orbit') as orbit:
+                    self.session.face_boards()
+                self.assertEqual([call.args[0] for call in orbit.call_args_list],[-2,-4 if good else -20])
+                self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
     def test_holiday_camera_near_edge_corrects_toward_safe_window_not_center(self):
         self.state='map_vote';self.session.holiday_voting=True
         centers=iter((988.625,988.625,1029.625,1026.0,1024.0,1024.0))
@@ -1787,6 +2001,35 @@ class SessionTests(unittest.TestCase):
             self.session.face_boards()
         self.assertEqual([args[0][0] for args in orbit.call_args_list],[3,1])
         self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_holiday_camera_budget_allows_one_anchored_final_edge_probe(self):
+        self.state='map_vote'; self.session.holiday_voting=True
+        prior=((764,292,849,315),(886,293,969,315),(1001,293,1084,315),(1095,292,1208,315))
+        last=((765,292,850,315),(887,292,970,315),(1001,293,1085,315),(1095,292,1209,315))
+        for case in ('clear', 'shifted', 'still_outside'):
+            with self.subTest(case=case):
+                observed=last if case!='shifted' else ((758,292,843,315),*last[1:])
+                samples=[(1030,prior)]*11+[(982,prior),(982.75,observed)]
+                if case=='clear':
+                    samples.extend([(983.5,last)]*2+[(1010,last)]*2)
+                elif case=='still_outside':
+                    samples.append((982.875,last))
+                poses=iter(samples)
+                def row(frame,*,holiday=False,diagnostics=None):
+                    x,panels=next(poses)
+                    diagnostics['panels']=panels
+                    return x,303.75
+                self.platform.events.clear()
+                with patch('tds_auto.session.spawn_board_row',side_effect=row),                      patch('tds_auto.session.holiday_platform',return_value=True),                      patch.object(self.session.driver,'orbit') as orbit:
+                    if case=='clear':
+                        self.session.face_boards()
+                    else:
+                        with self.assertRaisesRegex(StopRun,'Distant board row was not verified'):
+                            self.session.face_boards()
+                self.assertEqual(orbit.call_count,12 if case=='shifted' else 13)
+                self.assertEqual(orbit.call_args.args,(-1,0))
+                self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],
+                                 [('key_down','A')] if case=='clear' else [])
 
     def test_post_sidestep_hidden_middle_panel_never_triggers_a_coarse_sweep(self):
         from unittest.mock import Mock
@@ -1809,6 +2052,49 @@ class SessionTests(unittest.TestCase):
                 self.session.face_boards()
         self.assertEqual(sum(e[1] for e in self.platform.events if e[0]=='relative'),-20)
         self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_holiday_pre_sidestep_camera_does_not_skip_the_nearby_window(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        real=((724,291,819,315),(860,285,939,315),(986,291,1078,315),(1119,290,1216,315))
+        observed=((733,291,827,315),(994,292,1086,315),(1124,291,1225,315))
+        centered=((745,291,839,315),(879,285,960,315),(998,292,1089,315),(1132,291,1233,315))
+        for anchors_match in (True,False):
+            with self.subTest(anchors_match=anchors_match):
+                bad=(observed[0],(1016,292,1108,315),observed[2])
+                samples=iter(((967.625,real),(None,observed if anchors_match else bad),
+                              (984.0,centered),(984.0,centered),(1010.0,centered),(1010.0,centered)))
+                def row(frame,*,holiday=False,diagnostics=None):
+                    x,panels=next(samples);diagnostics['panels']=panels
+                    return (x,302.0) if x is not None else None
+                self.platform.events.clear()
+                with patch('tds_auto.session.spawn_board_row',side_effect=row),                      patch('tds_auto.session.holiday_platform',return_value=True),                      patch.object(self.session.driver,'orbit') as move:
+                    self.session.face_boards()
+                self.assertEqual([a.args for a in move.call_args_list],[(-9,-1),(-6 if anchors_match else -20,0)])
+                self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_holiday_post_sidestep_interrupted_micro_turn_keeps_probe_small(self):
+        self.state='map_vote';self.session.holiday_voting=True
+        spawn=((739,292,833,315),(873,292,965,315),(999,292,1092,315),(1134,291,1239,315))
+        real=((744,292,842,315),(880,285,1003,315),(1022,293,1100,315),(1142,292,1241,315))
+        occluded=((742,292,837,315),(878,285,1005,315),(1023,292,1097,315),(1139,292,1238,315))
+        for continue_visible in (True,False):
+            with self.subTest(continue_visible=continue_visible):
+                probes=[(984.25,spawn),(984.25,spawn),(996.75,real),(None,occluded)]
+                if continue_visible:
+                    probes.extend([(1002.0,real)]*2)
+                else:
+                    probes.extend([(None,occluded),(1002.0,real),(1002.0,real)])
+                def row(frame,*,holiday=False,diagnostics=None):
+                    x,panels=probes.pop(0)
+                    diagnostics['panels']=panels
+                    return (x,302.75) if x is not None else None
+                self.platform.events.clear()
+                with patch('tds_auto.session.spawn_board_row',side_effect=row),                      patch('tds_auto.session.holiday_platform',return_value=True),                      patch.object(self.session.driver,'orbit') as orbit:
+                    self.session.face_boards()
+                self.assertEqual([call.args for call in orbit.call_args_list],
+                                 [(-2,0),(-3,0)]+([] if continue_visible else [(-20,0)]))
+                self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+                self.assertFalse(probes)
 
     def test_post_occlusion_keeps_the_measured_camera_correction_direction(self):
         with Image.open(ROOT/'tests/fixtures/holiday_spawn_dec5_roi.png') as source:
@@ -1839,7 +2125,8 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.platform.events.count(('key_down','D')),1)
         self.assertNotIn(('left_down',),self.platform.events)
 
-    def test_holiday_full_row_sidestep_is_not_repeated_during_rail_staging(self):
+    @patch('tds_auto.session.holiday_rail_depth',return_value=True)
+    def test_holiday_full_row_sidestep_is_not_repeated_during_rail_staging(self,_depth):
         with Image.open(ROOT/'tests/fixtures/holiday_spawn_dec5_roi.png') as source:
             before=source.copy()
         after=before.copy();after.paste('black',(0,240,1920,315));after.paste(before.crop((0,240,1896,315)),(24,240))
@@ -1904,7 +2191,8 @@ class SessionTests(unittest.TestCase):
                 self.assertEqual(trace[-1]['stable'],0)
         self.assertEqual(self.platform.events,[])
 
-    def test_holiday_landing_waits_for_two_stationary_views_after_transient_motion(self):
+    @patch('tds_auto.session.holiday_rail_depth',return_value=True)
+    def test_holiday_landing_waits_for_two_stationary_views_after_transient_motion(self,_depth):
         with Image.open(ROOT/'tests/fixtures/holiday_landing_dec5_roi.png') as source:
             first=source.copy()
         moved=first.copy();moved.paste('black',(0,240,1920,315));moved.paste(first.crop((0,240,1914,309)),(6,245))
@@ -1942,6 +2230,63 @@ class SessionTests(unittest.TestCase):
             self.assertAlmostEqual(self.session.approach_vip(),.9)
         self.assertEqual(len(steps),6)
 
+    def test_holiday_vip_pre_turn_requalifies_native_settled_floor_not_pose_changes(self):
+        self.session.holiday_voting=True
+        partial=((488,275,644,309),(707,277,846,309),(897,272,1031,309),(1094,275,1230,309))
+        settled_a=((488,275,644,309),(707,276,846,309),(897,272,1033,309),(1094,276,1240,309))
+        settled_b=((488,275,644,309),(707,277,846,309),(897,272,1031,309),(1094,275,1240,309))
+        for case in ('settled','different_pose','one_snow_sample'):
+            with self.subTest(case=case):
+                self.platform.clock=0
+                self.platform.events.clear()
+                samples=[(k*.6,True,partial) for k in range(5)]
+                samples.extend([(3.702,False,partial),(4.234,False,()),(4.708,True,settled_a)])
+                second=((495,275,651,309),*settled_b[1:]) if case=='different_pose' else settled_b
+                samples.extend([(5.264,case!='one_snow_sample',second),(5.813,False,())])
+                pending=iter(samples)
+                def frame():
+                    at,supported,panels=next(pending,(6,False,()))
+                    self.platform.clock=max(self.platform.clock,at)
+                    im=Image.new('RGB',(1920,991))
+                    im.info.update(state='map_vote',supported=supported,panels=panels)
+                    return im
+                with patch.object(self.session,'frame',side_effect=frame),                      patch('tds_auto.session.voting_floor',side_effect=lambda im,**kw:im.info['supported']),                      patch('tds_auto.session._holiday_header_boxes',side_effect=lambda im:im.info['panels']),                      patch.object(self.driver,'orbit') as turn,                      patch('tds_auto.session._vip_prompt_evidence',side_effect=lambda im,**kw:vip_evidence(bool(turn.call_count))):
+                    if case=='settled':
+                        self.assertAlmostEqual(self.session.approach_vip(),.75)
+                        turn.assert_called_once_with(120,0)
+                    else:
+                        with self.assertRaisesRegex(StopRun,'Both snow margins'):
+                            self.session.approach_vip()
+                        turn.assert_not_called()
+                self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','D')]*5)
+
+    def test_holiday_vip_oblique_rim_allows_two_slow_stationary_snow_reads(self):
+        self.session.holiday_voting=True
+        panels=((288,278,490,311),(565,274,731,311),(788,275,937,315),(1004,273,1159,311))
+        for usable in (True,False):
+            with self.subTest(usable=usable):
+                self.platform.clock=0
+                self.platform.events.clear()
+                times=[0,.646,1.313,2.054,2.793,4.123,5.0,5.391,5.988,6.698,7.26]
+                frames=iter(enumerate(times))
+                def frame():
+                    i,at=next(frames,(20,8))
+                    self.platform.clock=max(self.platform.clock,at)
+                    im=Image.new('RGB',(1920,991))
+                    im.info.update(state='map_vote',i=i)
+                    return im
+                def support(im,**kw):
+                    i=im.info['i']
+                    return i<7 or i==8 or (usable and i==9)
+                with patch.object(self.session,'frame',side_effect=frame),                      patch('tds_auto.session.voting_floor',side_effect=support),                      patch('tds_auto.session._holiday_header_boxes',return_value=panels),                      patch('tds_auto.session._vip_prompt_evidence',side_effect=lambda im,**kw:vip_evidence(
+                       self.platform.events.count(('key_down','D'))==7)):
+                    if usable:
+                        self.assertAlmostEqual(self.session.approach_vip(),1.05)
+                    else:
+                        with self.assertRaisesRegex(StopRun,'Both snow margins'):
+                            self.session.approach_vip()
+                self.assertEqual(self.platform.events.count(('key_down','D')),7 if usable else 6)
+
     def test_holiday_vip_selector_is_not_opened_without_a_return_plan(self):
         from tds_auto.maps import Board
         self.session.boards=lambda:tuple(Board(i,(0,0,100,20),'Other') for i in range(1,5))
@@ -1951,6 +2296,32 @@ class SessionTests(unittest.TestCase):
                 self.session.choose_holiday_board('Dead Ahead')
         override.assert_not_called()
         self.assertEqual(self.platform.events,[])
+
+    def test_holiday_vip_return_waits_for_one_exact_title_not_just_four_boxes(self):
+        from tds_auto.maps import Board
+        self.state='map_vote'; self.session.holiday_voting=True
+        self.session._holiday_vip_steps=5
+        def row(titles):
+            return tuple(Board(i,(i*100,273,i*100+90,310),name) for i,name in enumerate(titles,1))
+        ordinary=row(('Wrecked Battlefield','Nether','Crossroads','U-Turn'))
+        blurry=row(('Wrecked Battlefield','Nether','Deao Anead','U-Turn'))
+        verified=row(('Wrecked Battlefield','Nether','Dead Ahead','U-Turn'))
+        duplicate=row(('Dead Ahead','Nether','Dead Ahead','U-Turn'))
+        for settle in (True,False):
+            with self.subTest(settle=settle):
+                first=iter((ordinary,blurry,duplicate))
+                def reads(*args,**kwargs):
+                    return next(first,verified if settle else duplicate)
+                with patch('tds_auto.session.read_boards',side_effect=reads),                      patch.object(self.session,'approach_vip',return_value=.75),                      patch.object(self.session,'override_dead_ahead') as override,                      patch.object(self.session,'exit_holiday_vip'),                      patch.object(self.session,'vote_target') as vote:
+                    if settle:
+                        self.session.choose_holiday_board('Dead Ahead')
+                        vote.assert_called_once_with(verified[2])
+                    else:
+                        with self.assertRaisesRegex(StopRun,'VIP return did not establish'):
+                            self.session.choose_holiday_board('Dead Ahead')
+                        vote.assert_not_called()
+                    override.assert_called_once_with()
+                self.assertEqual(self.platform.events,[])
 
     def test_vip_card_actual_pregate_rejects_changed_card_and_restores_guard(self):
         self.state='map_vote'
@@ -1985,7 +2356,7 @@ class SessionTests(unittest.TestCase):
         boxes=((785,270,985,310),(1055,270,1255,310),(1325,270,1525,310),(1595,270,1795,310))
         target=Board(1,boxes[0],'Dead Ahead')
         with patch('tds_auto.session._holiday_header_boxes',return_value=boxes), \
-             patch('tds_auto.session.voting_floor',side_effect=[True,True,False]), \
+             patch('tds_auto.session.voting_floor',side_effect=[True,True,False,False,False,False]), \
              patch('tds_auto.session.vote_prompt',return_value=False):
             with self.assertRaises(StopRun):
                 self.session.approach_holiday_target(target)
@@ -2007,6 +2378,33 @@ class SessionTests(unittest.TestCase):
                     with self.assertRaisesRegex(StopRun,'Both verified snow margins'):
                         self.session.approach_holiday_target(target)
                 self.assertEqual([e for e in self.platform.events[n:] if e[0]=='key_down'],[('key_down',key)])
+
+    def test_holiday_board_approach_rechecks_transient_footing_without_moving(self):
+        from tds_auto.maps import Board
+        self.state='map_vote'
+        before=((753,270,954,310),(1023,270,1224,310),(1293,270,1494,310),(1564,270,1764,310))
+        stopped=((792,270,992,310),(1048,270,1249,310),(1295,270,1495,310),(1603,270,1803,310))
+        target=Board(1,stopped[0],'Dead Ahead')
+        for case in ('clear','blocked','shifted'):
+            with self.subTest(case=case):
+                self.platform.events.clear()
+                observed=0
+                def headers(_):
+                    nonlocal observed
+                    observed+=1
+                    if case=='shifted' and observed>=3:
+                        return tuple((l+8,t,r+8,b) for l,t,r,b in stopped)
+                    return before if observed==1 else stopped
+                def floor(_,**kw):
+                    return observed==1 or (case=='clear' and observed>=3)
+                with patch('tds_auto.session._holiday_header_boxes',side_effect=headers),                      patch('tds_auto.session.voting_floor',side_effect=floor),                      patch('tds_auto.session.vote_prompt',side_effect=lambda *args: observed>=4),                      patch('tds_auto.session.visible_target',return_value=target):
+                    if case=='clear':
+                        self.assertEqual(self.session.approach_holiday_target(target)[1],target)
+                        self.assertGreaterEqual(observed,4)
+                    else:
+                        with self.assertRaisesRegex(StopRun,'Both verified snow margins'):
+                            self.session.approach_holiday_target(target)
+                self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
 
     def test_holiday_clipped_initial_view_cannot_skip_the_four_board_corridor_proof(self):
         from tds_auto.maps import Board
@@ -2039,6 +2437,19 @@ class SessionTests(unittest.TestCase):
                 self.session.exit_holiday_vip(.3)
         self.assertEqual(self.platform.events,[])
 
+    def test_holiday_vip_return_recognizes_two_native_left_edge_panels_only_at_machine(self):
+        from tds_auto.maps import _holiday_header_boxes
+        for attempt in ('006','008'):
+            with self.subTest(attempt=attempt), Image.open(
+                    ROOT/'tests'/ 'fixtures'/f'holiday_vip_left_edge_dec6_{attempt}_roi.png') as frame:
+                self.assertEqual(len(_holiday_header_boxes(frame)),3)
+                boxes=_holiday_header_boxes(frame,vip_return=True)
+                self.assertEqual(len(boxes),4)
+                self.assertEqual(boxes[0][0],0)
+                absent=frame.copy()
+                absent.paste('black',(0,240,280,315))
+                self.assertEqual(len(_holiday_header_boxes(absent,vip_return=True)),3)
+
     def test_holiday_inverse_exit_stops_after_first_step_if_surface_is_unknown(self):
         self.state='map_vote';self.session._holiday_vip_steps=3
         with patch('tds_auto.session._holiday_header_boxes',return_value=((0,0,100,20),)*4), \
@@ -2047,6 +2458,59 @@ class SessionTests(unittest.TestCase):
             with self.assertRaisesRegex(StopRun,'each return step'):
                 self.session.exit_holiday_vip(.45)
         self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+
+    def test_holiday_return_restores_camera_only_at_recorded_oblique_waypoint(self):
+        from tds_auto.maps import _holiday_header_boxes,voting_floor
+        def native(tag):
+            with Image.open(ROOT/f'tests/fixtures/holiday_vip_waypoint_{tag}_dec6_roi.png') as source:
+                frame=source.copy();frame.info['state']='map_vote';return frame
+        front,oblique,blocked=(native(tag) for tag in ('frontal','oblique','return_blocked'))
+        self.assertEqual(_holiday_header_boxes(oblique),_holiday_header_boxes(blocked))
+        self.assertTrue(voting_floor(oblique,holiday=True,vip=True,for_strafe=True,vip_return=True))
+        self.assertFalse(voting_floor(blocked,holiday=True,vip=True,for_strafe=True,vip_return=True))
+        self.session._holiday_vip_steps=11;self.session._holiday_vip_view=True
+        self.session._holiday_vip_turn_before=_holiday_header_boxes(front)
+        self.session._holiday_vip_turn_after=_holiday_header_boxes(oblique)
+        # First six inverse steps lead to the actual recorded blocked pose.
+        # Saved frontal frames simulate the new stationary camera restoration;
+        # they are not evidence of a newly executed native return.
+        for case in ('settled','wrong_waypoint','bad_frontal_floor'):
+            with self.subTest(case=case):
+                self.platform.events.clear()
+                missing=blocked.copy();missing.paste('black',(0,240,600,315))
+                bad=front.copy();bad.paste('black',(835,680,875,735))
+                frames=[oblique]*7+[missing if case=='wrong_waypoint' else blocked]+[bad if case=='bad_frontal_floor' else front]*8
+                with patch.object(self.session,'capture',side_effect=frames), patch('tds_auto.session._vip_prompt_evidence',return_value=vip_evidence(True,.96)), patch.object(self.session.driver,'orbit') as orbit:
+                    if case=='settled':
+                        self.session.exit_holiday_vip(1.65)
+                        orbit.assert_called_once_with(-120,0)
+                        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')]*11)
+                    else:
+                        with self.assertRaises(StopRun):self.session.exit_holiday_vip(1.65)
+                        self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')]*6)
+                        if case=='wrong_waypoint':orbit.assert_not_called()
+                        else:orbit.assert_called_once_with(-120,0)
+
+    def test_holiday_inverse_exit_identifies_the_failed_gate_without_more_input(self):
+        from unittest.mock import Mock
+        self.session._holiday_vip_steps=1
+        panel=(0,0,100,20)
+        for last_state,count,expected,floor_reads in (
+                ('unknown',4,'changed screen',0),
+                ('map_vote',3,'3/4 physical panels',0),
+                ('map_vote',4,'not both snow contacts',1)):
+            with self.subTest(expected=expected):
+                frames=[Image.new('RGB',(1920,991)) for _ in range(3)]
+                for frame,state in zip(frames,('map_vote','map_vote',last_state)):
+                    frame.info['state']=state
+                self.session.capture=Mock(side_effect=frames)
+                self.platform.events.clear()
+                with patch('tds_auto.session._holiday_header_boxes',side_effect=[(panel,)*4,(panel,)*4,(panel,)*count]),                      patch('tds_auto.session._vip_prompt_evidence',return_value=vip_evidence(True,.96)),                      patch('tds_auto.session.voting_floor',return_value=False) as floor:
+                    with self.assertRaisesRegex(StopRun,expected):
+                        self.session.exit_holiday_vip(.15)
+                self.assertEqual(floor.call_count,floor_reads)
+                self.assertEqual([e for e in self.platform.events if e[0]=='key_down'],[('key_down','A')])
+                self.assertNotIn(('left_down',),self.platform.events)
 
     def test_missing_board_row_stops_without_any_walk_or_vote(self):
         self.state='map_vote'

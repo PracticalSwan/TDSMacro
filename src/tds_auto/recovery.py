@@ -123,7 +123,7 @@ def close_client(window):
 
 
 def request_system_close(window):
-    """One ordinary Windows Close command for a verified stalled loading screen.
+    """One ordinary Windows Close command for verified stalled loading or Roblox Home.
 
     Unlike process termination, this permits Roblox to handle its normal close
     flow. Never use this for an unknown or background client.
@@ -227,7 +227,7 @@ def datastore_disconnect_prompt(frame):
 
 
 def roblox_home(frame):
-    """Recognize a known Roblox Home navigation layout after disconnect Leave."""
+    """Recognize a known Roblox Home navigation layout during guarded recovery."""
     if frame.size!=(1920,991):return False
     ocr=LocalOCR()
     layouts=(
@@ -307,9 +307,18 @@ def await_disconnect_transition(window,control,platform,*,locate,exists,deadline
     return 'exited'
 
 
+def observe_roblox_home(window):
+    try:
+        return roblox_home(capture(window))
+    except BlankCapture:
+        return False
+
+
 def restart_client(control,platform,report,*,locate=locate_client,close=close_client,
-                   exists=client_running,launch=launch_client,observe=None,confirm=confirm_close,timeout=180,expected=None):
+                   exists=client_running,launch=launch_client,observe=None,confirm=confirm_close,timeout=180,expected=None,
+                   observe_home=None):
     if observe is None:
+        if observe_home is None:observe_home=observe_roblox_home
         observer=None
         def observe(window):
             # One template set per recovery; every check still captures and
@@ -353,18 +362,23 @@ def restart_client(control,platform,report,*,locate=locate_client,close=close_cl
                     raise StopRun('Roblox changed during stalled-loading close.',kind='window_changed')
                 if not current.foreground:
                     raise StopRun('Roblox lost foreground during stalled-loading close.',kind='focus_lost')
-                if observe(window)=='loading':
+                stalled_loading=observe(window)=='loading'
+                returned_home=not stalled_loading and observe_home is not None and observe_home(window)
+                if stalled_loading or returned_home:
                     wait(control,platform,.2)
+                    if not exists(window):break
                     current=optional_window(locate)
                     if current is None or current!=window:
-                        raise StopRun('Roblox changed during stalled-loading confirmation.',kind='window_changed')
+                        raise StopRun('Roblox changed during system Close confirmation.',kind='window_changed')
                     if not current.foreground:
-                        raise StopRun('Roblox lost foreground during stalled-loading confirmation.',kind='focus_lost')
-                    if exists(window) and observe(window)=='loading':
+                        raise StopRun('Roblox lost foreground during system Close confirmation.',kind='focus_lost')
+                    same_screen=(observe(window)=='loading' if stalled_loading else observe_home(window))
+                    if same_screen and exists(window):
                         check_cancel(control,platform)
                         request_system_close(window)
-                        report(stage='closing',client_pid=window.pid,client_hwnd=window.hwnd,
-                               close_reason='stalled_loading_system_close')
+                        home_close_requested=bool(returned_home)
+                        reason='ordinary_close_returned_home' if returned_home else 'stalled_loading_system_close'
+                        report(stage='closing',client_pid=window.pid,client_hwnd=window.hwnd,close_reason=reason)
             if not confirmed_close:
                 # After two confirmed Home frames and an ordinary Close,
                 # Windows may hide the old HWND before the process exits.
@@ -375,19 +389,26 @@ def restart_client(control,platform,report,*,locate=locate_client,close=close_cl
                 try:
                     dialog=confirm(window,control,platform,not disconnect_consumed)
                 except RuntimeError as exc:
-                    # An ordinary Close can destroy the original HWND during
-                    # a screenshot. Discard that frame; no further clicks.
-                    # Only the observed capture race and a vanished HWND
-                    # permit waiting for the original PID to exit.
-                    if (type(exc) is not RuntimeError
-                            or str(exc)!='Roblox lost focus during capture; frame discarded.'
-                            or client_exists(window)):
-                        raise
+                    # An ordinary Close can hide or destroy the original HWND
+                    # during capture. Wait for the original PID only; do not
+                    # retry input or accept an unknown focus/geometry failure.
+                    if type(exc) is not RuntimeError:raise
+                    hidden_during_close=(
+                        str(exc)=='An existing Roblox window is minimized or hidden; restore it before retrying.'
+                        and client_window_hidden(window))
+                    vanished_during_capture=(
+                        str(exc)=='Roblox lost focus during capture; frame discarded.'
+                        and not client_exists(window))
+                    if not (hidden_during_close or vanished_during_capture):raise
                     while True:
                         check_cancel(control,platform)
-                        if optional_window(locate) is not None:
+                        alive=exists(window)
+                        if hidden_during_close and alive:
+                            if not client_window_hidden(window):
+                                raise StopRun('Roblox became visible during close; no relaunch.',kind='window_changed')
+                        elif optional_window(locate) is not None:
                             raise StopRun('Roblox changed during ordinary close; no relaunch.',kind='window_changed')
-                        if not exists(window):break
+                        if not alive:break
                         if platform.now()>=deadline:
                             raise StopRun('Roblox did not close; no force termination was attempted.',kind='setup')
                         wait(control,platform,.05)

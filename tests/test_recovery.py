@@ -534,6 +534,32 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(sum(row.get('close_reason')=='stalled_loading_system_close'
                              for row in reports),1)
 
+    def test_ordinary_close_that_returns_home_gets_one_guarded_system_close(self):
+        recovery=self.module()
+        for home_reads in ([True,True],[True,False],[False]):
+            with self.subTest(home_reads=home_reads):
+                running=[True]; actions=[]; reports=[]
+                def system_close(w):
+                    actions.append('system_close')
+                    running[0]=False
+                with patch.object(recovery,'request_system_close',side_effect=system_close):
+                    def run():
+                        recovery.restart_client(SessionControl(self.path),self.platform,
+                            lambda **row:reports.append(row),locate=lambda:self.platform.window,
+                            close=lambda w:actions.append('close'),exists=lambda w:running[0],
+                            launch=lambda:actions.append('launch'),observe=lambda w:'lobby',
+                            confirm=lambda *args:False,observe_home=lambda w:next(reads,False))
+                    reads=iter(home_reads)
+                    if home_reads==[True,True]:
+                        run()
+                        self.assertEqual(actions,['close','system_close','launch'])
+                        self.assertEqual(sum(row.get('close_reason')=='ordinary_close_returned_home'
+                                             for row in reports),1)
+                    else:
+                        with self.assertRaisesRegex(StopRun,'did not close'):
+                            run()
+                        self.assertEqual(actions,['close'])
+
     def test_loading_fallback_does_not_bypass_window_identity_or_focus(self):
         recovery=self.module()
         for altered in (replace(self.platform.window,pid=999),
@@ -1005,6 +1031,31 @@ class RecoveryTests(unittest.TestCase):
                 self.assertIsNone(error)
                 self.assertEqual(actions,['close','capture','launch'])
                 self.assertIn('closed_during_confirmation',[r['stage'] for r in reports])
+
+    def test_ordinary_close_hidden_capture_waits_without_a_second_close(self):
+        recovery=self.module()
+        for exits in (True,False):
+            with self.subTest(exits=exits):
+                actions=[]; hidden_at=[]
+                def running(w):return not hidden_at or not exits or self.platform.now()<hidden_at[0]+.5
+                def locate():
+                    if hidden_at and 'launch' not in actions:
+                        if running(self.platform.window):
+                            raise StopRun('Original HWND is hidden',kind='window_changed')
+                        raise RuntimeError('No Roblox client window')
+                    return self.platform.window
+                def confirm(*args):
+                    hidden_at.append(self.platform.now())
+                    raise RuntimeError('An existing Roblox window is minimized or hidden; restore it before retrying.')
+                def run():
+                    recovery.restart_client(SessionControl(self.path),self.platform,lambda **row:None,
+                        locate=locate,close=lambda w:actions.append('close'),exists=running,
+                        launch=lambda:actions.append('launch'),observe=lambda w:'lobby',confirm=confirm)
+                with patch.object(recovery,'client_window_hidden',side_effect=running):
+                    if exits:run()
+                    else:
+                        with self.assertRaisesRegex(StopRun,'did not close'):run()
+                self.assertEqual(actions,['close','launch'] if exits else ['close'])
 
     def test_close_capture_race_never_relaunches_live_window_or_protected_stop(self):
         recovery=self.module()

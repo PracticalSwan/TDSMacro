@@ -2,6 +2,22 @@
 
 ## v1.0 integration in progress
 
+- Fix the holiday camera search loop when all board anchors are absent: after three small probes reuse the bounded directional coarse orbit. Preserve partial-row fine alignment and real four-panel movement gates. Integrate previously staged Christmas corrections; native repeatability remains a release gate.
+
+- Christmas navigation: keep rail staging stationary through transient caption loss and reuse verified alternate depth evidence only for staging. At an exact recorded VIP return waypoint, restore the original camera early if footing is obscured, then require two fresh matching rows and valid footing before continuing. No new OCR or additional walking. Native qualification pending.
+
+- Try one smaller camera probe at the measured holiday post occlusion without authorizing movement or changing the rail proof.
+
+- Allow the existing small stationary rail camera correction when four measured panels are independently confirmed through a narrow post. Preserve all real entry and crossing checks.
+
+- Recenter one measured Christmas rail pose without walking, and recognize a documented brighter bevel at VIP return while preserving all original movement gates.
+
+- Avoid three reproduced Christmas replay refusals: read the exact oblique VIP caption, require two settled snow samples after the fifth sidestep, and independently resolve one real rail caption behind a measured narrow post. Keep movement and recovery limits unchanged. Live retest pending.
+
+- Preserve exact decorated Dead Ahead title matching through a measured change in dark-outline pixels, and retain the fourth real caption in the measured holiday VIP return pose. Saved-frame tests cover both latest failures and reject missing evidence. Live retest pending.
+
+- Holiday launch depth: use independent physical platform-edge consensus before the guarded train crossing; stop on uncertain geometry. Correct observed 992px real camera row convergence and bounded missing-panel search. Preserve exact map, spending, and recovery checks.
+
 - Integrate Christmas rail post variants, narrow near-board clipped-edge handling and bounded VIP caption/pad settling. Preserve actual four-panel binding, exact title and prompt proof, bilateral clear/landing, spending and recovery guards. The latest high-rim correction requires two independent measured higher stripe anchors. Native full latest victory/replay remains a qualification gate.
 
 - Reject foreign windows covering the Roblox client even when Windows still reports Roblox foreground (BUG-077). Native window geometry/owner checks protect input and captures; obstruction stops without an automatic relaunch. No additional image recognition or OCR.

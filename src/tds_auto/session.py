@@ -20,7 +20,7 @@ from .loadout import (HARDCORE_HOTBAR_POINTS,INVENTORY_EQUIP_BUTTON,INVENTORY_LI
                       read_hardcore_hotbar_name,read_selected_tower,read_slot_occupancy,
                       read_textually_empty_hotbar,inventory_equip_point,same_inventory_button,
                       verify_hardcore_loadout,verify_inventory)
-from .maps import Board,read_boards,find_target,read_headers,visible_target,vip_target_matches,vote_prompt,map_vote_screen,badge_is_one,spawn_board_row,voting_floor,_vip_prompt_evidence,vote_players,holiday_platform,holiday_rail_entry,holiday_landing_clear,_holiday_header_boxes
+from .maps import Board,read_boards,find_target,read_headers,visible_target,vip_target_matches,vote_prompt,map_vote_screen,badge_is_one,spawn_board_row,voting_floor,_vip_prompt_evidence,vote_players,holiday_platform,holiday_rail_entry,holiday_landing_clear,holiday_rail_depth,holiday_rail_recenter,_holiday_header_boxes
 from .navigation import Navigator,MENU_ROUTE,HARDCORE_MENU_ROUTE
 from .hardcore_plan_v2 import PLAN_ID as PLAN_V2_ID,XP_PLAN_ID as PLAN_V2_XP_ID,is_hardcore_v2,load_hardcore_plan_v2
 from .hardcore_vision import wretched_match_ready,wretched_price
@@ -1161,16 +1161,20 @@ class Session:
             self.driver.wait(.2)
         raise StopRun('Hardcore Wretched Front match-ready state and zero towers did not stabilize.',kind='setup')
 
-    def boards(self,timeout=4):
+    def boards(self,timeout=4,*,vip_return=False):
         deadline=self.now()+timeout
         while self.now()<deadline:
             frame=self.frame()
             if self.observer.observe(frame).state!='map_vote':
                 raise StopRun('Map vote screen changed while reading boards.')
             boards=read_boards(frame,**self.voting_options())
-            if len(boards)==4:
+            # After VIP, four boxes alone are not the success condition.
+            # Hold still within the existing read budget until the title settles.
+            if len(boards)==4 and (not vip_return or find_target(boards,'Dead Ahead') is not None):
                 return boards
             self.driver.wait(.2)
+        if vip_return:
+            raise StopRun('VIP return did not establish Dead Ahead among all four physical boards.')
         raise StopRun('All four board headers were not readable; no board index guessed.')
 
     def voting_options(self):
@@ -1186,6 +1190,10 @@ class Session:
         camera_points=None
         camera_move=(0,0)
         search_direction=0
+        missing_rows=0
+        empty_rows=0
+        entry_micro_probe_used=False
+        last_pre_entry_row=None
         sidestep_before=sidestep_after=None
         self._holiday_entry_lateral=False
         for index in range(42):  # Search/alignment, lateral confirmation, two final reads.
@@ -1218,12 +1226,16 @@ class Session:
                         projected=True
                 if row is None:
                     camera_points=None
-            camera_move=(0,0)
+            preceding_move,camera_move=camera_move,(0,0)
             trace.append({'row':row,'holiday':holiday,'projected_camera_only':projected,'panels':panels})
+            missing_rows=missing_rows+1 if row is None else 0
+            empty_rows=empty_rows+1 if row is None and not panels else 0
             if row is None:
                 entry_row=None
             center=1010 if self._holiday_entry_lateral else 986
-            bounds=(1000,1025) if self._holiday_entry_lateral else (983,989)
+            bounds=(1000,1025) if self._holiday_entry_lateral else (983,992)
+            if holiday and not self._holiday_entry_lateral and row is not None and not projected and len(panels)==4:
+                last_pre_entry_row=(row,panels)
             centered=(bounds[0]<=row[0]<=bounds[1] and 301<=row[1]<=307) if row and holiday else bool(row and 975<=row[0]<=1005 and 285<=row[1]<=330)
             if centered and holiday and not projected and not self._holiday_entry_lateral:
                 if not holiday_platform(frame):
@@ -1236,6 +1248,7 @@ class Session:
                 sidestep_before=frame
                 self.driver.key('A',.15)
                 self._holiday_entry_lateral=True
+                entry_micro_probe_used=False
                 stable=0
                 phase_alignment=0
                 entry_row=None
@@ -1259,9 +1272,22 @@ class Session:
                 continue
             stable=0
             entry_row=None  # Movement or projected geometry invalidates stationary proof.
+            if phase_alignment>12:
+                break  # The final edge probe may only requalify a centered row.
             if row:
-                if phase_alignment>=12:
-                    break
+                if phase_alignment==12:
+                    prior=trace[-2]
+                    previous,previous_panels=prior['row'],prior['panels']
+                    # An anchored approach ended a fraction short of the
+                    # pre-sidestep window. Allow one more 1px camera turn.
+                    if not (holiday and not self._holiday_entry_lateral and not projected
+                            and preceding_move==(-1,0) and 0<bounds[0]-row[0]<=.5
+                            and 301<=row[1]<=307 and previous and not prior['projected_camera_only']
+                            and len(panels)==len(previous_panels)==4
+                            and 0<row[0]-previous[0]<=2
+                            and all(abs(a-b)<=3 for p,q in zip(panels,previous_panels) for a,b in zip(p,q))
+                            and holiday_platform(frame)):
+                        break
                 alignment+=1
                 phase_alignment+=1
                 # Live 40px drag moved the row 36.75px; correct half the error.
@@ -1277,6 +1303,8 @@ class Session:
                         delta=row[0]-edge
                         dx=(1 if delta>0 else -1)*max(1,min(4,round(abs(delta)*.5)))
                         dy=0
+                if projected and dx==0 and dy==0:
+                    dx=4*(search_direction or 1)
                 self.driver.orbit(dx,dy)
                 camera_move=(dx,dy)
                 if dx:
@@ -1291,7 +1319,68 @@ class Session:
                 # hides a panel. Always searching right caused a camera loop.
                 if holiday:
                     direction=search_direction or (-1 if self._holiday_entry_lateral else 1)
-                    dx=20*direction
+                    if empty_rows>=4:
+                        # No real board anchors remain. The local reversing
+                        # probe otherwise oscillates over the same tiny arc
+                        # even when the camera faces away from the boards.
+                        # Reuse the established coarse orbit in one direction;
+                        # the original 24-search/42-read limits still apply.
+                        dx=120*direction
+                    else:
+                        if missing_rows%8>=4:
+                            direction=-direction
+                        dx=20*direction
+                    if (not self._holiday_entry_lateral and last_pre_entry_row is not None
+                            and len(panels)==3 and missing_rows<=3 and direction<0):
+                        previous,previous_panels=last_pre_entry_row
+                        merged=max(b[2]-b[0] for b in panels)>1.65*max(b[2]-b[0] for b in previous_panels)
+                        # A central post can merge two titles right at the
+                        # near edge. Keep the camera search from overshooting.
+                        if merged and 0<bounds[0]-previous[0]<=3 and 301<=previous[1]<=307:
+                            dx=-4
+                    if (not self._holiday_entry_lateral and not entry_micro_probe_used
+                            and missing_rows==1 and len(trace)>1 and len(panels)==3
+                            and preceding_move==(-2,0)):
+                        prior=trace[-2]
+                        measured,real=prior['row'],prior['panels']
+                        # Two unchanged left panels anchor the measured view;
+                        # the other two are joined by the Christmas post.
+                        if (measured and not prior['projected_camera_only'] and len(real)==4
+                                and 3.5<=bounds[0]-measured[0]<=4.25 and 301<=measured[1]<=307
+                                and all(abs(panels[i][k]-real[i][k])<=3
+                                        for i in (0,1) for k in range(4))
+                                and abs(panels[2][0]-real[2][0])<=3
+                                and abs(panels[2][2]-real[3][2])<=3
+                                and panels[2][2]-panels[2][0]>1.65*max(b[2]-b[0] for b in real)):
+                            dx=-4
+                            entry_micro_probe_used=True
+                    if (not self._holiday_entry_lateral and not entry_micro_probe_used and missing_rows==1
+                            and len(trace)>1 and len(panels)==3 and -10<=preceding_move[0]<=-7
+                            and abs(preceding_move[1])<=1):
+                        prior=trace[-2]
+                        previous,previous_panels=prior['row'],prior['panels']
+                        # Left-middle board disappeared behind the post.
+                        # Probe between the last real row and the coarse sweep.
+                        if (previous and not prior['projected_camera_only'] and len(previous_panels)==4
+                                and 12<=bounds[0]-previous[0]<=17 and 301<=previous[1]<=307
+                                and all(0<=box[k]-previous_panels[j][k]<=13 if k in (0,2)
+                                        else abs(box[k]-previous_panels[j][k])<=2
+                                        for box,j in zip(panels,(0,2,3)) for k in range(4))):
+                            dx=-6
+                            entry_micro_probe_used=True
+                    if (self._holiday_entry_lateral and not entry_micro_probe_used
+                            and missing_rows==1 and len(trace)>1 and len(panels) in (3,4)
+                            and -4<=preceding_move[0]<=-1 and preceding_move[1]==0):
+                        prior=trace[-2]
+                        previous,previous_panels=prior['row'],prior['panels']
+                        # With both outside panels still in place, try one
+                        # small continuation instead of jumping past the gap.
+                        if (previous and not prior['projected_camera_only'] and len(previous_panels)==4
+                                and 0<bounds[0]-previous[0]<=4 and 301<=previous[1]<=307
+                                and all(abs(panels[i][k]-previous_panels[i][k])<=8
+                                        for i in (0,-1) for k in range(4))):
+                            dx=-3
+                            entry_micro_probe_used=True
                 else:
                     dx=20 if diagnostics.get('partial_row') else 120
                 self.driver.orbit(dx,0)
@@ -1301,6 +1390,7 @@ class Session:
             self.save_frame(sidestep_before,'voting_sidestep_before_failure.png')
         if sidestep_after is not None:
             self.save_frame(sidestep_after,'voting_sidestep_after_failure.png')
+        write_json(self.output/'holiday_camera_failure.json',{'trace':trace})
         self.status('voting_camera_unconfirmed',coarse_turns=coarse,alignment_turns=alignment,camera_trace=trace)
         raise StopRun('Distant board row was not verified; no walking or vote sent.')
 
@@ -1317,7 +1407,58 @@ class Session:
                 raise StopRun('Both wooden margins are required before the measured holiday rail entry.')
             self.save_frame(frame,f'holiday_entry_{index}.png')
             if holiday_rail_entry(frame):
-                return
+                depth=holiday_rail_depth(frame,staging=True)
+                if depth is None:
+                    # A passing train can obscure the physical edge. Never walk
+                    # further on missing or contradictory edge evidence.
+                    for _ in range(3):
+                        self.driver.wait(.25)
+                        self.pause()
+                        frame=self.frame()
+                        if self.observer.observe(frame).state!='map_vote' or not holiday_platform(frame):
+                            raise StopRun('Rail entry changed during physical platform depth verification.')
+                        # A moving obstruction can temporarily hide a caption.
+                        # Stay still within the existing budget; only a fresh
+                        # complete entry and measured depth can authorize exit.
+                        if not holiday_rail_entry(frame):
+                            continue
+                        depth=holiday_rail_depth(frame,staging=True)
+                        if depth is not None:
+                            break
+                    if depth is None:
+                        raise StopRun('Physical platform depth could not be verified.')
+                if depth:
+                    return
+            else:
+                recenter=holiday_rail_recenter(frame)
+                if recenter is not None:
+                    self.driver.orbit(recenter,0)
+                    self.driver.wait(.35)
+                    previous=None
+                    stable=0
+                    for _ in range(4):
+                        self.pause()
+                        fresh=self.frame()
+                        if self.observer.observe(fresh).state!='map_vote' or not holiday_platform(fresh):
+                            raise StopRun('The stationary holiday rail correction could not be verified; no further walking.')
+                        depth=holiday_rail_depth(fresh)
+                        if depth is False:
+                            raise StopRun('The stationary holiday rail correction found shallow depth; no further walking.')
+                        row=_holiday_header_boxes(fresh) if depth is True and holiday_rail_entry(fresh) else ()
+                        if len(row)==4:
+                            if previous and any(abs(a-b)>3 for u,v in zip(previous,row) for a,b in zip(u,v)):
+                                raise StopRun('The stationary holiday rail row changed after the correction; no crossing sent.')
+                            previous=row
+                            stable+=1
+                            if stable==2:
+                                self.status('holiday_rail_recenter_verified',camera_dx=recenter)
+                                return
+                        else:
+                            # A missing caption can settle while stationary.
+                            # Both fresh, complete entries are still required.
+                            stable=0
+                        self.driver.wait(.25)
+                    raise StopRun('The stationary holiday rail correction could not be verified; no further walking.')
             if index==len(moves):
                 raise StopRun('Measured holiday rail-entry pose was not reached within the wooden platform.')
             self.driver.key(moves[index],.15)
@@ -1341,12 +1482,13 @@ class Session:
             entry=holiday_rail_entry(frame)
             clear=holiday_landing_clear(frame) if entry else False
             blocked_seen=blocked_seen or (entry and not clear)
-            stable=stable+1 if entry and clear and blocked_seen else 0
+            depth=holiday_rail_depth(frame) if clear else None
+            stable=stable+1 if entry and clear and depth is True and blocked_seen else 0
             # Record only the existing guarded observations, without another
             # capture/OCR read or changing clearance and recovery decisions.
             if len(trace)<80:
                 trace.append({'seconds':round(self.now()-started,3),'entry':entry,
-                              'clear':clear,'blocked_seen':blocked_seen,'stable':stable})
+                              'clear':clear,'depth':depth,'blocked_seen':blocked_seen,'stable':stable})
             if stable>=2:
                 break
             self.driver.wait(.25)
@@ -1396,9 +1538,14 @@ class Session:
     def approach_vip(self):
         steps=stable=observations=0
         stationary_until=None
+        rim_pose=rim_previous=()
+        rim_reads=0
+        rim_requalified=False
         prompt_settle_reads=0
         self._holiday_vip_view=False
         self._holiday_vip_steps=0
+        self._holiday_vip_turn_before=()
+        self._holiday_vip_turn_after=()
         evidence={'confirmed':False,'keycap_score':None,'literal_caption':False}
         for index in range(16):
             self.pause()
@@ -1406,6 +1553,11 @@ class Session:
             self.save_frame(frame,f'vip_step_{index:02}.png')
             if self.observer.observe(frame).state!='map_vote':
                 raise StopRun('Map-vote state changed while approaching VIP.')
+            if (self._holiday_vip_view and steps==5 and self._holiday_vip_turn_before
+                    and not self._holiday_vip_turn_after):
+                row=_holiday_header_boxes(frame)
+                if len(row)==4:
+                    self._holiday_vip_turn_after=row
             evidence=_vip_prompt_evidence(frame,**self.voting_options())
             observations+=1
             if evidence['confirmed']:
@@ -1415,16 +1567,42 @@ class Session:
             else:
                 stable=0
                 if getattr(self,'holiday_voting',False):
-                    # The prompt can animate into view just as a margin is
-                    # occupied by the machine. Once support is lost, observe
-                    # only: never step further, even if support later returns.
-                    if stationary_until is None and not voting_floor(frame,for_strafe=True,holiday=True,vip=True):
-                        stationary_until=self.now()+1
+                    supported=voting_floor(frame,for_strafe=True,holiday=True,vip=True)
+                    before_turn=steps==5 and not self._holiday_vip_view
+                    if stationary_until is None and not supported:
+                        # After the fifth sidestep or at the checked pad rim,
+                        # require the same stationary row and two floor reads.
+                        rim_pose=(_holiday_header_boxes(frame)
+                                  if (before_turn or steps>=6 and self._holiday_vip_view)
+                                  and not rim_requalified else ())
+                        # The measured oblique rim needed 1.31s for two valid
+                        # samples with the same four panels. No extra move.
+                        stationary_until=self.now()+(1.8 if before_turn else 1.6 if len(rim_pose)==4 else 1)
+                        rim_reads=0
+                        rim_previous=()
                     if stationary_until is not None:
                         if self.now()>=stationary_until:
                             raise StopRun('Both snow margins are required before approaching the holiday VIP machine.')
-                        self.driver.wait(.2)
-                        continue
+                        row=_holiday_header_boxes(frame) if supported and len(rim_pose)==4 else ()
+                        same_pose=len(row)==4 and all(abs(x-y)<=2 for a,b in zip(row,rim_pose) for x,y in zip(a,b))
+                        if before_turn and len(row)==4 and not same_pose:
+                            # The right edge of panel four can partly disappear
+                            # in the first checked frame while all other edges
+                            # remain fixed. Re-check only this measured extension.
+                            extension=row[3][2]-rim_pose[3][2]
+                            same_pose=(3<=extension<=10 and all(abs(x-y)<=2
+                                for i,(a,b) in enumerate(zip(row,rim_pose)) for j,(x,y) in enumerate(zip(a,b))
+                                if (i,j)!=(3,2)))
+                        stationary=(rim_previous and all(abs(x-y)<=2
+                                    for a,b in zip(row,rim_previous) for x,y in zip(a,b)))
+                        rim_reads=(rim_reads+1 if stationary else 1) if same_pose else 0
+                        rim_previous=row if same_pose else ()
+                        if rim_reads<2:
+                            self.driver.wait(.2)
+                            continue
+                        # One requalification, never an extra move budget.
+                        stationary_until=None
+                        rim_requalified=True
                     if (evidence['keycap_score'] is not None and evidence['keycap_score']>=.93
                             and prompt_settle_reads<3):
                         # A real keycap can appear before its literal caption.
@@ -1435,6 +1613,9 @@ class Session:
                     if steps==5 and not self._holiday_vip_view:
                         # Face the machine before its thin pad border enters
                         # the foot margins. Never correct a lost-floor latch.
+                        row=_holiday_header_boxes(frame)
+                        if len(row)==4:
+                            self._holiday_vip_turn_before=row
                         self.driver.orbit(120,0)
                         self._holiday_vip_view=True
                         self.driver.wait(.2)
@@ -1450,6 +1631,21 @@ class Session:
                     self.driver.wait(.8)
                     continue
             self.driver.wait(.2)
+        if getattr(self,'holiday_voting',False) and observations==16 and stable==1:
+            # The exact caption can first settle on the final approach read.
+            # Take one more stationary sample, with no movement or E budget.
+            self.pause()
+            frame=self.frame()
+            self.save_frame(frame,'vip_step_16.png')
+            if self.observer.observe(frame).state!='map_vote':
+                raise StopRun('Map-vote state changed while approaching VIP.')
+            evidence=_vip_prompt_evidence(frame,**self.voting_options())
+            observations+=1
+            if evidence['confirmed']:
+                return steps*.15
+            stable=0
+        if stationary_until is not None:
+            raise StopRun('Both snow margins are required before approaching the holiday VIP machine.')
         self.status('vip_prompt_unconfirmed',physical_board=self.board_index,target_recognized=None,
                     badge_read=False,badge_count=None,keycap_score=evidence['keycap_score'],
                     literal_caption=evidence['literal_caption'],observation_count=observations,
@@ -1497,29 +1693,57 @@ class Session:
             raise StopRun('The same-session verified VIP approach is required before its guarded return.')
         for _ in range(2):
             frame=self.frame()
-            if (self.observer.observe(frame).state!='map_vote' or len(_holiday_header_boxes(frame))!=4
+            if (self.observer.observe(frame).state!='map_vote' or len(_holiday_header_boxes(frame,vip_return=True))!=4
                     or not _vip_prompt_evidence(frame,holiday=True)['confirmed']):
                 raise StopRun('Exact machine-return prompt and four-panel context changed; no inverse step sent.')
             self.driver.wait(.2)
+        def same_row(frame,reference):
+            row=_holiday_header_boxes(frame)
+            return len(reference)==len(row)==4 and all(abs(x-y)<=3 for a,b in zip(row,reference) for x,y in zip(a,b))
+        view=getattr(self,'_holiday_vip_view',False)
+        restored=False
         for index in range(steps):
             self.pause()
             if index:
                 frame=self.frame()
-                if (self.observer.observe(frame).state!='map_vote'
-                        or not voting_floor(frame,for_strafe=True,holiday=True,vip=True)):
-                    raise StopRun('Verified snow or striped VIP border is required before each return step.')
+                if self.observer.observe(frame).state!='map_vote':
+                    raise StopRun('Map-vote state changed during the VIP return.')
+                if not voting_floor(frame,for_strafe=True,holiday=True,vip=True,vip_return=True):
+                    before=getattr(self,'_holiday_vip_turn_before',())
+                    after=getattr(self,'_holiday_vip_turn_after',())
+                    # Reverse the earlier camera turn at its same-session
+                    # waypoint only if the normal return footing is obscured.
+                    if not (view and not restored and index==steps-5
+                            and len(before)==4 and same_row(frame,after)):
+                        raise StopRun('Verified snow or striped VIP border is required before each return step.')
+                    self.driver.orbit(-120,0)
+                    self.driver.wait(.2)
+                    for _ in range(2):
+                        self.pause()
+                        fresh=self.frame()
+                        if (self.observer.observe(fresh).state!='map_vote' or not same_row(fresh,before)
+                                or not voting_floor(fresh,for_strafe=True,holiday=True,vip=True,vip_return=True)):
+                            raise StopRun('VIP return waypoint camera restoration was not verified; no further walking.')
+                        self.driver.wait(.2)
+                    restored=True
+                    self.status('holiday_vip_return_view_restored',return_step=index)
             # Only the first inverse can leave the positively named machine
             # contact. All remaining steps require fresh bilateral floor proof.
             self.driver.key('A',.15)
             self.driver.wait(.2)
-        if getattr(self,'_holiday_vip_view',False):
+        if view and not restored:
             self.driver.orbit(-120,0)
             self.driver.wait(.2)
         for _ in range(2):
             frame=self.frame()
-            if (self.observer.observe(frame).state!='map_vote' or len(_holiday_header_boxes(frame))!=4
-                    or not voting_floor(frame,for_strafe=True,holiday=True)):
-                raise StopRun('Four physical panels and the snow lane must verify after leaving VIP.')
+            state=self.observer.observe(frame).state
+            if state!='map_vote':
+                raise StopRun(f'VIP exit changed screen ({state}); no further walking or vote sent.')
+            count=len(_holiday_header_boxes(frame))
+            if count!=4:
+                raise StopRun(f'VIP exit recognized {count}/4 physical panels; no further walking or vote sent.')
+            if not voting_floor(frame,for_strafe=True,holiday=True):
+                raise StopRun('VIP exit recognized four physical panels but not both snow contacts; no further walking or vote sent.')
             self.driver.wait(.2)
         self.status('holiday_vip_exit_verified',return_steps=steps)
 
@@ -1595,9 +1819,7 @@ class Session:
                 raise StopRun('A same-session guarded VIP return plan is required before opening the selector.')
             self.override_dead_ahead()
             self.exit_holiday_vip(sideways)
-            target=find_target(self.boards(),'Dead Ahead')
-            if target is None:
-                raise StopRun('VIP return did not establish Dead Ahead among all four physical boards.')
+            target=find_target(self.boards(vip_return=True),'Dead Ahead')
         self.vote_target(target)
 
     def vote_target(self,target):
@@ -1758,6 +1980,8 @@ class Session:
             raise StopRun('A canonical physical four-board target is required before holiday positioning.')
         unreadable_since=None
         corridor_reached=False
+        floor_seen=False
+        floor_rechecked=False
         for index in range(22):
             self.pause()
             frame=self.frame()
@@ -1781,11 +2005,35 @@ class Session:
             else:
                 raise StopRun('Four physical holiday panels are required before the snow corridor; no index guessed.')
             if not voting_floor(frame,holiday=True):
-                raise StopRun('Both verified snow margins are required; no walking into holiday props.')
+                # Recheck the measured near-board pose without moving. A brief
+                # obstruction can cover one foot; it is never counted as floor.
+                center=(positioned.box[0]+positioned.box[2])/2
+                if (not floor_seen or floor_rechecked or not corridor_reached or len(boxes)!=4
+                        or target.index!=1 or target.title!='Dead Ahead' or not 885<=center<=900):
+                    raise StopRun('Both verified snow margins are required; no walking into holiday props.')
+                floor_rechecked=True
+                stable=0
+                for sample in range(3):
+                    self.driver.wait(.25)
+                    self.pause()
+                    frame=self.frame()
+                    self.save_frame(frame,f'approach_{index:02}_floor_{sample+1}.png')
+                    row=_holiday_header_boxes(frame)
+                    if (self.observer.observe(frame).state!='map_vote' or len(row)!=4
+                            or any(abs(a-b)>3 for old,new in zip(boxes,row) for a,b in zip(old,new))):
+                        break
+                    stable=stable+1 if voting_floor(frame,holiday=True) else 0
+                    if stable>=2:
+                        positioned=Board(target.index,row[target.index-1],target.title)
+                        break
+                if stable<2:
+                    raise StopRun('Both verified snow margins are required; no walking into holiday props.')
+            floor_seen=True
             error=(positioned.box[0]+positioned.box[2])/2-960
             prompt=vote_prompt(frame,positioned)
             if prompt:
-                current=current or visible_target(frame,target.title,holiday=True)
+                near_left=(target.index==1 and target.title=='Dead Ahead' and len(boxes)==4)
+                current=current or visible_target(frame,target.title,holiday=True,near_left_vote=near_left)
                 if current is not None:
                     if len(boxes)==4 and current.index!=target.index:
                         raise StopRun('Canonical holiday target changed physical boards; no E sent.')
