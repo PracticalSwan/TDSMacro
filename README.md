@@ -2,7 +2,7 @@
 
 Windows automation for **Roblox Tower Defense Simulator** using guarded mouse/keyboard inputs and screenshots/OCR to verify cash, prices, loadouts, placement, upgrades and results. Requires the official Windows Roblox client; **no injection or modified client**.
 
-**Latest stable v0.5.5 (November 27, 2026).** [Download the Windows release](https://github.com/PracticalSwan/TDSMacro/releases/tag/v0.5.5) · [Setup](docs/setup.md) · [Project status](docs/STATUS.md) · [Defect register](BUGS_FOUND.md) · [Verification and limitations](docs/verification.md)
+[Download the latest stable Windows release](https://github.com/PracticalSwan/TDSMacro/releases/latest) · [Setup](docs/setup.md) · [Project status](docs/STATUS.md) · [Defect register](BUGS_FOUND.md) · [Verification and limitations](docs/verification.md)
 
 ## Supported strategies
 
@@ -17,7 +17,7 @@ Windows automation for **Roblox Tower Defense Simulator** using guarded mouse/ke
 
 ## Getting started
 
-1. On Windows 11, download and extract the **entire** release folder. Keep `TDSMacro.exe`, `_internal`, assets, calibration, strategy files and notices together. For the maintainer, the standard installation is `dist/TDSMacro`.
+1. On Windows 11, download and extract the **entire** release folder. Keep `TDSMacro.exe`, `_internal`, assets, calibration, strategy files and notices together.
 2. Launch the official Store Roblox TDS client, enter the lobby, configure English UI, **1920×991 physical client at 120 DPI**, **UI Scale Large**, vertical upgrades and supported normal-speed mode. Keep Roblox unobstructed and in the foreground during gameplay.
 3. **Equip manually** the exact tower order and perk for the selected strategy. Auto-Equip is disabled because the game does not expose independently verified empty-slot labels. Golden Scout requires an active Golden perk.
 4. Select a strategy on the **Run setup** dashboard. Press **Start / F1**; Roblox must remain the sole foreground input target. Use **F2** for safe stop, **F8/Escape** for emergency stop. Closing the app requests a stop.
@@ -25,7 +25,7 @@ Windows automation for **Roblox Tower Defense Simulator** using guarded mouse/ke
 
 ### Dashboard and updates
 
-The dashboard shows selected strategy/loadout, active phase, actions, waves, rewards and recovery count. **Diagnostics** and **Updates** open as separate utility windows. Automatic release updates are **OFF by default**; verified updates install only while gameplay is idle and retain prior installations for rollback. The maintainer uses one current `TDS Macro.lnk` Desktop shortcut.
+The dashboard shows selected strategy/loadout, active phase, actions, waves, rewards and recovery count. **Diagnostics** and **Updates** open as separate utility windows. Automatic release updates are **OFF by default**; verified updates install only while gameplay is idle and retain prior installations for rollback.
 
 Continuous mode permits two guarded direct replays and up to three guarded client relaunches without a new credited cycle (relaunch requires automatic recovery). The optional XP tower is bought only with verified surplus after reserving the next core-upgrade quote; deferred XP does not invalidate a qualifying Gem result.
 
@@ -33,10 +33,8 @@ The reported Coins/Gems are **verified result-screen displays**, not a separate 
 
 ## Roadmap and contribution
 
-**v1.0.0 planning only:** [safe loadout switching](docs/plans/2026-11-23-v1.0-loadout-switching.md), [successful-run rotation](docs/plans/2026-11-23-v1.0-successful-run-rotation.md), and [explicit slot-4 tower selection](docs/plans/2026-11-25-v1.0-slot4-tower-selection.md), such as five verified Golden Scout wins followed by five verified Hardcore Gem runs, then repeat. **These features are not implemented.** Also planned: [skin compatibility, Golden-only 2x tickets, measured performance and release acceptance](docs/plans/2026-11-28-v1.0-skin-speed-performance.md). Mecha Base deferred until owned and qualified. The planned slot-4 selector targets Juggernaut, Golden Scout, Operator, Enforcer, Kingpin and Military Base, subject to individual native qualification, and preserves the core-defense reserve and live purchase guards. Fixes and independent changes continue in ordinary v0.x releases (v0.5.3, v0.6.0, etc.).
+Work toward v1.0 is ongoing on [`v1-integration`](https://github.com/PracticalSwan/TDSMacro/tree/v1-integration). It is not a public release. This README describes the published package; see [project status](docs/STATUS.md) for the context of the stable branch.
 
 Contributions are limited to reviewed strategy submissions and suggestions: [Contributing](CONTRIBUTING.md) · [Strategy credit/provenance](docs/strategies.md) · [Development](docs/development.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [License/notices](NOTICE.md). Raw screenshots, captures and logs are private and must not be published.
 
 This is an unofficial automation project; users should assess Roblox/TDS rules and account risks before use.
-
-**v1.0 consolidation (planning only):** [Legacy removal and project consolidation](docs/plans/2026-11-25-v1.0-legacy-consolidation.md) evaluates retiring superseded profiles and duplicate compatibility code while preserving safe update rollback and required evidence. All four released v0.5.2 strategies remain unchanged.
