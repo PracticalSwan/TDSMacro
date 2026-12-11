@@ -1,10 +1,10 @@
 # TDS Macro — agent instructions
 
 ## Start here
-- Workspace/Git root: `D:\Side Projects\tower-defense-simulator-automation-script`. Check Git status, current processes, installed version and live session **before any action**; historical PIDs and notes are not live proof.
+- Verify the repository root, branch, and any active worker before acting. Historical process IDs and installation notes are not current evidence.
 - Read [current status](docs/STATUS.md), **[defect register](BUGS_FOUND.md)**, [README](README.md), [setup](docs/setup.md), [development](docs/development.md), [verification](docs/verification.md), relevant [strategy requirements](docs/requirements/strategies/README.md), and current private `LESSONS.md`/`memory/` when useful. Consult detailed plans only for the task in scope.
-- **Published stable v0.5.5; unpublished v0.5.6 candidate installed locally** at `dist/TDSMacro/TDSMacro.exe`, with one Desktop shortcut. Check [current status](docs/STATUS.md), [defect register](BUGS_FOUND.md) and [verification](docs/verification.md) for the released corrections and residual verification limitations.
-- The next major milestone **v1.0.0 is planning-only**: [verified loadout switching](docs/plans/2026-11-23-v1.0-loadout-switching.md), [successful-run rotation](docs/plans/2026-11-23-v1.0-successful-run-rotation.md), [explicit slot-4 tower selection](docs/plans/2026-11-25-v1.0-slot4-tower-selection.md), [skin/speed/performance](docs/plans/2026-11-28-v1.0-skin-speed-performance.md), and [legacy consolidation](docs/plans/2026-11-25-v1.0-legacy-consolidation.md). Do not implement these without explicit authorization. New evidence-based fixes may use subsequent incremental versions; v0.5.5 is released.
+- The public stable package is listed under [Releases](https://github.com/PracticalSwan/TDSMacro/releases/latest). Do not infer the current local install from the public release or a historical candidate.
+- v1.0 work continues on [`v1-integration`](https://github.com/PracticalSwan/TDSMacro/tree/v1-integration); this branch is for public stable documentation and maintenance. Do not present an unreleased feature as available in the published package.
 
 ## Non-negotiable runtime safety
 - In Codex, use native workspace, terminal and editing tools; do not invoke external desktop/tunnel connectors or spawn another Codex CLI process. No game-client injection, executors, modified clients, memory/cookie/session access, anti-cheat bypass or blind scripted bypasses.
